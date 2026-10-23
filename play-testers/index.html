@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Google Play 互测登记与名单工具</title>
+<meta name="description" content="集中填写游戏互测信息，下载登记模板，并在浏览器中生成 Google Play 测试邮箱导入 CSV。">
+<style>
+:root{font-family:Arial,"Microsoft YaHei",sans-serif;color:#243247;background:#f4f7fb;line-height:1.65}
+*{box-sizing:border-box}body{margin:0;padding:30px 18px}main{max-width:880px;margin:auto;background:white;border:1px solid #dbe3ef;border-radius:16px;padding:30px}
+h1{font-size:25px;line-height:1.4;margin:0 0 12px}h2{font-size:17px;margin:24px 0 8px}p{margin:8px 0}a{color:#245a9b}
+.muted{color:#65758a;font-size:14px}.notice{background:#edf3fb;border-radius:8px;padding:12px 16px;margin:16px 0}
+label{font-weight:bold;display:block;margin:16px 0 8px}textarea{width:100%;min-height:175px;padding:12px;font:14px/1.7 Consolas,monospace;border:1px solid #b9c8db;border-radius:8px;resize:vertical}
+input[type=file]{max-width:100%;margin:8px 0}button{border:0;border-radius:8px;padding:11px 18px;font:600 15px Arial,"Microsoft YaHei",sans-serif;cursor:pointer;background:#245a9b;color:white;margin:12px 8px 0 0}
+button:disabled{opacity:.45;cursor:default}.secondary{background:#e6edf7;color:#254a7c}#status{white-space:pre-wrap;margin:14px 0;padding:12px;border-radius:8px;background:#f0f3f7}
+#status.error{background:#fff0ef;color:#9b2821}#status.ready{background:#eaf5ef;color:#256343}#output{min-height:120px}ol{padding-left:22px}li{margin:5px 0}
+.fields{overflow-x:auto;margin:16px 0}.fields table{border-collapse:collapse;min-width:1050px;font-size:14px}.fields th{background:#234b7a;color:white;white-space:nowrap}.fields th,.fields td{text-align:left;padding:10px 14px;border-bottom:1px solid #dbe3ef;vertical-align:top}.fields td{background:#f4f7fb}.fields a{white-space:nowrap}.downloads a{display:inline-block;margin:8px 14px 4px 0}
+.signup{background:#edf3fb;border:1px solid #dbe6f3;padding:18px 20px;border-radius:10px;margin:18px 0 26px}.signup h2{margin-top:0}.primary-link{display:inline-block;background:#245a9b;color:white;text-decoration:none;border-radius:8px;padding:11px 18px;font-weight:bold;margin:8px 0}.primary-link:focus-visible,button:focus-visible{outline:3px solid #dc8f21;outline-offset:3px}@media(max-width:600px){body{padding:12px 8px}main{padding:20px 14px}h1{font-size:22px}.signup{padding:14px}.primary-link{display:block;text-align:center}}
+</style>
+<main>
+<h1>Google Play 互测登记与名单工具</h1>
+<section class="signup" aria-label="在线登记">
+<h2>填写互测登记表</h2>
+<p>填写测试邮箱、游戏名称和两个测试链接。测试群组链接已统一预填。其他群友可以在腾讯文档中查找互测信息。</p>
+<a class="primary-link" href="https://docs.qq.com/sheet/DTFFSUkhRTWhmb3ZI?tab=000001" target="_blank" rel="noopener noreferrer">打开腾讯在线登记表</a>
+<p class="muted">在线登记内容保存在腾讯文档。下方转换工具仅在你的浏览器内处理文件，不会把邮箱发送到 GitHub。</p>
+</section>
+<h2>生成 Google 导入名单</h2>
+<p>腾讯文档登记表可以同时收集测试邮箱、游戏名称和各项测试链接，每人或每款游戏一行。收齐后导出整张表的 CSV，这里会按表头只提取邮箱列。</p>
+<h2>完整互测登记模板</h2>
+<p class="downloads"><a href="testers-template.xlsx" download>下载 Excel 登记模板</a><a href="testers-template.csv" download>下载 CSV 登记模板</a></p>
+<div class="fields"><table>
+<thead><tr><th>群昵称</th><th>Google Play登录邮箱</th><th>游戏/应用名称</th><th>测试群组链接</th><th>参与测试网页链接</th><th>Android设备测试链接</th><th>备注</th></tr></thead>
+<tbody><tr><td>BigFresh</td><td>由本人填写</td><td>Water Sort Challenge</td><td><a href="https://groups.google.com/g/water-sort-challenge-testers" target="_blank" rel="noopener noreferrer">加入测试群组</a></td><td><a href="https://play.google.com/apps/testing/com.gamedev.watersortchallenge" target="_blank" rel="noopener noreferrer">在网页中参与测试</a></td><td><a href="https://play.google.com/store/apps/details?id=com.gamedev.watersortchallenge" target="_blank" rel="noopener noreferrer">Android 下载页面</a></td><td></td></tr></tbody>
+</table></div>
+<p class="muted">群组链接已统一预填。每位开发者填写自己游戏的网页参与测试链接和 Android 下载链接。示例游戏的测试邮箱留空，请本人填写。</p>
+<div class="notice">导入 Google 的名单只包含 Google Play 登录邮箱，其他登记信息仍保留在腾讯文档里。邮箱不必以 @gmail.com 结尾，但必须对应实际使用的 Google 账号。<br>这个工具在本机处理内容，不会上传邮箱。</div>
+<label for="file">选择腾讯文档导出的 CSV</label>
+<input id="file" type="file" accept=".csv,.txt,text/csv,text/plain">
+<p class="muted">支持带表头的完整登记表，也支持单独复制邮箱列。完整表格请保留「Google Play登录邮箱」或「测试邮箱」表头。</p>
+<label for="input">待整理的邮箱</label>
+<textarea id="input" spellcheck="false" placeholder="粘贴完整表格（保留表头），或只粘贴邮箱列。"></textarea>
+<button id="prepare" type="button">检查并整理</button>
+<div id="status" role="status" aria-live="polite">尚未填写邮箱。</div>
+<label for="output">整理后的名单</label>
+<textarea id="output" readonly spellcheck="false" placeholder="检查通过后显示真实邮箱名单。"></textarea>
+<button id="download" disabled type="button">下载 Google 导入 CSV</button>
+<button id="copy" disabled class="secondary" type="button">复制逗号分隔名单</button>
+<h2>如何导入</h2>
+<ol>
+<li>进入 Play Console，打开应用的「测试 → 封闭式测试 → 管理轨道 → 测试人员」。</li>
+<li>选择「电子邮件」方式，创建或编辑邮箱名单，上传这里生成的 CSV。也可复制逗号分隔名单，粘贴到邮箱输入框。</li>
+<li>保存名单并选中它，再保存轨道的更改。请测试者使用相同 Google 账号打开测试链接并加入测试。</li>
+</ol>
+<p class="muted">上传 CSV 会覆盖该邮箱名单中原有的邮箱，更新时请包含要保留的全部人员。若轨道继续使用 Google 群组方式，可继续让成员加入已配置的群组，无需改用邮箱名单。</p>
+<p class="muted">输出格式：一行一个邮箱、无表头、UTF-8 无 BOM。只检查格式，不验证邮箱是否对应 Google 账号。按大小写不敏感去重，保留首次写法，不合并点号或 + 别名。</p>
+<p class="muted"><a href="https://support.google.com/googleplay/android-developer/answer/9845334?hl=zh-Hans" target="_blank" rel="noopener noreferrer">Google 官方测试名单说明</a> · 核对日期：2026-10-23</p>
+</main>
+<script>
+'use strict';
+const headers = new Set(['googleplay登录邮箱','googleplay账号邮箱','测试邮箱','google邮箱','谷歌邮箱','邮箱','电子邮件','email','emails','emailaddress']);
+function parseCsv(text){
+  text=text.replace(/^\uFEFF/,'');
+  const rows=[];let row=[],cell='',quoted=false,closed=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){
+      if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}
+      else cell+=c;
+    }else if(c==='"'){
+      if(cell.trim()!==''||closed)throw new Error('CSV 引号格式不正确，请只复制邮箱这一列后重试。');
+      cell='';quoted=true;
+    }else if(c===','||c==='\t'){
+      row.push(cell);cell='';closed=false;
+    }else if(c==='\n'||c==='\r'){
+      if(c==='\r'&&text[i+1]==='\n')i++;
+      row.push(cell);rows.push(row);row=[];cell='';closed=false;
+    }else{
+      if(closed&&!/\s/.test(c))throw new Error('CSV 引号之后出现多余内容，请检查原文件。');
+      if(!closed)cell+=c;
+    }
+  }
+  if(quoted)throw new Error('CSV 中有未闭合的引号，请重新导出，或复制邮箱列后粘贴。');
+  if(cell.length||row.length){row.push(cell);rows.push(row);}
+  return rows;
+}
+function prepareEmails(text){
+  const rows=parseCsv(text),addresses=[],seen=new Set(),issues=[];
+  let blanks=0,duplicates=0,headerCount=0,started=false,emailColumn=0,headerFound=false;
+  rows.forEach((row,index)=>{
+    const cells=row.map(v=>v.trim()),populated=cells.filter(Boolean);
+    if(populated.length===0){blanks++;return;}
+    if(!started){
+      const matches=cells.map((value,i)=>headers.has(value.toLowerCase().replace(/[\s（()）]/g,''))?i:-1).filter(i=>i>=0);
+      if(matches.length>1){issues.push('发现多个邮箱表头，请保留一个明确的测试邮箱列。');started=true;return;}
+      if(matches.length===1){emailColumn=matches[0];headerFound=true;headerCount++;started=true;return;}
+    }
+    started=true;
+    if(!headerFound&&populated.length!==1){issues.push(`第 ${index+1} 行有多列内容，请保留邮箱表头，或只粘贴邮箱列。`);return;}
+    const email=headerFound?(cells[emailColumn]||''):populated[0];
+    if(!email){blanks++;return;}
+    if(!/^[A-Za-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email)||email.length>254||email.split('@')[0].length>64||email.split('@')[0].startsWith('.')||email.split('@')[0].endsWith('.')||email.split('@')[0].includes('..')){
+      issues.push(`第 ${index+1} 行不是可识别的邮箱格式，请核对。`);return;
+    }
+    const key=email.toLowerCase();
+    if(seen.has(key)){duplicates++;return;}
+    seen.add(key);addresses.push(email);
+  });
+  if(addresses.length>2000)issues.push('超过一个 Google 邮箱名单的 2000 人限制，请拆分为多个名单。');
+  return {addresses,issues,blanks,duplicates,headerCount};
+}
+let prepared=null;
+const input=document.getElementById('input'),output=document.getElementById('output'),status=document.getElementById('status'),download=document.getElementById('download'),copy=document.getElementById('copy');
+function reset(){prepared=null;output.value='';download.disabled=true;copy.disabled=true;status.className='';status.textContent='内容已变更，请点击「检查并整理」。';}
+input.addEventListener('input',reset);
+document.getElementById('file').addEventListener('change',async event=>{
+  reset();const file=event.target.files[0];if(!file)return;
+  try{
+    if(file.size>10*1024*1024)throw new Error('文件过大，请只导出邮箱这一列。');
+    input.value=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    inspectInput();
+  }catch(error){status.className='error';status.textContent='无法读取文件：'+error.message+'\n请使用 UTF-8 CSV，或直接复制邮箱列后粘贴。';}
+});
+function inspectInput(){
+  reset();
+  try{
+    const result=prepareEmails(input.value);
+    if(result.issues.length)throw new Error(result.issues.slice(0,10).join('\n')+(result.issues.length>10?'\n另有更多格式问题，请检查原表。':''));
+    if(!result.addresses.length)throw new Error('尚未填写真实邮箱。模板表头和空行不会导出。');
+    prepared=result.addresses;output.value=prepared.join('\r\n');download.disabled=false;copy.disabled=false;
+    status.className='ready';status.textContent=`可导入 ${prepared.length} 个邮箱。已移除 ${result.headerCount} 行表头、${result.blanks} 行未填邮箱的记录、${result.duplicates} 个重复邮箱。其他列不会写入 Google 名单。`;
+  }catch(error){status.className='error';status.textContent=error.message;}
+}
+document.getElementById('prepare').addEventListener('click',inspectInput);
+download.addEventListener('click',()=>{
+  if(!prepared)return;
+  const bytes=new TextEncoder().encode(prepared.join('\r\n')+'\r\n');
+  const url=URL.createObjectURL(new Blob([bytes],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download='google-play-testers.csv';document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+});
+copy.addEventListener('click',async()=>{
+  if(!prepared)return;
+  const csv=prepared.join(',');
+  try{await navigator.clipboard.writeText(csv);status.textContent='已复制逗号分隔名单，可粘贴到 Play Console 的邮箱输入框。';}
+  catch{output.value=csv;output.focus();output.select();status.textContent='请按 Ctrl+C 复制选中的名单。下载 CSV 功能仍可使用。';}
+});
+</script>
+</html>

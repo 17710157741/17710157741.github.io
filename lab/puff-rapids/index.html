@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#4bd0fb" />
+    <title>屁力漂流！ · Puff Rapids</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <symbol id="play" viewBox="0 0 24 24">
+          <path d="M5 4Q5 1 8 3L21 11Q23 12 21 14L8 22Q5 23 5 20Z" />
+        </symbol>
+        <symbol id="sound" viewBox="0 0 24 24">
+          <path d="M2 9H6L12 4V20L6 15H2Z" />
+          <path
+            d="M15 8Q20 12 15 16M18 5Q25 12 18 19"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.3"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="mute" viewBox="0 0 24 24">
+          <path d="M2 9H6L12 4V20L6 15H2Z" />
+          <path
+            d="M15 9L22 16M15 16L22 9"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="pause" viewBox="0 0 24 24">
+          <rect x="4" y="3" width="6" height="18" rx="2" />
+          <rect x="14" y="3" width="6" height="18" rx="2" />
+        </symbol>
+        <symbol id="bean" viewBox="0 0 32 32">
+          <path
+            stroke="#375913"
+            stroke-width="2"
+            fill="#baff38"
+            d="M6 28C-4 19 9 2 22 3C36 4 31 21 19 18C14 17 20 24 15 28Q10 32 6 28"
+          />
+          <path
+            d="M9 15Q12 8 21 8"
+            stroke="white"
+            fill="none"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+        </symbol>
+        <symbol id="heart" viewBox="0 0 24 24">
+          <path
+            d="M12 22C9 19 1 14 1 8A6 6 0 0 1 12 5A6 6 0 0 1 23 8C23 14 15 19 12 22"
+            stroke="#fff"
+            stroke-width="1.5"
+          />
+          <path
+            d="M5 9Q5 6 8 6"
+            fill="none"
+            stroke="#ffced0"
+            stroke-linecap="round"
+            stroke-width="2"
+          />
+        </symbol>
+        <symbol id="cloud" viewBox="0 0 54 38">
+          <path
+            d="M6 24H16C9 22 14 12 21 13C27 -1 45 4 43 15C55 16 53 33 41 32C34 39 22 35 21 30H11M2 17H8"
+            stroke="#163648"
+            stroke-width="3.6"
+            fill="#ceff33"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+          <path
+            d="M26 14Q31 7 37 12"
+            fill="none"
+            stroke="#fff"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <div id="home">
+      <div class="logo">
+        <div class="en">PUFF RAPIDS</div>
+        <h1><span>屁力</span>漂流<em>!</em></h1>
+        <svg><use href="#cloud" /></svg>
+      </div>
+      <div class="select">
+        <div class="picker">
+          <button id="prev" aria-label="上一条水道">‹</button>
+          <div><strong id="level"></strong><small id="best"></small></div>
+          <button id="next" aria-label="下一条水道">›</button>
+        </div>
+        <button id="start" class="go">
+          <svg><use href="#play" /></svg>开始漂流
+        </button>
+        <button id="guide" class="minor">怎么玩？</button>
+      </div>
+    </div>
+    <div id="game" hidden>
+      <div id="hud">
+        <div class="row">
+          <div id="hp"></div>
+          <div id="clock"></div>
+          <div class="beans">
+            <svg><use href="#bean" /></svg><b id="score"></b>
+          </div>
+        </div>
+        <div id="progress">
+          <div id="done"></div>
+          <i></i><i></i>
+        </div>
+      </div>
+      <button id="stop" class="round" aria-label="暂停">
+        <svg><use href="#pause" /></svg>
+      </button>
+      <div id="flash"></div>
+      <div id="hint"></div>
+      <div id="gauge">
+        <svg><use href="#cloud" /></svg>
+        <div class="tank"><div id="fill"></div></div>
+        <b id="power"></b>
+      </div>
+      <div id="drag"><i></i></div>
+    </div>
+    <button class="round" id="soundBtn" aria-label="静音"></button>
+    <aside id="modal" hidden><section id="card"></section></aside>
+    <div id="error" hidden>浏览器无法启动 3D 画面，请开启硬件加速或换用支持 WebGL 的浏览器。</div>
+    <script src="three.js"></script>
+    <script src="river.js"></script>
+    <script src="world.js"></script>
+    <script src="play.js"></script>
+  </body>
+</html>

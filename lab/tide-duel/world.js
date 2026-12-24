@@ -1,0 +1,946 @@
+// Everything on the islands is built from numbers, noise fields and vector paths.
+function makeWorld(canvas) {
+  const T = THREE,
+    V = (...a) => new T.Vector3(...a),
+    pi = Math.PI,
+    tau = 2 * pi;
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: "high-performance",
+  });
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(48, 1, 0.04, 240);
+  const clamp = Tide.clamp;
+  let seed = 9107;
+  function rnd() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const mix = (a, b, u) => a + (b - a) * u;
+  const noiseTable = Float32Array.from({ length: 65536 }, rnd);
+  const val = (i, j) => noiseTable[(i & 255) + 256 * (j & 255)];
+  function noise(x, y) {
+    let a = Math.floor(x),
+      b = Math.floor(y),
+      u = x - a,
+      v = y - b;
+    u *= u * (3 - 2 * u);
+    v *= v * (3 - 2 * v);
+    return mix(mix(val(a, b), val(a + 1, b), u), mix(val(a, b + 1), val(a + 1, b + 1), u), v);
+  }
+  function map(w, h, paint, repeat = false) {
+    const el = document.createElement("canvas");
+    el.width = w;
+    el.height = h;
+    const c = el.getContext("2d");
+    paint(c, w, h);
+    const tx = new T.CanvasTexture(el);
+    tx.colorSpace = T.SRGBColorSpace;
+    tx.anisotropy = 4;
+    if (repeat) tx.wrapS = tx.wrapT = T.RepeatWrapping;
+    return tx;
+  }
+  function paintField(c, w, h, fn) {
+    const d = c.createImageData(w, h);
+    for (let y = 0, k = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const a = fn(x, y);
+        d.data[k++] = a[0];
+        d.data[k++] = a[1];
+        d.data[k++] = a[2];
+        d.data[k++] = 255;
+      }
+    c.putImageData(d, 0, 0);
+  }
+  function skyline() {
+    return map(2048, 768, (c, w, h) => {
+      const horizon = h * 0.733;
+      paintField(c, w, h, (x, y) => {
+        const height = clamp(1 - y / horizon, 0, 1),
+          v = Math.pow(height, 0.53);
+        const halo = Math.exp(-((x - 1144) ** 2 + (y - horizon + 58) ** 2) / 41000);
+        const nx = x * 0.003 + noise(x * 0.007, y * 0.008) * 0.35,
+          ny = y * 0.014;
+        const n =
+          noise(nx, ny) * 0.53 +
+          noise(nx * 3, ny * 3) * 0.26 +
+          noise(nx * 6, ny * 6) * 0.13 +
+          noise(nx * 15, ny * 15) * 0.055 +
+          noise(nx * 35, ny * 35) * 0.025;
+        const cloud = clamp((n - 0.425) * 5, 0, 0.98) * clamp(height * 17, 0, 1);
+        const light = clamp(1.5 - n * 1.45 + halo * 0.6, 0.36, 1);
+        const j = (rnd() - 0.5) * 4;
+        return [
+          mix(246 - 229 * v, 252 * light, cloud) + halo * 96 + j,
+          mix(230 - 131 * v, 244 * light, cloud) + halo * 54 + j,
+          mix(197 - 57 * v, 224 * light, cloud) + halo * 14 + j,
+        ];
+      });
+      for (let q = 0; q < 3; q++) {
+        c.beginPath();
+        c.moveTo(0, h);
+        for (let x = 0; x < w; x += 2) {
+          let n =
+            noise(x * 0.006, 8 + q) * 61 + noise(x * 0.021, 4 + q) * 15 + noise(x * 0.094, 1) * 5;
+          let ridge =
+            Math.pow(Math.abs(Math.cos(x * 0.0083 + q * 1.8)), 0.42) * n * (q === 0 ? 1.4 : 0.75);
+          c.lineTo(x, horizon + 6 * q - ridge + 4);
+        }
+        c.lineTo(w, h);
+        c.fillStyle = ["#8095a155", "#6b87937a", "#406b7777"][q];
+        c.fill();
+      }
+      const sun = c.createRadialGradient(1144, horizon - 58, 5, 1144, horizon - 58, 190);
+      sun.addColorStop(0, "#fffde6");
+      sun.addColorStop(0.15, "#ffedab9e");
+      sun.addColorStop(0.5, "#ffd28b34");
+      sun.addColorStop(1, "#ffca7900");
+      c.fillStyle = sun;
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = "#fffff6";
+      c.beginPath();
+      c.arc(1144, horizon - 58, 11, 0, tau);
+      c.fill();
+    });
+  }
+  const sky = new T.Mesh(
+    new T.PlaneGeometry(495, 185.625),
+    new T.MeshBasicMaterial({ map: skyline(), fog: false }),
+  );
+  scene.add(sky);
+  const water = new T.Mesh(
+    new T.PlaneGeometry(500, 210),
+    new T.ShaderMaterial({
+      uniforms: { t: { value: 0 } },
+      vertexShader: `varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+      fragmentShader: `uniform float t; varying vec3 wp;
+ float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+ float n(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+1.),u.x),u.y);}
+ void main(){
+ vec2 p=wp.xz*vec2(1.1,5.);vec3 v=normalize(wp-cameraPosition);
+ float d=distance(wp,cameraPosition);
+ float a=n(p*.47+vec2(.4,t*.54)),b=n(p*1.9+vec2(.2,-t*1.35)),c=n(p*5.3+t*.96);
+ float h=.51*a+.3*b+.19*c;
+ float nearIsland=min(length(vec2(wp.x*.37,wp.z)),length(vec2(wp.x*.37,wp.z+36.)));
+ float shallow=1.-smoothstep(4.,12.,nearIsland+h*1.3);
+ vec3 col=mix(vec3(.028,.275,.365),vec3(.11,.7,.71),shallow);
+ col+=vec3(.4,.55,.55)*(h-.38)*.7;
+ float refl=pow(1.-abs(v.y),12.)*.58;
+ col=mix(col,vec3(.61,.78,.85),refl*h);
+ float sun=exp(-pow(abs(v.x-.2+(a-.5)*.24)*5.,2.));
+ col+=vec3(1.,.79,.45)*(sun*(.14+smoothstep(.59,.82,h)*1.3)+smoothstep(.752,.82,h)*.47);
+ col=mix(col,vec3(.74,.82,.83),smoothstep(32.,123.,d));
+ col+=vec3(.68)*smoothstep(.78,.96,b)*shallow;
+ gl_FragColor=vec4(col,1.);
+ }`,
+    }),
+  );
+  water.rotation.x = -pi / 2;
+  water.position.set(0, -0.55, -63);
+  scene.add(water);
+  scene.fog = new T.FogExp2(0xb9cdd0, 0.01);
+  const hemi = new T.HemisphereLight(0xd7e9ff, 0xd3beaa, 1.52);
+  scene.add(hemi);
+  const sun = new T.DirectionalLight(0xffe1ad, 2.52);
+  sun.position.set(9, 10, -7);
+  scene.add(sun, sun.target);
+  const rim = new T.DirectionalLight(0xc9dffe, 0.92);
+  rim.position.set(-5, 3, 6);
+  scene.add(rim);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, {
+    left: -10,
+    right: 10,
+    bottom: -8,
+    top: 8,
+    near: 0.1,
+    far: 41,
+  });
+  sun.shadow.normalBias = 0.018;
+  sun.shadow.bias = -0.0002;
+  const mats = new Map(),
+    geos = new Map();
+  function material(col) {
+    if (col.isMaterial) return col;
+    if (!mats.has(col)) mats.set(col, new T.MeshStandardMaterial({ color: col, roughness: 0.82 }));
+    return mats.get(col);
+  }
+  function geo(key, fn) {
+    if (!geos.has(key)) geos.set(key, fn());
+    return geos.get(key);
+  }
+  function group(parent = scene, x = 0, y = 0, z = 0) {
+    const g = new T.Group();
+    g.position.set(x, y, z);
+    parent.add(g);
+    return g;
+  }
+  function add(g, shape, col, x = 0, y = 0, z = 0, w = 1, h = 1, d = 1) {
+    const mesh = new T.Mesh(shape, material(col));
+    mesh.position.set(x, y, z);
+    mesh.scale.set(w, h, d);
+    mesh.castShadow = mesh.receiveShadow = true;
+    g.add(mesh);
+    return mesh;
+  }
+  const box = (g, col, x, y, z, w, h, d) =>
+    add(
+      g,
+      geo("b", () => new T.BoxGeometry()),
+      col,
+      x,
+      y,
+      z,
+      w,
+      h,
+      d,
+    );
+  const oval = (g, col, x, y, z, w, h = w, d = w) =>
+    add(
+      g,
+      geo("o", () => new T.SphereGeometry(1, 16, 12)),
+      col,
+      x,
+      y,
+      z,
+      w,
+      h,
+      d,
+    );
+  const cyl = (g, col, x, y, z, r, h, k = 1) =>
+    add(
+      g,
+      geo("c" + k, () => new T.CylinderGeometry(k, 1, 1, 16)),
+      col,
+      x,
+      y,
+      z,
+      r,
+      h,
+      r,
+    );
+  const up = V(0, 1, 0);
+  function between(m, a, b) {
+    const axis = V(...b).sub(V(...a));
+    m.position.set(...a).addScaledVector(axis, 0.5);
+    m.scale.y = axis.length();
+    m.quaternion.setFromUnitVectors(up, axis.normalize());
+    return m;
+  }
+  function rod(g, col, a, b, r, k = 1) {
+    return between(cyl(g, col, 0, 0, 0, r, 1, k), a, b);
+  }
+  function cluster(root) {
+    root.updateWorldMatrix(true, true);
+    const inv = root.matrixWorld.clone().invert(),
+      bucket = new Map();
+    root.traverse((m) => {
+      if (!m.isMesh) return;
+      const key = m.geometry.uuid + m.material.uuid;
+      if (!bucket.has(key)) bucket.set(key, []);
+      bucket.get(key).push(m);
+    });
+    for (const arr of bucket.values()) {
+      if (arr.length < 2) continue;
+      const m = new T.InstancedMesh(arr[0].geometry, arr[0].material, arr.length);
+      arr.forEach((v, i) => {
+        m.setMatrixAt(i, new T.Matrix4().multiplyMatrices(inv, v.matrixWorld));
+        v.removeFromParent();
+      });
+      m.receiveShadow = m.castShadow = true;
+      root.add(m);
+    }
+  }
+  function texture(kind) {
+    const tex = map(
+      384,
+      384,
+      (c, w, h) => {
+        paintField(c, w, h, (x, y) => {
+          let g = rnd() - 0.5,
+            n = noise(x * 0.031, y * 0.031),
+            detail = noise(x * 0.22, y * 0.22);
+          let t = (n - 0.5) * 26 + (detail - 0.5) * 26 + g * 35;
+          if (kind === "wood") {
+            let u = x + noise(x * 0.018, y * 0.007) * 16;
+            t = noise(u * 0.11, y * 0.011) * 44 + noise(u * 0.52, y * 0.013) * 47 + g * 22 - 52;
+            return [135 + t, 86 + t * 0.78, 49 + t * 0.54];
+          }
+          if (kind === "sand") {
+            t += g * 28 + 14 * Math.cos(y * 0.28 + n * 2) + noise(x * 0.009, y * 0.009) * 19;
+            return [177 + t, 155 + t, 115 + t];
+          }
+          if (kind === "cloth") {
+            let k = noise(x * 0.029 + n * 0.39, y * 0.02) * 0.63 + detail * 0.27 + g * 0.095;
+            let base =
+              k < 0.25
+                ? [46, 47, 37]
+                : k < 0.42
+                  ? [86, 88, 64]
+                  : k < 0.58
+                    ? [132, 124, 91]
+                    : [178, 156, 111];
+            return base.map((v) => v + g * 34 + (x % 2 ? 7 : -7) + (y % 3 ? 3 : -4));
+          }
+          if (kind === "steel") {
+            t -= n > 0.65 ? 40 : 0;
+            return [162 + t, 44 + t * 0.46, 22 + t * 0.32];
+          }
+          t += noise(x * 0.008, y * 0.008) * 27 - 13 - (detail < 0.22 ? 48 : 0);
+          return [134 + t, 130 + t, 117 + t];
+        });
+        if (kind === "stone" || kind === "wood") {
+          for (let i = 0; i < 200; i++) {
+            c.strokeStyle = rnd() > 0.5 ? "#fff1c328" : "#2416033c";
+            c.lineWidth = rnd() * 3;
+            c.beginPath();
+            let x = rnd() * w,
+              y = rnd() * h;
+            c.moveTo(x, y);
+            for (let j = 0; j < 5; j++) c.lineTo((x += rnd() * 5 - 2), (y += rnd() * 11));
+            c.stroke();
+          }
+          const l = c.createLinearGradient(0, 0, 0, h);
+          l.addColorStop(0, "#fff4d244");
+          l.addColorStop(0.07, "#fff0");
+          l.addColorStop(0.92, "#21150811");
+          l.addColorStop(1, "#130e0755");
+          c.fillStyle = l;
+          c.fillRect(0, 0, w, h);
+        }
+      },
+      true,
+    );
+    if (kind === "sand") tex.repeat.set(8, 5);
+    return new T.MeshStandardMaterial({
+      map: tex,
+      bumpMap: tex,
+      bumpScale: kind === "sand" ? 0.07 : 0.02,
+      roughness: 0.9,
+    });
+  }
+  const sand = texture("sand"),
+    wood = texture("wood"),
+    stone = texture("stone"),
+    camo = texture("cloth"),
+    red = texture("steel");
+  const ao = new T.MeshBasicMaterial({
+    map: map(128, 128, (c) => {
+      const a = c.createRadialGradient(64, 64, 1, 64, 64, 64);
+      a.addColorStop(0, "#1b1308df");
+      a.addColorStop(0.54, "#1b130871");
+      a.addColorStop(1, "#1b130800");
+      c.fillStyle = a;
+      c.fillRect(0, 0, 128, 128);
+    }),
+    depthWrite: false,
+    transparent: true,
+  });
+  function shade(g, x, z, w, d) {
+    let m = add(
+      g,
+      geo("shade", () => new T.PlaneGeometry()),
+      ao,
+      x,
+      0.012,
+      z,
+      w,
+      d,
+      1,
+    );
+    m.rotation.x = -pi / 2;
+    m.castShadow = false;
+    return m;
+  }
+
+  const frondMat = new T.MeshLambertMaterial({
+    side: T.DoubleSide,
+    alphaTest: 0.39,
+    map: map(256, 512, (c, w, h) => {
+      for (let j of [-1, 1])
+        for (let i = 0; i < 78; i++) {
+          const y = 5 + i * 6.2,
+            k = Math.sin(((y + 30) / 552) * pi) ** 0.66;
+          const x = 128 + j * k * (83 + 42 * rnd());
+          const g = c.createLinearGradient(128, y, x, y + 40);
+          g.addColorStop(0, "#253d24");
+          g.addColorStop(0.63, rnd() > 0.5 ? "#557125" : "#455e27");
+          g.addColorStop(1, "#b5b640");
+          c.fillStyle = g;
+          c.beginPath();
+          c.moveTo(128, y);
+          c.quadraticCurveTo(x, y + 21, x, y + 28 + 60 * rnd());
+          c.quadraticCurveTo(x * 0.62 + 49, y + 35, 128, y + 13);
+          c.fill();
+        }
+      c.lineWidth = 6;
+      c.strokeStyle = "#72602b";
+      c.beginPath();
+      c.moveTo(128, 0);
+      c.lineTo(128, 510);
+      c.stroke();
+    }),
+  });
+  function palm(g, x, z, h, bend) {
+    let end = [x, 0, z];
+    for (let i = 0; i < 12; i++) {
+      let u = (i + 1) / 12,
+        b = [x + bend * u * (1.55 - 0.55 * u), h * u, z + Math.sin(pi * u) * 0.27];
+      rod(g, i % 2 ? 0x69543e : 0x806248, end, b, 0.039 * h * (1 - 0.59 * u), 0.86);
+      end = b;
+    }
+    for (let i = 0; i < 16; i++) {
+      const leaf = geo("leaf" + (i % 4), () => {
+        const l = new T.PlaneGeometry(1, 1, 6, 12),
+          pos = l.attributes.position;
+        for (let j = 0; j < pos.count; j++) {
+          let a = pos.getX(j),
+            t = 0.5 - pos.getY(j);
+          pos.setXYZ(
+            j,
+            t,
+            t * (1.12 - 0.18 * (i % 4)) - 1.25 * t * t - Math.abs(a) * 0.23,
+            a * 0.53,
+          );
+        }
+        l.computeVertexNormals();
+        return l;
+      });
+      let r = (0.36 + rnd() * 0.23) * h;
+      const m = add(g, leaf, frondMat, ...end, r, r, r);
+      m.rotation.y = i * 2.39;
+    }
+  }
+  function island(z, far) {
+    const base = group(scene, 0, 0, z);
+    if (far) base.rotation.y = pi;
+    const g = group(base);
+    // The ground dips into the sea beyond the playable sandbar.
+    const ground = geo("beach", () => {
+      const l = new T.PlaneGeometry(25, 15, 62, 38);
+      l.rotateX(-pi / 2);
+      const p = l.attributes.position;
+      for (let j = 0; j < p.count; j++) {
+        const x = p.getX(j),
+          z = p.getZ(j),
+          k = Math.max(0, Math.hypot(x / 11.2, z / 6.5) - 0.65);
+        p.setY(j, -k * k * 5 + k * 0.25 * noise(x, z) + 0.011 * noise(4 * x, 4 * z) - 0.009);
+      }
+      l.computeVertexNormals();
+      return l;
+    });
+    add(g, ground, sand);
+    for (let j of [-1, 1]) {
+      palm(g, j * 8.15, 1.75, 5.9, j * 1.04);
+      palm(g, j * 9, -0.35, 4.2, -j * 0.98);
+      palm(g, j * 6.7, 3.54, 4.4, j * 0.48);
+      for (let i = 0; i < 34; i++) {
+        let x = j * (7.2 + rnd() * 3.2),
+          z = (rnd() - 0.5) * 5.8,
+          k = 0.12 + rnd() * 0.54;
+        const m = add(
+          g,
+          geo("rock", () => new T.DodecahedronGeometry(1, 0)),
+          stone,
+          x,
+          0.045,
+          z,
+          k,
+          k * 0.73,
+          k * 0.77,
+        );
+        m.rotation.set(rnd() * 3, rnd() * 2, rnd() * 4);
+      }
+    }
+    for (let j = 0; j < 285; j++) {
+      let x = (rnd() - 0.5) * 19,
+        z = (rnd() - 0.5) * 7,
+        k = 0.008 + rnd() ** 3 * 0.063;
+      if (Math.abs(x) < 6 && Math.abs(z) < 1.9) k *= 0.42;
+      const m = add(g, geo("rock"), j % 2 ? 0x877861 : 0xb69b77, x, 0, z, k, k * 0.48, k * 0.63);
+      m.rotation.y = rnd() * tau;
+    }
+    for (let j = 0; j < 100; j++) {
+      let x = (rnd() - 0.5) * 18,
+        z = (rnd() - 0.5) * 6;
+      if (Math.abs(x) < 7.1 && z < 2.1) continue;
+      for (let i = 0; i < 11; i++) {
+        const a = rnd() * tau,
+          h = 0.16 + rnd() * 0.69;
+        const mesh = add(
+          g,
+          geo("grass", () => new T.ConeGeometry(1, 1, 3)),
+          i % 2 ? 0x777638 : 0x505721,
+          x,
+          0.12,
+          z,
+          0.035,
+          1,
+          0.022,
+        );
+        between(mesh, [x, 0, z], [x + 0.43 * Math.cos(a), h, z + 0.43 * Math.sin(a)]);
+      }
+    }
+    cluster(g);
+    const props = Tide.fresh().players[0].walls.map((w) => {
+      const obj = group(base, w.x, w.y, -1);
+      if (w.k === "stone") {
+        const block = box(obj, stone, 0, 0, 0, w.w - 0.011, w.h - 0.014, 0.42);
+        block.rotation.z = (rnd() - 0.5) * 0.032;
+        if (rnd() < 0.42)
+          for (const d of [-1, 1]) {
+            const line = box(obj, 0xc0ad74, 0, 0, d * 0.212, w.w - 0.012, 0.048, 0.005);
+            line.rotation.z = (rnd() - 0.5) * 0.04;
+          }
+      } else if (w.k === "wood") {
+        box(obj, wood, 0, 0, 0, w.w - 0.016, w.h - 0.02, 0.72);
+        const rail = 0x9d703f;
+        for (let j of [-1, 1]) {
+          box(obj, rail, j * 0.408, 0, 0, 0.085, 0.863, 0.85);
+          for (const d of [-1, 1]) {
+            box(obj, rail, 0, j * 0.389, d * 0.378, 0.79, 0.087, 0.059);
+            box(obj, 0x563519, j * 0.17, 0, d * 0.361, 0.012, 0.73, 0.01);
+          }
+          box(obj, wood, 0, 0, j * 0.38, 0.126, 1.04, 0.053).rotation.z = 0.785;
+        }
+        cluster(obj);
+      } else {
+        cyl(obj, red, 0, 0, 0, 0.28, 0.91);
+        cyl(obj, 0xdac997, 0, 0.05, 0, 0.283, 0.18);
+        for (let i of [-0.42, -0.19, 0.21, 0.42]) cyl(obj, 0x49392a, 0, i, 0, 0.294, 0.033);
+        for (let j of [-1, 1])
+          box(obj, 0x402a21, 0, 0.05, j * 0.285, 0.105, 0.105, 0.01).rotation.z = 0.785;
+        cluster(obj);
+      }
+      if (w.y < 0.46) shade(obj, 0, 0, 1.69, 1.56).position.y = -w.y + 0.018;
+      return obj;
+    });
+    return { base, props };
+  }
+  const near = island(0, false),
+    far = island(-36, true);
+  const firingPoint = group();
+  const firingSand = add(firingPoint, geo("beach"), sand);
+  firingSand.position.z = 1.3;
+  for (let j of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const rock = add(
+        firingPoint,
+        geo("rock"),
+        stone,
+        j * (2.4 + i * 0.52),
+        0.04,
+        -1.9 - rnd() * 0.8,
+        0.45,
+        0.28,
+        0.43,
+      );
+      rock.rotation.y = rnd() * tau;
+    }
+  }
+  const graphite = 0x1b201f,
+    strap = 0x484333,
+    pack = 0x676044,
+    boot = 0x40362a;
+  const metal = new T.MeshStandardMaterial({ color: 0x353934, metalness: 0.45, roughness: 0.43 });
+  // Rifle and optics in a local coordinate system pointing along +X.
+  function rifle(g) {
+    const r = group(g);
+    box(r, graphite, -0.325, 0, 0, 0.23, 0.086, 0.057);
+    box(r, metal, -0.025, 0.01, 0, 0.43, 0.105, 0.071);
+    box(r, 0x4c513f, 0.196, 0.009, 0, 0.23, 0.073, 0.06);
+    box(r, graphite, -0.079, -0.083, 0, 0.068, 0.142, 0.051).rotation.z = -0.19;
+    box(r, pack, 0.053, -0.079, 0, 0.099, 0.132, 0.066).rotation.z = 0.12;
+    rod(r, metal, [0.23, 0.023, 0], [0.697, 0.023, 0], 0.021);
+    rod(r, graphite, [0.598, 0.023, 0], [0.834, 0.023, 0], 0.036);
+    rod(r, graphite, [-0.215, 0.13, 0], [0.15, 0.13, 0], 0.035);
+    rod(r, metal, [0.057, 0.13, 0], [0.16, 0.13, 0], 0.054);
+    for (let x of [-0.14, 0.026]) box(r, graphite, x, 0.086, 0, 0.033, 0.081, 0.077);
+    for (let j = 0; j < 8; j++) box(r, strap, 0.125 + j * 0.024, 0.057, 0, 0.014, 0.026, 0.076);
+    cyl(r, graphite, -0.041, 0.171, 0, 0.033, 0.054);
+    cluster(r);
+    return r;
+  }
+  // Cloth profiles, plate carrier, webbing, pouches and helmet are generated at startup.
+  function torso(g) {
+    const geoBody = geo("jacket", () => {
+      const l = new T.LatheGeometry(
+        [
+          [0.151, -0.11],
+          [0.184, -0.04],
+          [0.155, 0.09],
+          [0.181, 0.215],
+          [0.218, 0.395],
+          [0.211, 0.469],
+          [0.109, 0.52],
+          [0.081, 0.536],
+        ].map((p) => new T.Vector2(...p)),
+        20,
+      );
+      l.scale(0.81, 1, 1.12);
+      return l;
+    });
+    add(g, geoBody, camo);
+    cyl(g, strap, 0, 0.014, 0, 0.194, 0.082).scale.z = 0.219;
+    oval(g, 0x554f38, 0, 0.29, 0, 0.19, 0.268, 0.243);
+    for (let j of [-1, 1]) {
+      box(g, pack, 0, 0.49, j * 0.138, 0.22, 0.076, 0.064);
+      box(g, strap, -0.122, 0.392, j * 0.147, 0.062, 0.28, 0.049).rotation.z = 0.15;
+      box(g, strap, 0, 0.031, j * 0.217, 0.128, 0.145, 0.064);
+      box(g, 0x797050, 0.13, 0.256, j * 0.085, 0.15, 0.19, 0.149);
+      box(g, strap, 0.136, 0.307, j * 0.085, 0.162, 0.041, 0.15);
+    }
+    box(g, pack, -0.195, 0.297, 0, 0.16, 0.357, 0.33);
+    oval(g, pack, -0.195, 0.442, 0, 0.094, 0.082, 0.165);
+    box(g, camo, -0.28, 0.222, 0, 0.074, 0.196, 0.321);
+    for (let j = 0; j < 5; j++)
+      for (let n = -2; n <= 2; n++)
+        box(g, strap, -0.282, 0.31 + j * 0.031, n * 0.063, 0.016, 0.017, 0.056);
+    for (let j of [-1, 1]) {
+      box(g, strap, -0.199, 0.295, 0.168 * j, 0.123, 0.025, 0.023);
+      box(g, graphite, -0.225, 0.295, 0.184 * j, 0.038, 0.033, 0.016);
+      box(g, camo, -0.147, 0.17, 0.211 * j, 0.098, 0.147, 0.089);
+      box(g, strap, -0.147, 0.214, 0.214 * j, 0.106, 0.045, 0.096);
+    }
+    for (let j of [-1, 1]) {
+      box(g, strap, -0.322, 0.239, j * 0.11, 0.018, 0.213, 0.029);
+      box(g, metal, -0.33, 0.25, j * 0.11, 0.017, 0.041, 0.042);
+    }
+    rod(g, graphite, [-0.217, 0.4, -0.157], [-0.278, 0.813, -0.154], 0.009, 0.61);
+    oval(g, 0x414130, 0, 0.531, 0, 0.156, 0.085, 0.16);
+    cluster(g);
+  }
+  function helm(g, band) {
+    oval(g, graphite, 0, -0.01, 0, 0.14, 0.181, 0.133);
+    oval(g, camo, -0.016, 0.052, 0, 0.178, 0.149, 0.174);
+    cyl(g, strap, -0.015, 0.021, 0, 0.178, 0.048).scale.z = 0.18;
+    box(g, graphite, 0.134, 0.023, 0, 0.118, 0.034, 0.24);
+    oval(g, 0x172b2e, 0.114, -0.015, 0, 0.066, 0.059, 0.145);
+    box(g, metal, 0.15, 0.097, 0, 0.04, 0.08, 0.096);
+    for (let j of [-1, 1]) {
+      oval(g, 0x33352c, -0.016, -0.039, j * 0.135, 0.065, 0.09, 0.04);
+      box(g, strap, -0.02, 0.067, j * 0.166, 0.161, 0.044, 0.025);
+      box(g, band, -0.05, 0.072, j * 0.18, 0.067, 0.028, 0.007);
+      rod(g, graphite, [-0.06, 0.02, j * 0.16], [0, -0.15, j * 0.12], 0.013);
+    }
+    box(g, band, -0.193, 0.038, 0, 0.007, 0.042, 0.118);
+    for (let j of [-1, 1]) {
+      for (let k = 0; k < 4; k++)
+        box(g, metal, -0.06 + k * 0.032, 0.088, 0.173 * j, 0.021, 0.022, 0.014);
+      rod(g, graphite, [-0.011, -0.051, 0.175 * j], [0.128, -0.104, 0.126 * j], 0.009);
+    }
+    cluster(g);
+  }
+  function soldier(band) {
+    const root = group(),
+      vest = group(root),
+      head = group(root);
+    torso(vest);
+    helm(head, band);
+    const gun = rifle(root);
+    const make = (r, c, k) => cyl(root, c, 0, 0, 0, r, 1, k);
+    const limbs = Array.from({ length: 2 }, () => ({
+      leg: make(0.132, camo, 0.82),
+      shin: make(0.112, camo, 0.69),
+      pad: oval(root, strap, 0, 0, 0, 0.118, 0.125, 0.11),
+      foot: oval(root, boot, 0, 0, 0, 0.167, 0.08, 0.091),
+      cuff: make(0.087, boot, 1),
+      arm: make(0.105, camo, 0.82),
+      sleeve: make(0.087, camo, 0.74),
+      elbow: oval(root, strap, 0, 0, 0, 0.088, 0.083, 0.086),
+      shoulder: oval(root, camo, 0, 0, 0, 0.117, 0.127, 0.106),
+      patch: oval(root, band, 0, 0, 0, 0.108, 0.04, 0.109),
+      hand: oval(root, graphite, 0, 0, 0, 0.082, 0.084, 0.069),
+    }));
+    const shadow = shade(root, 0, 0, 1.62, 0.76);
+    function update(p, raised = false) {
+      const a = Tide.pose(p),
+        f = p.face;
+      root.position.set(0, 0, 0);
+      root.rotation.set(0, 0, 0);
+      vest.position.set(...a.hip);
+      vest.rotation.z = -f * (p.low ? 1.46 : 0.35);
+      vest.scale.x = f;
+      head.position.set(...a.head);
+      head.scale.x = f;
+      head.rotation.z = -f * 0.076;
+      shadow.position.x = p.x;
+      shadow.scale.x = p.low ? 2.54 : 1.55;
+      gun.position.set(p.x + f * (p.low ? 0.88 : 0.51), a.arms[0][2][1] + 0.045, 0);
+      gun.scale.x = f;
+      gun.rotation.z = -f * (p.low ? 0.054 : 0.18);
+      limbs.forEach((v, j) => {
+        const [k, h] = a.legs[j],
+          [s, e, m] = a.arms[j];
+        if (raised) {
+          m[1] = 1.145 + j * 0.065;
+          m[0] = j ? 0.686 : 0.383;
+          e[1] += 0.092;
+        }
+        between(v.leg, a.hip, k);
+        between(v.shin, k, h);
+        v.pad.position.set(...k);
+        v.foot.position.set(...h);
+        v.foot.position.x += f * 0.041;
+        between(
+          v.cuff,
+          h,
+          V(...h)
+            .lerp(V(...k), 0.36)
+            .toArray(),
+        );
+        between(v.arm, s, e);
+        between(v.sleeve, e, m);
+        v.shoulder.position.set(...s);
+        v.elbow.position.set(...e);
+        v.hand.position.set(...m);
+        v.patch.position.set(...s).lerp(V(...e), 0.39);
+        v.patch.quaternion.copy(v.arm.quaternion);
+      });
+    }
+    return { root, update, head, gun, vest };
+  }
+  const defender = soldier(0xce5025),
+    hero = soldier(0xe1b23e);
+
+  const parts = [];
+  for (let i = 0; i < 42; i++) {
+    const m = box(scene, stone, 0, 0, 0, 1, 1, 1);
+    m.visible = false;
+    parts.push(m);
+  }
+  const smokeTex = map(128, 128, (c) => {
+    const l = c.createRadialGradient(64, 64, 0, 64, 64, 63);
+    l.addColorStop(0, "#fff");
+    l.addColorStop(0.32, "#ffffff99");
+    l.addColorStop(1, "#fff0");
+    c.fillStyle = l;
+    c.fillRect(0, 0, 128, 128);
+  });
+  const mist = [];
+  for (let i = 0; i < 21; i++) {
+    const p = new T.Sprite(
+      new T.SpriteMaterial({
+        map: smokeTex,
+        color: 0xffe2b9,
+        transparent: true,
+        opacity: 0.8,
+        depthWrite: false,
+      }),
+    );
+    scene.add(p);
+    p.visible = false;
+    mist.push(p);
+  }
+  const tracer = rod(
+    scene,
+    new T.MeshBasicMaterial({ color: 0xff4531, transparent: true, opacity: 0.72 }),
+    [0, 0, 0],
+    [1, 1, 1],
+    0.008,
+  );
+  const laser = oval(scene, new T.MeshBasicMaterial({ color: 0xff1900 }), 0, 0, 0, 0.048);
+  const flare = new T.Sprite(
+    new T.SpriteMaterial({
+      map: smokeTex,
+      color: 0xff2500,
+      depthTest: false,
+      transparent: true,
+      blending: T.AdditiveBlending,
+    }),
+  );
+  scene.add(flare);
+  const glow = new T.PointLight(0xff820c, 0, 5);
+  scene.add(glow);
+  let width,
+    height,
+    aspect,
+    frameTime = 0,
+    slow = 0,
+    quality = 1;
+  function resize() {
+    width = innerWidth;
+    height = innerHeight;
+    aspect = width / height;
+    renderer.setPixelRatio(
+      Math.min(1.7, devicePixelRatio, 1536 / Math.max(width, height)) * quality,
+    );
+    renderer.setSize(width, height, false);
+    camera.aspect = aspect;
+  }
+  resize();
+  window.addEventListener("resize", resize);
+  const aimScale = (zoom) => Math.min(width, height) * (zoom ? 0.159 : 0.0605);
+  let lastKey = "",
+    lastLight = -1;
+  function render(g, me, aim, t, zoom) {
+    if (g && g.phase !== "end") {
+      slow = t - frameTime > 0.046 ? slow + 1 : Math.max(0, slow - 2);
+      if (slow > 14 && quality > 0.7) {
+        quality *= 0.8;
+        slow = 0;
+        resize();
+      }
+    } else if (!g && quality !== 1) {
+      quality = 1;
+      resize();
+    }
+    frameTime = t;
+    const menu = !g,
+      hide = g?.phase === "hide",
+      sniper = !menu && me === g.a,
+      scope = sniper && g.phase === "shoot",
+      review = g?.phase === "review" || g?.phase === "end",
+      over = menu || (sniper && hide),
+      defence = !over && !scope;
+    const p = menu ? null : g.players[1 - g.a];
+    const close = aspect < 0.85;
+    const last = g?.last,
+      age = last ? g.t - last.t : 9;
+    const recoil = age < 0.28 ? Math.sin(11 * age) * Math.exp(-age * 10) * 0.19 : 0;
+    const low = !!p?.low;
+    hero.root.visible = !scope;
+    defender.root.visible = !over;
+    const stand = { x: 0, walk: 0, vel: 0, face: 1, low: false };
+    if (hero.root.visible) {
+      hero.update(stand, menu);
+      hero.head.rotation.y = -0.23 + 0.065 * Math.sin(t * 0.81);
+      hero.vest.rotation.z = -0.13;
+      hero.head.position.x = 0.084;
+      hero.gun.position.set(0.475, 1.108, 0.066);
+      hero.gun.rotation.z = 0.07;
+      hero.root.rotation.y = over ? (menu ? (close ? 2.36 : 2.48) : 1.55) : pi * 1.5;
+      if (menu) {
+        hero.head.rotation.y = -0.12;
+        hero.gun.position.set(0.475, 1.176, 0.006);
+        hero.gun.rotation.z = 0.082;
+      }
+      hero.root.position.set(
+        over ? 0 : 0.1,
+        Math.sin(t * 1.8) * 0.008,
+        over ? (menu ? 0 : -1.6) : -33.6,
+      );
+    }
+    if (defender.root.visible) {
+      defender.update(p);
+      if (scope) {
+        defender.root.rotation.y = pi;
+        defender.root.position.z = -36;
+      }
+      if (review && last?.damage) {
+        const k = Math.min(1, age * 3.4),
+          fall = p.hp ? Math.sin(k * pi) * 0.18 : k * 1.37;
+        defender.root.rotation.z = fall * p.face;
+        defender.root.position.x = p.x * (1 - Math.cos(fall));
+        defender.root.position.y = -p.x * Math.sin(fall) + 0.14 * Math.sin(fall);
+      }
+    }
+    near.base.visible = defence;
+    far.base.visible = true;
+    firingPoint.visible = over;
+    function updateProps(isle, state) {
+      isle.props.forEach((v, j) => (v.visible = !state || state.walls[j].on));
+    }
+    if (defence) updateProps(near, p);
+    updateProps(far, menu ? null : sniper && !review ? p : g.players[g.a]);
+    if (over) {
+      camera.fov = menu ? (close ? 48 : 41) : 51;
+      const z = menu ? (close ? 1.94 : 1.74) : 0.36;
+      const center = menu ? (close ? -0.114 : -0.31 * aspect) : -0.27;
+      camera.position.set(center, menu ? 1.3 : 1.52, z);
+      camera.lookAt(center, menu ? (close ? 2.36 : -0.49) : -1.9, -25);
+    } else if (scope) {
+      const scale = aimScale(zoom);
+      camera.fov = (2 * Math.atan(height / (2 * scale * 36)) * 180) / pi;
+      const ax = -aim.x,
+        ay = aim.y + recoil;
+      camera.position.set(ax, ay, 0);
+      camera.lookAt(ax, ay, -36);
+    } else {
+      const dist = clamp(3.76 / aspect, 4.05, 9.3);
+      camera.fov = close ? 50 : 47;
+      const focus = p.x * 0.91;
+      camera.position.set(focus, 2.1 + dist * 0.09, dist);
+      camera.lookAt(focus * 0.98, 1.43, -0.11);
+    }
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    sky.position.set(camera.position.x, 42.9 + camera.position.y, -152);
+    water.material.uniforms.t.value = t;
+    const lightZ = scope ? -36 : 0;
+    if (lightZ !== lastLight) {
+      sun.position.set(6, 10, lightZ - 8);
+      sun.target.position.set(0, 0, lightZ);
+      sun.target.updateMatrixWorld();
+      lastLight = lightZ;
+    }
+    tracer.visible = laser.visible = flare.visible = defence && g.phase === "shoot" && g.cd < 0.31;
+    if (tracer.visible) {
+      const [x, y] = g.aim;
+      between(tracer, [0, 1.38, -34], [x, y, 0.15]);
+      laser.position.set(x, y, 0.23);
+      flare.position.copy(laser.position);
+      flare.scale.setScalar(0.36 + 0.09 * Math.sin(t * 18));
+    }
+    // Reconstruct the same burst on each client from the shot index.
+    const key = (scope ? "F" : "N") + ":" + g?.turn + ":" + last?.id + ":" + !g;
+    if (lastKey !== key) {
+      lastKey = key;
+      const walls = p?.walls;
+      for (let j = 0; j < parts.length; j++) {
+        const m = parts[j];
+        m.visible = false;
+        if (!last || !last.list.length || age > 1.8) continue;
+        const w = walls[last.list[j % last.list.length]];
+        const a = val(j, last.id),
+          b = val(last.id, j),
+          c = val(j * 3, 2);
+        m.start = V(w.x + (a - 0.5) * 0.51, w.y + (b - 0.5) * 0.36, -1);
+        m.vel = V((a - 0.5) * 4, 1.5 + c * 3, (b - 0.5) * 4);
+        m.material = w.k === "wood" ? wood : w.k === "fuel" ? red : stone;
+        m.scale.set(0.06 + c * 0.18, 0.05 + a * 0.12, 0.07 + b * 0.09);
+        m.visible = true;
+      }
+    }
+    for (const m of parts)
+      if (m.visible) {
+        if (age >= 1.8) {
+          m.visible = false;
+          continue;
+        }
+        m.position.copy(m.start).addScaledVector(m.vel, age);
+        m.position.y = Math.max(0.083, m.position.y - 5.8 * age * age);
+        if (scope) {
+          m.position.x *= -1;
+          m.position.z = -36 - m.position.z;
+        }
+        m.rotation.set(Math.min(age, 0.68) * m.vel.x * 6, m.vel.y * age, 1.4);
+        m.scale.multiplyScalar(age > 1.44 ? 0.83 : 1);
+      }
+    const boom = last?.hit === "fuel",
+      dust = age < 0.67 && last?.hit !== "miss";
+    glow.intensity = dust && boom ? 145 * Math.max(0, 1 - 3 * age) : 0;
+    if (dust) glow.position.set(last.x, last.y, -0.35);
+    for (let j = 0; j < mist.length; j++) {
+      let m = mist[j];
+      m.visible = dust;
+      if (!dust) continue;
+      const size = boom ? 2.5 : last.list.length ? 1 : 0.46;
+      let x = last.x + (val(j, 23) - 0.5) * size * age * 4,
+        y = last.y + age * val(j, 42) * size * 1.85;
+      m.position.set(scope ? -x : x, y, scope ? -34.6 : -0.44);
+      m.scale.setScalar((0.19 + age * 1.9) * size);
+      m.material.opacity = 0.65 * (1 - age / 0.67);
+      m.material.color.set(
+        boom && age < 0.29 ? (j % 2 ? 0xffba24 : 0xff5311) : last.damage ? 0xf9e999 : 0xd9c298,
+      );
+    }
+    renderer.render(scene, camera);
+  }
+  return { render, aimScale };
+}

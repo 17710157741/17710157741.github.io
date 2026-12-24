@@ -316,7 +316,7 @@ globalThis.Tide = (() => {
     if (list.length) p.ruins.push(g.last);
     // Replay is a read-only timeline. Never resimulate the shot or the payout.
     if (!p.hp && contact) g.last = { ...g.last, track: tracks.get(p).slice() };
-    if (damage || !g.ammo) intermission(g);
+    if (!p.hp || g.ammo === 0) intermission(g);
   }
   function intermission(g) {
     g.phase = "review";
@@ -371,7 +371,11 @@ globalThis.Tide = (() => {
       } else {
         g.aim = [clamp(atk.x, -7.7, 7.7), clamp(atk.y, -0.35, 3.8)];
         if (atk.fire && g.cd <= 0 && g.left > 0) shoot(g, ...g.aim);
-        else if (g.left <= 0) intermission(g);
+        else if (g.left <= 0) {
+          // A timeout ends play without replaying the previous successful shot.
+          g.last = null;
+          intermission(g);
+        }
       }
     }
     atk.fire = def.fire = false;

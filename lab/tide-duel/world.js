@@ -1162,6 +1162,11 @@ function makeWorld(canvas) {
         defender.root.rotation.y = pi;
         defender.root.position.z = -36;
       }
+      if (!review && last?.damage && age < 0.27) {
+        const flinch = Math.sin((age * Math.PI) / 0.27);
+        defender.vest.rotation.z += 0.105 * flinch * p.face;
+        defender.head.rotation.z += 0.14 * flinch * p.face;
+      }
       if (review && last?.damage) {
         const k = clamp(response * (rep ? 2.16 : 3.4), 0, 1);
         fall = p.low ? 0 : p.hp ? Math.sin(k * pi) * 0.18 : 1.536 * k * k * (2 - k);

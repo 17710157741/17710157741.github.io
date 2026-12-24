@@ -81,7 +81,7 @@
     try {
       if (!context) {
         context = new AudioContext();
-        for (const n of ["shot", "bolt", "hit", "boom", "wood", "take", "break"]) {
+        for (const n of ["shot", "bolt", "hit", "boom", "wood", "take", "break", "groan"]) {
           const path = n + ".wav";
           fetch(window.embedded?.[path] || path)
             .then((r) => r.arrayBuffer())
@@ -136,6 +136,7 @@
     if (fx) play(fx, 0.84, 0.069, 0.966 + Math.random() * 0.065);
     if (s.through) play(s.through === "wood" ? "wood" : "break", 0.61, 0.026, 0.97);
     if (s.slabs.length || s.hit === "fuel") play("break", 0.58, 0.43, 0.78);
+    if (s.damage && g.players[s.side].hp === 0) play("groan", 0.98, s.hit === "fuel" ? 0.32 : 0.21);
     if (me === g.a && g.ammo && g.phase === "shoot") play("bolt", 0.52, 0.52);
   }
   let layout;
@@ -193,7 +194,7 @@
   $("guide").onclick = () =>
     modal(
       "交战规则",
-      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。打中人或用完子弹就换边。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。点右下角开火，左下角切换倍率。爆头一击致命，穿墙也有效。躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　按住左右键或横向拖动，点趴下切换姿势。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。点右下角开火，左下角切换倍率。爆头一击致命，穿墙也有效。躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　按住左右键或横向拖动，点趴下切换姿势。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
         (profile.lens ? "<p>已装备琥珀瞄准镜</p>" : btn("lens", "解锁琥珀瞄准镜　$ 300")) +
         primary("home", "明白了"),
     );
@@ -483,6 +484,10 @@
       if (age >= Tide.reel.impact && replaySound < 3) {
         replaySound = 3;
         play("hit", 0.98, 0, 0.56);
+      }
+      if (age >= Tide.reel.impact + 0.94 && replaySound < 4) {
+        replaySound = 4;
+        play("groan", 0.78, 0, 0.79);
       }
     }
     if (pending && g.t - lastFire > 1.3) pending = false;
@@ -949,7 +954,7 @@
           ? hide
             ? "烟雾散去后开镜　·　每轮三发"
             : g.cd > 0
-              ? "重新上膛"
+              ? "重新上膛　·　剩 " + g.ammo + " 发"
               : g.turn <= 2
                 ? "穿墙也能爆头　打墙脚可拆墙"
                 : "拖动瞄准　点右下角开火"

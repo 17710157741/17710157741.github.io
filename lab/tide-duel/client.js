@@ -47,6 +47,105 @@
   const text = (id, val) => {
     if ($(id).textContent !== String(val)) $(id).textContent = val;
   };
+  let profile = { cups: 0, cash: 0, mute: false, lens: false };
+  const saveKey = "tide-duel-profile";
+  try {
+    const p = JSON.parse(localStorage.getItem(saveKey));
+    if (
+      p &&
+      Number.isSafeInteger(p.cash) &&
+      p.cash >= 0 &&
+      Number.isSafeInteger(p.cups) &&
+      p.cups >= 0
+    )
+      profile = { cash: p.cash, cups: p.cups, mute: !!p.mute, lens: !!p.lens };
+  } catch {}
+  function account() {
+    text("rank", Tide.rank(profile.cups).name + " · " + profile.cups + " 杯");
+    text("bank", "$ " + profile.cash);
+    text("sound", profile.mute ? "音效关" : "音效开");
+    $("sound").setAttribute("aria-pressed", String(!profile.mute));
+    try {
+      localStorage.setItem(saveKey, JSON.stringify(profile));
+    } catch {}
+  }
+  account();
+  let context,
+    buffers = {},
+    playing = new Set(),
+    paid = false,
+    picked = -1,
+    matched = false;
+  async function enable() {
+    if (profile.mute) return;
+    try {
+      if (!context) {
+        context = new AudioContext();
+        for (const n of ["shot", "bolt", "hit", "boom", "wood", "take", "break"]) {
+          const path = n + ".wav";
+          fetch(window.embedded?.[path] || path)
+            .then((r) => r.arrayBuffer())
+            .then((b) => context.decodeAudioData(b))
+            .then((b) => (buffers[n] = b))
+            .catch(() => console.warn("音效加载失败", n));
+        }
+      }
+      if (context.state !== "running") await context.resume();
+    } catch {}
+  }
+  for (const name of ["pointerdown", "click", "keydown"])
+    document.addEventListener(name, enable, true);
+  function play(n, volume = 1, delay = 0, speed = 1) {
+    if (profile.mute || !buffers[n] || document.hidden || context.state !== "running") return;
+    const gain = context.createGain(),
+      src = context.createBufferSource();
+    src.buffer = buffers[n];
+    src.playbackRate.value = speed;
+    gain.gain.value = volume;
+    src.connect(gain);
+    gain.connect(context.destination);
+    playing.add(src);
+    src.onended = () => {
+      playing.delete(src);
+      gain.disconnect();
+    };
+    src.start(context.currentTime + delay);
+  }
+  function quiet() {
+    for (const src of playing) src.stop();
+    playing.clear();
+  }
+  function toggle() {
+    profile.mute = !profile.mute;
+    account();
+    if (profile.mute) quiet();
+    else enable().then(() => play("bolt", 0.47));
+  }
+  $("sound").onclick = toggle;
+  function impact(s) {
+    if (!s) return;
+    play("shot", me === g.a ? 0.79 : 0.46);
+    const fx = {
+      stone: "break",
+      wood: "wood",
+      fuel: "boom",
+      head: "hit",
+      body: "hit",
+      limb: "hit",
+    }[s.hit];
+    if (fx) play(fx, 0.84, 0.069, 0.966 + Math.random() * 0.065);
+    if (s.slabs.length || s.hit === "fuel") play("break", 0.58, 0.43, 0.78);
+    if (me === g.a && g.ammo && g.phase === "shoot") play("bolt", 0.52, 0.52);
+  }
+  let layout;
+  function unpack(m) {
+    if (m.type === "start") layout = fresh().players.map((p) => p.walls);
+    m.game.players.forEach((p, i) => {
+      p.walls = layout[i];
+      for (const e of p.ruins) for (const id of e.list) p.walls[id].on = false;
+    });
+    return m.game;
+  }
   function note(s) {
     clearTimeout(toast);
     text("msg", s);
@@ -73,6 +172,7 @@
     $("right").classList.remove("active");
   }
   function home() {
+    quiet();
     if (socket) {
       const s = socket;
       socket = null;
@@ -92,19 +192,45 @@
   $("guide").onclick = () =>
     modal(
       "交战规则",
-      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 4 秒找掩体，随后射手有 14 秒和 3 发子弹。打中人或用完子弹就换边。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。点右下角开火，左下角切换倍率。头部 74、躯干 45、四肢 28。墙和木箱会破碎，红油桶能炸伤附近的对手。</p><p><b>防守</b>　按住左右键或横向拖动，点趴下切换姿势。看到红线就换位！掩体损坏会保留。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。打中人或用完子弹就换边。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。点右下角开火，左下角切换倍率。头部 74、躯干 45、四肢 28。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　按住左右键或横向拖动，点趴下切换姿势。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+        (profile.lens ? "<p>已装备琥珀瞄准镜</p>" : btn("lens", "解锁琥珀瞄准镜　$ 300")) +
         primary("home", "明白了"),
     );
   $("solo").onclick = () =>
     modal(
       "对战电脑",
-      "<p>选择对手的反应速度和射击精度</p>" +
+      "<p>按奖杯选择对手，随机分配先手</p>" +
+        primary("match", "快速匹配 · 电脑对手") +
+        "<p>或指定难度和先手</p>" +
         btn("bot0", "新兵 · 练习瞄准") +
-        primary("bot1", "老兵 · 标准对决") +
+        btn("bot1", "老兵 · 标准对决") +
         btn("bot2", "精英 · 快速反击") +
         back,
     );
+  function quick() {
+    const rank = Tide.rank(profile.cups);
+    difficulty = rank.level;
+    opening = Math.random() < 0.5 ? 0 : 1;
+    matched = true;
+    modal(
+      "对手已匹配",
+      '<div class="vs"><span>我方<b>' +
+        rank.name +
+        "</b>" +
+        profile.cups +
+        " 杯</span><em>VS</em><span>电脑<b>" +
+        ["新兵", "老兵", "精英"][difficulty] +
+        "</b>" +
+        (opening ? "先狙击" : "先隐蔽") +
+        "</span></div><p>你先" +
+        (opening ? "隐蔽" : "狙击") +
+        '</p><div class="matchbar"></div>' +
+        btn("home", "取消匹配", "link"),
+    );
+    deadline = setTimeout(() => local(opening), 1900);
+  }
   function chooseFirst(v) {
+    matched = false;
     difficulty = v;
     modal(
       "选择开局",
@@ -125,7 +251,7 @@
     if (pub) {
       modal(
         "局域网真人对战",
-        "<p>两台设备连入同一 Wi-Fi。用装有 Node.js 22 的 Windows 电脑下载并解压，双击「开始游戏.cmd」，保持窗口打开。</p><p>电脑中选择创建房间，另一位玩家用手机扫描房间二维码加入。</p>" +
+        "<p>两台设备连入同一 Wi-Fi。用装有 Node.js 22 的 Windows 电脑下载并解压，双击「开始游戏.cmd」，保持窗口打开。</p><p>双方打开同一个主机地址，选择快速匹配。也可以创建房间，让朋友扫码加入。</p>" +
           (location.protocol === "file:"
             ? "<p>双人版随完整游戏包提供。</p>"
             : '<a class="cta" download="Tide-Duel-LAN.zip" href="tide-lan.zip">下载双人版 ZIP</a>') +
@@ -135,8 +261,9 @@
     }
     modal(
       "局域网真人对战",
-      "<p>双方连接同一个 Wi-Fi，房主先选攻守。</p>" +
-        primary("host", "创建房间") +
+      "<p>连接同一台主机，优先匹配奖杯接近的玩家。</p>" +
+        primary("queue", "快速匹配 · 真人") +
+        btn("host", "创建房间") +
         btn("join", "加入房间") +
         back,
     );
@@ -162,7 +289,9 @@
         note("连接超时，请检查主机地址");
       }
     }, 6500);
-    ws.onopen = () => send(packet);
+    ws.onopen = () => {
+      if (ws === socket) send({ ...packet, cups: profile.cups });
+    };
     ws.onclose = () => {
       if (socket === ws) {
         home();
@@ -176,6 +305,16 @@
         home();
         note(m.message);
       }
+      if (m.type === "waiting") {
+        clearTimeout(deadline);
+        modal(
+          "正在寻找对手",
+          '<div class="matchbar waiting"></div><p>正在匹配局域网真人，等待越久，奖杯范围越宽。</p><p>朋友打开下列地址，也选择快速匹配</p><p>' +
+            (urls[0] || location.origin) +
+            "</p>" +
+            btn("home", "取消匹配"),
+        );
+      }
       if (m.type === "left") note("对方已离开，可重新邀请");
       if (m.type === "lobby") {
         clearTimeout(deadline);
@@ -186,10 +325,10 @@
       }
       if (m.type === "start") {
         room.ready = room.opponent = false;
-        begin(m.game);
+        begin(unpack(m));
       }
       if (m.type === "frame") {
-        g = m.game;
+        g = unpack(m);
         if (g.outcome !== null) {
           release();
           finish();
@@ -213,8 +352,9 @@
       (room.connected ? (room.opponent ? "对手已准备" : "对手已加入") : "等待对方加入") +
       "</p>";
     modal(
-      "房间号",
-      intro +
+      room.auto ? "已匹配真人" : "房间号",
+      (room.auto ? "<p>对手　" + Tide.rank(room.rival).name + " · " + room.rival + " 杯</p>" : "") +
+        intro +
         (room.connected
           ? primary("ready", room.ready ? "取消准备" : "准备对战") +
             (!room.ready && !room.opponent ? btn("swap", "交换先手") : "")
@@ -252,6 +392,9 @@
   function begin(state) {
     release();
     mode = "playing";
+    paid = false;
+    picked = -1;
+    $("pickup").hidden = true;
     g = state;
     user = input();
     paused = false;
@@ -289,12 +432,38 @@
         user.low = false;
       }
       if (g.phase === "shoot" && me === g.a) {
+        play("bolt", 0.38, 0, 1.17);
         user.x = 0;
         user.y = 0.94;
       }
       prevPhase = g.phase;
     }
+    const o = g.players[me].pickup;
+    if (o && o.t !== picked && g.t - o.t < 0.75) {
+      picked = o.t;
+      play("take", 0.55, 0, o.k === "med" ? 0.89 : o.k === "cup" ? 1.17 : 1);
+      const n = $("pickup");
+      n.hidden = false;
+      n.dataset.kind = o.k;
+      text(
+        "pickup",
+        o.k === "med" && !o.n
+          ? "生命已满"
+          : { med: "生命", cash: "现金", cup: "奖杯" }[o.k] + " +" + o.n,
+      );
+      n.getAnimations().forEach((a) => a.cancel());
+      n.animate(
+        [
+          { opacity: 0, translate: "0 16px" },
+          { opacity: 1, translate: "0 0", offset: 0.14 },
+          { opacity: 1, offset: 0.7 },
+          { opacity: 0, translate: "0 -28px" },
+        ],
+        { duration: 1060, fill: "forwards" },
+      );
+    }
     if (g.id !== lastRound) {
+      impact(g.last);
       lastRound = g.id;
       pending = false;
     }
@@ -308,6 +477,7 @@
     }
     release();
     paused = solo;
+    if (paused) quiet();
     if (!solo) transmit();
     modal(
       solo ? "对战暂停" : "退出房间？",
@@ -315,6 +485,7 @@
         (solo ? "空格开火或趴下，Z 切换倍率" : "双方仍在对战，打开菜单不会暂停计时。") +
         "</p>" +
         primary("resume", "继续对战") +
+        btn("mute", profile.mute ? "开启音效" : "关闭音效") +
         (solo ? btn("restart", "重新开始") : "") +
         btn("home", "退出对局", "link"),
     );
@@ -327,7 +498,50 @@
   $("pause").onclick = pause;
   function finish() {
     mode = "end";
-    const win = g.outcome === me;
+    const win = g.outcome === me,
+      r = Tide.rewards(g, me),
+      old = Tide.rank(profile.cups);
+    if (!paid) {
+      paid = true;
+      profile.cash += r.cash;
+      profile.cups += r.cups;
+      account();
+      play("take", 0.57, 0.14);
+      if (win) play("take", 0.49, 0.89, 1.22);
+    }
+    const now = Tide.rank(profile.cups);
+    const details =
+      '<div class="score">' +
+      [
+        ["对局", "现金", "奖杯"],
+        [win ? "胜利" : g.outcome === 2 ? "平局" : "参战", ...r.base],
+        ["爆头 × " + g.players[me].heads, ...r.head],
+        ["战场拾取", ...r.loot],
+        ["合计", r.cash, r.cups],
+      ]
+        .map(
+          ([label, a, b], i) =>
+            '<div style="animation-delay:' +
+            i * 0.16 +
+            's"><span>' +
+            label +
+            "</span><b>" +
+            (i ? "+" : "") +
+            a +
+            "</b><b>" +
+            (i ? "+" : "") +
+            b +
+            "</b></div>",
+        )
+        .join("") +
+      "</div><p>" +
+      (old.tier < now.tier ? "晋升 · " : "") +
+      now.name +
+      "　" +
+      profile.cups +
+      " 杯　 /　现金 $ " +
+      profile.cash +
+      "</p>";
     modal(
       g.outcome === 2 ? "平局" : win ? "对战胜利" : "对战失利",
       "<p>第 " +
@@ -337,8 +551,10 @@
         " ∶ " +
         g.players[1 - me].hp +
         "</div>" +
+        details +
         (solo
-          ? primary("restart", "再来一局") + btn("switch", "换先手再战")
+          ? (matched ? primary("match", "继续匹配") : primary("restart", "再来一局")) +
+            btn("switch", "换先手再战")
           : "<p>" +
             (room.opponent ? "对手已准备" : "等待双方准备") +
             "</p>" +
@@ -350,6 +566,31 @@
   document.addEventListener("click", (e) => {
     const id = e.target.closest("[data-cmd]")?.dataset.cmd;
     if (!id) return;
+    if (id === "lens") {
+      if (profile.cash < 300) return note("现金不足，还差 $ " + (300 - profile.cash));
+      profile.cash -= 300;
+      profile.lens = true;
+      account();
+      play("take", 0.62);
+      home();
+      note("已装备琥珀瞄准镜");
+      return;
+    }
+    if (id === "match") {
+      if (mode === "end") {
+        g = null;
+        mode = "home";
+        $("menu").hidden = false;
+        $("game").hidden = true;
+      }
+      return quick();
+    }
+    if (id === "queue") return connect({ type: "queue" });
+    if (id === "mute") {
+      toggle();
+      e.target.textContent = profile.mute ? "开启音效" : "关闭音效";
+      return;
+    }
     if (id.startsWith("bot")) return chooseFirst(+id.slice(-1));
     if (id === "first" || id === "second") {
       opening = Number(id === "second");
@@ -502,6 +743,7 @@
   });
   window.onkeyup = (e) => held.delete(e.code);
   window.onblur = () => {
+    quiet();
     release();
     if (solo && canPlay()) pause();
     else if (!solo) transmit();
@@ -543,7 +785,8 @@
     ctx.fillStyle = grad;
     ctx.fillRect(-w, -h, 2 * w, 2 * h);
     arc(r, "#030609", 7);
-    arc(r + 4, "#636965", 1.3);
+    arc(r + 4, profile.lens ? "#ffbb36" : "#636965", profile.lens ? 3 : 1.3);
+    if (profile.lens) arc(r * 0.117, "#ffb21f", 1.6);
     arc(r - 4, "#fff8c14f", 1);
     ctx.fillStyle = "#101416";
     for (let j = 0; j < 4; j++) {
@@ -557,7 +800,7 @@
     }
     ctx.beginPath();
     ctx.arc(0, 0, 2.4, 0, 2 * Math.PI);
-    ctx.fillStyle = "#fa3011";
+    ctx.fillStyle = profile.lens ? "#ffb21f" : "#fa3011";
     ctx.fill();
     ctx.fillStyle = "#08171dbb";
     ctx.fillRect(-72, r * 0.61, 144, 21);
@@ -619,6 +862,8 @@
       oldAmmo = g.ammo;
       $("ammo").innerHTML = "<i></i>".repeat(g.ammo) + '<i class="empty"></i>'.repeat(3 - g.ammo);
     }
+    $("purse").hidden = atk || review;
+    text("purse", "现金 $ " + g.players[me].cash + "　奖杯 " + g.players[me].cups);
     $("scope").hidden = !(shoot && atk);
     $("attack").hidden = $("scope").hidden;
     $("def").hidden = atk || review;
@@ -630,14 +875,18 @@
     if (poseLabel.textContent !== poseName) poseLabel.textContent = poseName;
     if (shoot && atk) optic();
     const last = g.last,
-      info = last ? names[last.hit] + (last.damage ? "  −" + last.damage : "") : "";
+      info = last
+        ? (last.slabs.length ? "墙体坍塌" : names[last.hit]) +
+          (last.list.length > 1 ? " × " + last.list.length : "") +
+          (last.damage ? "  −" + last.damage : "")
+        : "";
     $("ret").hidden = !(review || hide);
     text(
       "ret",
       hide
         ? Math.ceil(g.left)
         : review
-          ? last?.damage
+          ? last && (last.damage || (last.list.length && g.t - last.t < 1.6))
             ? info
             : !g.ammo
               ? "弹药用尽"
@@ -652,12 +901,14 @@
           : "即将交换攻守"
         : atk
           ? hide
-            ? "等待开镜　·　每轮三发"
+            ? "烟雾散去后开镜　·　每轮三发"
             : g.cd > 0
               ? "重新上膛"
-              : "拖动瞄准　点右下角开火"
+              : g.turn <= 2
+                ? "打墙脚可推倒整片墙"
+                : "拖动瞄准　点右下角开火"
           : hide
-            ? "左右移动　找掩体"
+            ? "跑过物资拾取　找掩体"
             : "注意红线　及时躲避",
     );
     text("notice", last && g.t - last.t < 1 && !review ? info : "");

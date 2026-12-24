@@ -9,10 +9,17 @@ globalThis.Tide = (() => {
     function add(k, x, y, w, h) {
       walls.push({ k, x, y: y + h / 2, w, h, on: true });
     }
-    function bunker(x, n = 3) {
-      for (let j = 0; j < n; j++)
-        for (let row = 0; row < 3; row++)
-          add("stone", x + 0.68 * (j - (n - 1) / 2), row * 0.56, 0.68, 0.56);
+    function bunker(x) {
+      // Alternating masonry courses. The half bricks at the edges retain the same footprint.
+      for (let row = 0; row < 7; row++) {
+        const stagger = row % 2,
+          step = 0.36;
+        for (let j = 0; j < 6 + stagger; j++) {
+          const start = Math.max(0, j - stagger * 0.5),
+            end = Math.min(6, j + 1 - stagger * 0.5);
+          add("stone", x + step * ((start + end) / 2 - 3), row * 0.26, step * (end - start), 0.26);
+        }
+      }
     }
     function boxes(x) {
       add("wood", x - 0.48, 0, 0.94, 0.88);
@@ -21,18 +28,80 @@ globalThis.Tide = (() => {
     }
     boxes(-5.83);
     bunker(-3.1);
-    bunker(0.08, 3);
+    bunker(0.08);
     bunker(3.49);
     boxes(5.96);
     add("fuel", -1.56, 0, 0.58, 0.91);
     add("fuel", 4.92, 0, 0.56, 0.91);
-    return { walls, x: 0, low: false, hp: 100, vel: 0, face: side ? 1 : -1, walk: 0, steps: 0 };
+    return {
+      walls,
+      ruins: [],
+      loot: [],
+      pickup: null,
+      cash: 0,
+      cups: 0,
+      heads: 0,
+      healed: 0,
+      x: 0,
+      low: false,
+      hp: 100,
+      vel: 0,
+      face: side ? 1 : -1,
+      walk: 0,
+      steps: 0,
+    };
+  }
+  function scatter(g) {
+    const p = g.players[1 - g.a];
+    const types = ["cash", "cup", "med", "cash", "cup", "med"];
+    const shift = (g.turn - 1) % 3;
+    p.loot = [-6.12, -4.24, -1.47, 1.66, 4.19, 6.18].map((x, i) => ({
+      x,
+      k: types[(i + shift) % 6],
+      taken: false,
+    }));
+    p.pickup = null;
+  }
+  function collect(g, p) {
+    for (const o of p.loot) {
+      if (o.taken || Math.abs(o.x - p.x) > 0.46 || Math.abs(p.vel) < 0.06) continue;
+      o.taken = true;
+      const n = o.k === "cash" ? 35 : o.k === "cup" ? 15 : Math.min(20, 100 - p.hp);
+      if (o.k === "cash") p.cash += n;
+      if (o.k === "cup") p.cups += n;
+      if (o.k === "med") {
+        p.hp += n;
+        p.healed += n;
+      }
+      p.pickup = { k: o.k, n, t: g.t, x: o.x };
+    }
+  }
+  function rewards(g, i) {
+    const p = g.players[i],
+      win = g.outcome === i,
+      draw = g.outcome === 2;
+    const base = win ? [152, 103] : draw ? [60, 25] : [30, 0];
+    return {
+      base,
+      head: [p.heads * 50, p.heads * 40],
+      loot: [p.cash, p.cups],
+      cash: base[0] + p.cash + p.heads * 50,
+      cups: base[1] + p.cups + p.heads * 40,
+    };
+  }
+  function rank(n) {
+    const tier = [0, 200, 500, 1000, 1800, 3000].filter((x) => n >= x).length - 1;
+    return {
+      name: ["列兵", "下士", "中士", "上尉", "少校", "上校"][tier],
+      tier,
+      level: tier < 1 ? 0 : tier < 3 ? 1 : 2,
+    };
   }
   function fresh(first = 0) {
-    return {
+    const g = {
       a: first,
       phase: "hide",
-      left: 4,
+      left: 3,
       turn: 1,
       ammo: 3,
       cd: 0,
@@ -43,6 +112,8 @@ globalThis.Tide = (() => {
       last: null,
       outcome: null,
     };
+    scatter(g);
+    return g;
   }
   // Project the same pose for rendering, visibility and hit testing.
   function pose(p) {
@@ -101,49 +172,111 @@ globalThis.Tide = (() => {
       (w) => w.on && Math.abs(w.x - x) <= w.w / 2 + 0.006 && Math.abs(w.y - y) <= w.h / 2 + 0.006,
     );
   }
+  // Examine every horizontal joint. Sections with their centre of mass past
+  // the remaining supports pivot off the edge as a connected piece.
+  function collapse(p, remove, slabs) {
+    for (const o of p.walls)
+      if (
+        o.on &&
+        o.k === "wood" &&
+        o.y > 0.9 &&
+        !p.walls.some((b) => b.on && b.k === "wood" && b.y < 0.9 && Math.abs(o.x - b.x) < 0.94)
+      )
+        remove(o);
+    for (let row = 0; row < 7; row++) {
+      const cut = row * 0.26;
+      const remaining = new Set(p.walls.filter((o) => o.on && o.k === "stone" && o.y > cut));
+      while (remaining.size) {
+        const component = [remaining.values().next().value];
+        remaining.delete(component[0]);
+        for (const a of component)
+          for (const b of remaining) {
+            const dx = Math.abs(a.x - b.x) - (a.w + b.w) / 2,
+              dy = Math.abs(a.y - b.y);
+            if ((dy < 0.01 && dx < 0.01) || (dy < 0.27 && dx < -0.01)) {
+              component.push(b);
+              remaining.delete(b);
+            }
+          }
+        let lo = Infinity,
+          hi = -Infinity,
+          mass = 0,
+          moment = 0,
+          base = Infinity;
+        for (const a of component) {
+          mass += a.w;
+          moment += a.x * a.w;
+          base = Math.min(base, a.y - 0.13);
+          if (a.y > cut + 0.14) continue;
+          if (row === 0) {
+            lo = Math.min(lo, a.x - a.w / 2);
+            hi = Math.max(hi, a.x + a.w / 2);
+          } else
+            for (const b of p.walls) {
+              if (!b.on || b.k !== "stone" || Math.abs(b.y - cut + 0.13) > 0.01) continue;
+              const l = Math.max(a.x - a.w / 2, b.x - b.w / 2),
+                r = Math.min(a.x + a.w / 2, b.x + b.w / 2);
+              if (l + 0.02 < r) {
+                lo = Math.min(lo, l);
+                hi = Math.max(hi, r);
+              }
+            }
+        }
+        const mid = moment / mass;
+        if (mid < lo - 0.025 || mid > hi + 0.025 || (mass > 2.7 && hi - lo < 0.25)) {
+          const pivot = lo === Infinity ? mid : mid < (hi + lo) / 2 ? lo : hi;
+          slabs.push({
+            x: pivot,
+            y: base,
+            dir: mid < pivot ? 1 : -1,
+            ids: component.map((a) => p.walls.indexOf(a)),
+          });
+          component.forEach(remove);
+        }
+      }
+    }
+  }
   function shoot(g, x, y) {
     const p = g.players[1 - g.a],
       w = cover(p, x, y),
-      list = [];
-    function destroy(o) {
-      if (!o?.on) return;
-      o.on = false;
-      list.push(p.walls.indexOf(o));
-    }
+      list = [],
+      slabs = [];
+    const destroy = (o) => {
+      if (o.on) {
+        o.on = false;
+        list.push(p.walls.indexOf(o));
+      }
+    };
     let hit = "miss",
       damage = 0;
     if (w) {
       hit = w.k;
       if (hit === "fuel") {
-        for (const o of p.walls) if (Math.hypot(o.x - w.x, o.y - w.y) < 1.55) destroy(o);
-        const distance = Math.abs(p.x - w.x);
-        if (distance < 2) damage = Math.round(46 - 14 * distance);
+        for (const o of p.walls) if (Math.hypot(o.x - w.x, (o.y - w.y) * 0.86) < 1.7) destroy(o);
+        const d = Math.abs(p.x - w.x);
+        if (d < 2.35) damage = Math.round(46 - d * 13);
       } else if (hit === "wood") destroy(w);
-      else
-        for (const o of p.walls)
-          if (o.k === "stone" && Math.hypot(o.x - w.x, o.y - w.y) < 0.8) destroy(o);
-      // Unsupported stones and crates fall away.
-      for (const o of [...p.walls].sort((a, b) => a.y - b.y)) {
-        if (
-          o.on &&
-          o.y - o.h / 2 > 0.05 &&
-          !p.walls.some(
-            (b) =>
-              b.on &&
-              Math.abs(b.y + b.h / 2 - o.y + o.h / 2) < 0.05 &&
-              Math.abs(o.x - b.x) < (o.w + b.w) / 2 - 0.02,
+      else {
+        for (const [j, o] of p.walls.entries())
+          if (
+            o.k === "stone" &&
+            (o === w ||
+              Math.hypot(o.x - x, (o.y - y) * 1.12) <
+                (y < 0.49 ? 0.69 : 0.535) + 0.092 * Math.sin(j * 39 + g.id * 13))
           )
-        )
-          destroy(o);
+            destroy(o);
       }
+      collapse(p, destroy, slabs);
     } else {
       hit = bodyHit(p, x, y) || "miss";
       damage = { head: 74, body: 45, limb: 28 }[hit] || 0;
+      if (hit === "head") g.players[g.a].heads++;
     }
     p.hp = Math.max(0, p.hp - damage);
     g.ammo--;
-    g.cd = 0.83;
-    g.last = { id: ++g.id, x, y, hit, damage, list, t: g.t, side: 1 - g.a };
+    g.cd = hit === "fuel" ? 1.38 : list.length ? 1.12 : 0.83;
+    g.last = { id: ++g.id, x, y, hit, damage, list, slabs, t: g.t, side: 1 - g.a };
+    if (list.length) p.ruins.push(g.last);
     if (damage || !g.ammo) intermission(g);
   }
   function intermission(g) {
@@ -169,8 +302,9 @@ globalThis.Tide = (() => {
           g.a = 1 - g.a;
           g.phase = "hide";
           g.turn++;
+          scatter(g);
           g.ammo = 3;
-          g.left = 4;
+          g.left = 3;
           g.aim = [0, 1];
           g.last = null;
           for (const i of [one, two]) {
@@ -188,6 +322,7 @@ globalThis.Tide = (() => {
       if (Math.abs(p.vel) > 0.1) p.face = Math.sign(p.vel);
       p.walk += dt * Math.abs(p.vel) * 4.2;
       p.x = clamp(p.x + dt * p.vel, -edge, edge);
+      collect(g, p);
       if (g.phase === "hide") {
         if (g.left <= 0) {
           g.phase = "shoot";
@@ -233,6 +368,8 @@ globalThis.Tide = (() => {
               -edge,
               edge,
             );
+          const aid = p.loot.find((o) => !o.taken && o.k === "med" && Math.abs(o.x - p.x) < 3);
+          if (p.hp < 85 && aid && Math.random() < 0.66) target = aid.x;
           peek = Math.random() < [0.14, 0.36, 0.5][level];
           next = g.t + 1.5 + Math.random() * 2.9;
         }
@@ -246,7 +383,9 @@ globalThis.Tide = (() => {
         due = g.t + [3.1, 2.52, 2.17][level] + Math.random() * 0.55;
         tracked = false;
         const wall = p.walls.filter((w) => w.on && w.y < 1.1);
-        const w = wall[Math.floor(Math.random() * wall.length)];
+        const bases = wall.filter((w) => w.k === "fuel" || (w.k === "stone" && w.y < 0.3));
+        const pool = bases.length && Math.random() < 0.48 ? bases : wall;
+        const w = pool[Math.floor(Math.random() * pool.length)];
         target = w?.x ?? guess;
         peek = w?.y ?? 0.8;
       }
@@ -271,5 +410,5 @@ globalThis.Tide = (() => {
       if (g.t >= due) i.fire = true;
     };
   }
-  return { fresh, other, edge, clamp, input, pose, step, bot, cover, bodyHit };
+  return { fresh, other, edge, clamp, input, pose, step, bot, cover, bodyHit, rewards, rank };
 })();

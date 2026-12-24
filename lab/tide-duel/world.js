@@ -50,7 +50,7 @@ function makeWorld(canvas) {
         d.data[k++] = a[0];
         d.data[k++] = a[1];
         d.data[k++] = a[2];
-        d.data[k++] = 255;
+        d.data[k++] = a[3] ?? 255;
       }
     c.putImageData(d, 0, 0);
   }
@@ -487,17 +487,20 @@ function makeWorld(canvas) {
       }
     }
     cluster(g);
-    const props = Tide.fresh().players[0].walls.map((w) => {
+    const layout = Tide.fresh().players[0].walls;
+    const bricks = new T.InstancedMesh(
+      geo("b", () => new T.BoxGeometry()),
+      stone,
+      layout.length + 48,
+    );
+    bricks.castShadow = bricks.receiveShadow = true;
+    bricks.frustumCulled = false;
+    bricks.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    base.add(bricks);
+    const props = layout.map((w) => {
+      if (w.k === "stone") return null;
       const obj = group(base, w.x, w.y, -1);
-      if (w.k === "stone") {
-        const block = box(obj, stone, 0, 0, 0, w.w - 0.011, w.h - 0.014, 0.42);
-        block.rotation.z = (rnd() - 0.5) * 0.032;
-        if (rnd() < 0.42)
-          for (const d of [-1, 1]) {
-            const line = box(obj, 0xc0ad74, 0, 0, d * 0.212, w.w - 0.012, 0.048, 0.005);
-            line.rotation.z = (rnd() - 0.5) * 0.04;
-          }
-      } else if (w.k === "wood") {
+      if (w.k === "wood") {
         box(obj, wood, 0, 0, 0, w.w - 0.016, w.h - 0.02, 0.72);
         const rail = 0x9d703f;
         for (let j of [-1, 1]) {
@@ -520,7 +523,7 @@ function makeWorld(canvas) {
       if (w.y < 0.46) shade(obj, 0, 0, 1.69, 1.56).position.y = -w.y + 0.018;
       return obj;
     });
-    return { base, props };
+    return { base, props, bricks, layout };
   }
   const near = island(0, false),
     far = island(-36, true);
@@ -737,6 +740,196 @@ function makeWorld(canvas) {
     p.visible = false;
     mist.push(p);
   }
+  // Debris is reconstructed from the persistent damage log, including on a late LAN frame.
+  const part = new T.Object3D(),
+    tint = new T.Color();
+  function rebuild(isle, state, time) {
+    const { layout, bricks, props } = isle;
+    const history = state?.ruins || [];
+    const newest = history.at(-1),
+      key = newest ? newest.id + "@" + newest.t : "pristine";
+    if (isle.settled === key) return;
+    isle.settled = !newest || time - newest.t >= 1.8 ? key : null;
+    const hits = [],
+      sections = [];
+    for (const ev of history) {
+      for (const id of ev.list) hits[id] = ev;
+      for (const slab of ev.slabs) for (const id of slab.ids) sections[id] = slab;
+    }
+    let count = 0;
+    layout.forEach((w, i) => {
+      const ev = hits[i],
+        block = w.k === "stone";
+      if (!block) {
+        props[i].visible = !ev;
+        if (!ev) return;
+      }
+      for (let j = 0; j < (block ? 1 : 6); j++) {
+        const a = val(i, 17 + j),
+          b = val(77 + j, i),
+          c = val(i, j + 65);
+        let x = w.x,
+          y = w.y,
+          z = -1,
+          rx = 0,
+          ry = 0,
+          rz = (a - 0.5) * 0.032;
+        part.scale.set(w.w - 0.009, w.h - 0.01, 0.36 + b * 0.018);
+        tint
+          .set(block ? 0xfff6e9 : w.k === "wood" ? 0xb5682b : 0x752c1e)
+          .multiplyScalar(0.72 + a * 0.47);
+        if (ev) {
+          const sec = sections[i],
+            power = ev.hit === "fuel" ? 1.5 : 1;
+          let age = Math.max(0, time - ev.t - 0.045);
+          let vx = ((a - 0.5) * 3 + Math.sign(x - ev.x) * 1.12) * power,
+            vy = (1.1 + b * 3.3) * power,
+            vz = (c - 0.53) * 4 * power;
+          if (!block) {
+            part.scale.set(0.28 + 0.33 * a, 0.045 + 0.045 * b, 0.127);
+            x += (b - 0.5) * 0.74;
+            y += c * 0.55 - 0.28;
+          }
+          if (sec) {
+            // Pivot about the last intact support before the mortar comes apart.
+            const t = clamp(age - 0.085, 0, 0.49);
+            const theta = sec.dir * 5.2 * t * t,
+              dx = w.x - sec.x,
+              dy = w.y - sec.y;
+            x = sec.x + dx * Math.cos(theta) - dy * Math.sin(theta);
+            y = sec.y + dy * Math.cos(theta) + dx * Math.sin(theta) - 0.74 * t * t;
+            rz = theta;
+            z += t * (b - 0.58);
+            age = Math.max(0, age - 0.575);
+            vx = -sec.dir * (0.43 + 0.4 * b) + (a - 0.5) * 1.2;
+            vy = -1.05 - c;
+            vz = (c - 0.65) * 2.7;
+          }
+          const floor = 0.044 + 0.11 * b,
+            fall = (vy + Math.sqrt(Math.max(0, vy * vy + 19.6 * (y - floor)))) / 9.8;
+          const dt = Math.min(fall, age),
+            after = clamp(age - fall, 0, 0.32),
+            spin = dt + after * 0.44;
+          x += vx * (dt + after * 0.45);
+          z += vz * (dt + after * 0.32);
+          y = Math.max(floor, y + vy * dt - 4.9 * dt * dt) + after * (0.32 - after) * 4.9;
+          rx = spin * (a - 0.43) * 10;
+          ry = spin * (b - 0.36) * 9;
+          rz += spin * (c - 0.6) * 12;
+          const settled = clamp((age - 0.05) * 2.3, 0, 1);
+          part.scale.multiplyScalar(1 - 0.31 * settled);
+          tint.multiplyScalar(1 - 0.32 * settled);
+        }
+        part.position.set(x, y, z);
+        part.rotation.set(rx, ry, rz);
+        part.updateMatrix();
+        bricks.setMatrixAt(count, part.matrix);
+        bricks.setColorAt(count++, tint);
+      }
+    });
+    bricks.count = count;
+    bricks.instanceMatrix.needsUpdate = bricks.instanceColor.needsUpdate = true;
+  }
+  const supplies = group(near.base);
+  const gold = new T.MeshStandardMaterial({
+    color: 0xffb409,
+    metalness: 0.43,
+    roughness: 0.22,
+    emissive: 0x8c4002,
+  });
+  const lootModels = ["cash", "cup", "med", "cash", "cup", "med"].map((k) => {
+    const stand = group(supplies),
+      item = group(stand),
+      color = { cash: 0x52ff97, cup: 0xffd435, med: 0xff5030 }[k];
+    const shine = new T.Sprite(
+      new T.SpriteMaterial({
+        map: smokeTex,
+        color,
+        transparent: true,
+        opacity: 0.63,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      }),
+    );
+    shine.scale.setScalar(1.13);
+    stand.add(shine);
+    const halo = add(
+      stand,
+      geo("circle", () => new T.RingGeometry(0.26, 0.289, 36)),
+      new T.MeshBasicMaterial({ color, side: T.DoubleSide }),
+    );
+    halo.rotation.x = -pi / 2;
+    if (k === "cash") {
+      for (let j = -1; j < 2; j++) {
+        box(item, 0x098449, 0, j * 0.063, 0, 0.49, 0.055, 0.26);
+        box(item, 0x89f88b, 0, j * 0.063 + 0.021, 0, 0.47, 0.014, 0.254);
+      }
+      box(item, 0xffedb5, 0, 0, 0, 0.106, 0.208, 0.28);
+      box(item, 0x165738, 0, -0.116, 0, 0.48, 0.052, 0.247).rotation.y = 0.26;
+    } else if (k === "cup") {
+      cyl(item, 0x492c1b, 0, -0.21, 0, 0.155, 0.078);
+      cyl(item, gold, 0, -0.139, 0, 0.08, 0.102, 0.41);
+      cyl(item, gold, 0, 0.021, 0, 0.07, 0.224, 2.38);
+      cyl(item, gold, 0, 0.143, 0, 0.175, 0.038);
+      cyl(item, 0x824008, 0, 0.165, 0, 0.146, 0.006);
+      for (const s of [-1, 1])
+        add(
+          item,
+          geo("handle", () => new T.TorusGeometry(0.09, 0.021, 6, 16)),
+          gold,
+          s * 0.153,
+          0.047,
+          0,
+          0.98,
+          1.05,
+          1,
+        );
+    } else {
+      box(item, 0xeaece1, 0, 0, 0, 0.48, 0.326, 0.208);
+      box(item, 0x30291b, 0, 0.203, 0, 0.21, 0.076, 0.064);
+      for (let s of [-1, 1])
+        for (let i = 0; i < 2; i++)
+          box(item, 0xc41c10, 0, 0, s * 0.107, i ? 0.22 : 0.075, i ? 0.075 : 0.22, 0.008);
+    }
+    cluster(item);
+    return { k, stand, item, halo, shine };
+  });
+  function loot(p, time) {
+    for (let i = 0; i < lootModels.length; i++) {
+      const { stand, item, halo, shine, k } = lootModels[i];
+      const o = p.loot.find((v, j) => v.k === k && (i < 3 ? j < 3 : j >= 3));
+      const f = o?.taken && p.pickup?.x === o.x ? (time - p.pickup.t) / 0.37 : o?.taken ? 1 : 0;
+      stand.visible = !!o && f < 1;
+      if (!stand.visible) continue;
+      stand.position.set(o.x, 0.04, 0.5);
+      shine.position.set(0, 0.41, -0.22);
+      item.position.y = 0.43 + 0.067 * Math.sin(time * 3.7 + i) + f * 0.91;
+      item.rotation.y = 0.56 * Math.sin(time * 2.7 + i) + f * 5;
+      item.scale.setScalar(1 - f * f);
+      halo.scale.setScalar((1 - f) * (1 + 0.12 * Math.sin(time * 5 + i)));
+    }
+  }
+  // Backlit smoke screens sit between islands and thin out as the scope opens.
+  const curtain = group();
+  const haze = map(128, 128, (ctx, w, h) =>
+    paintField(ctx, w, h, (x, y) => {
+      const density = noise(x / 24, y / 24) * 0.72 + noise(x / 7, y / 7) * 0.28;
+      const falloff = clamp(1.02 - Math.hypot(x - 64, y - 64) / 61, 0, 1);
+      return [
+        220 + 35 * density,
+        89 + density * 95,
+        33 + density * 81,
+        255 * clamp((density + 0.33) * falloff * 1.65, 0, 1),
+      ];
+    }),
+  );
+  for (let j = 0; j < 20; j++) {
+    const cloud = new T.Sprite(
+      new T.SpriteMaterial({ map: haze, depthWrite: false, transparent: true }),
+    );
+    curtain.add(cloud);
+  }
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tracer = rod(
     scene,
     new T.MeshBasicMaterial({ color: 0xff4531, transparent: true, opacity: 0.72 }),
@@ -794,7 +987,13 @@ function makeWorld(canvas) {
     const menu = !g,
       hide = g?.phase === "hide",
       sniper = !menu && me === g.a,
-      scope = sniper && g.phase === "shoot",
+      scope =
+        sniper &&
+        (g.phase === "shoot" ||
+          (g.phase === "review" &&
+            g.last &&
+            (g.last.list.length || g.last.damage) &&
+            g.t - g.last.t < 1.85)),
       review = g?.phase === "review" || g?.phase === "end",
       over = menu || (sniper && hide),
       defence = !over && !scope;
@@ -803,7 +1002,22 @@ function makeWorld(canvas) {
     const last = g?.last,
       age = last ? g.t - last.t : 9;
     const recoil = age < 0.28 ? Math.sin(11 * age) * Math.exp(-age * 10) * 0.19 : 0;
-    const low = !!p?.low;
+    curtain.visible = hide;
+    if (hide) {
+      const f = clamp(g.left * 2.7, 0, 1);
+      curtain.position.z = sniper ? -32.8 : -4.8;
+      curtain.children.forEach((v, i) => {
+        const u = (t * 0.31 + val(i, 28)) % 1;
+        v.position.set(
+          ((i % 10) - 4.5) * 1.46 + Math.sin(t + i) * 0.32,
+          0.15 + u * 1.45,
+          -val(i, 31),
+        );
+        v.scale.set(6 + u * 1.2, 4.6 + u * 2.4, 1);
+        v.material.rotation = t * 0.11 + i;
+        v.material.opacity = (sniper ? 0.96 : 0.61) * f * (0.65 + 0.35 * Math.sin(pi * u));
+      });
+    }
     hero.root.visible = !scope;
     defender.root.visible = !over;
     const stand = { x: 0, walk: 0, vel: 0, face: 1, low: false };
@@ -836,18 +1050,17 @@ function makeWorld(canvas) {
         const k = Math.min(1, age * 3.4),
           fall = p.hp ? Math.sin(k * pi) * 0.18 : k * 1.37;
         defender.root.rotation.z = fall * p.face;
-        defender.root.position.x = p.x * (1 - Math.cos(fall));
+        defender.root.position.x = (scope ? -1 : 1) * p.x * (1 - Math.cos(fall));
         defender.root.position.y = -p.x * Math.sin(fall) + 0.14 * Math.sin(fall);
       }
     }
     near.base.visible = defence;
     far.base.visible = true;
     firingPoint.visible = over;
-    function updateProps(isle, state) {
-      isle.props.forEach((v, j) => (v.visible = !state || state.walls[j].on));
-    }
-    if (defence) updateProps(near, p);
-    updateProps(far, menu ? null : sniper && !review ? p : g.players[g.a]);
+    if (defence) rebuild(near, p, g.t);
+    rebuild(far, menu ? null : scope || (sniper && hide) ? p : g.players[g.a], g?.t || 0);
+    supplies.visible = defence && !sniper && !review;
+    if (supplies.visible) loot(p, g.t);
     if (over) {
       camera.fov = menu ? (close ? 48 : 41) : 51;
       const z = menu ? (close ? 1.94 : 1.74) : 0.36;
@@ -855,18 +1068,45 @@ function makeWorld(canvas) {
       camera.position.set(center, menu ? 1.3 : 1.52, z);
       camera.lookAt(center, menu ? (close ? 2.36 : -0.49) : -1.9, -25);
     } else if (scope) {
-      const scale = aimScale(zoom);
+      const pulse =
+        !reduceMotion &&
+        last?.list.length &&
+        Math.abs(aim.x - last.x) < 0.14 &&
+        Math.abs(aim.y - last.y) < 0.14
+          ? clamp(age * 5, 0, 1) * clamp((1.02 - age) * 3.1, 0, 1)
+          : 0;
+      const scale = aimScale(zoom) * (1 + pulse * (zoom ? 0.24 : 1.04));
       camera.fov = (2 * Math.atan(height / (2 * scale * 36)) * 180) / pi;
-      const ax = -aim.x,
-        ay = aim.y + recoil;
+      const ax = -mix(aim.x, last?.x ?? aim.x, pulse),
+        ay = mix(aim.y, Math.max(0.69, last?.y || 0), pulse) + recoil;
       camera.position.set(ax, ay, 0);
       camera.lookAt(ax, ay, -36);
+      if (review && last.damage && !reduceMotion) {
+        // Narrow first, then dolly through the breach to the impact point.
+        const u = clamp((age - (last.hit === "fuel" ? 0.52 : 0.032)) / 0.54, 0, 1);
+        const f = u * u * (3 - 2 * u);
+        const z = 31.75 * f;
+        const tx = -mix(last.x, p.x, f),
+          ty = mix(last.y, p.low ? 0.46 : 0.93, f);
+        camera.fov = mix(camera.fov, close ? 50 : 34, f * f * f * f);
+        camera.position.set(tx, ty + 0.61 * f, -z);
+        camera.lookAt(tx, ty, -36);
+      } else if (review && last.list.length) {
+        camera.fov = (2 * Math.atan(height / (2 * aimScale(true) * 36)) * 180) / pi;
+        camera.position.set(-last.x, Math.max(0.8, last.y), 0);
+        camera.lookAt(-last.x, Math.max(0.8, last.y), -36);
+      }
     } else {
       const dist = clamp(3.76 / aspect, 4.05, 9.3);
       camera.fov = close ? 50 : 47;
       const focus = p.x * 0.91;
       camera.position.set(focus, 2.1 + dist * 0.09, dist);
       camera.lookAt(focus * 0.98, 1.43, -0.11);
+    }
+    if (!reduceMotion && last?.list.length && age < 0.52) {
+      const shake = (1 - age / 0.52) ** 2 * (last.hit === "fuel" ? 0.109 : 0.049);
+      camera.position.x += Math.cos(age * 90) * shake;
+      camera.position.y += Math.sin(age * 124) * shake;
     }
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -922,14 +1162,25 @@ function makeWorld(canvas) {
         m.rotation.set(Math.min(age, 0.68) * m.vel.x * 6, m.vel.y * age, 1.4);
         m.scale.multiplyScalar(age > 1.44 ? 0.83 : 1);
       }
+    const landed = last?.slabs?.length && age > 0.59 && age < 1.43;
     const boom = last?.hit === "fuel",
-      dust = age < 0.67 && last?.hit !== "miss";
+      dust = !!landed || (age < 0.67 && last?.hit !== "miss");
     glow.intensity = dust && boom ? 145 * Math.max(0, 1 - 3 * age) : 0;
-    if (dust) glow.position.set(last.x, last.y, -0.35);
+    if (dust) glow.position.set(scope ? -last.x : last.x, last.y, scope ? -34.15 : -0.35);
     for (let j = 0; j < mist.length; j++) {
       let m = mist[j];
       m.visible = dust;
       if (!dust) continue;
+      if (landed) {
+        const slab = last.slabs[j % last.slabs.length],
+          u = (age - 0.59) / 0.84;
+        const x = slab.x - slab.dir * (0.07 + val(j, 44) * 1.67) + (val(j, 31) - 0.5) * u;
+        m.position.set(scope ? -x : x, 0.097 + val(j, 54) * u * 0.65, scope ? -34.4 : -0.47);
+        m.material.color.set(0xdac6a6);
+        m.scale.setScalar(0.24 + u * 1.31);
+        m.material.opacity = 0.58 * (1 - u);
+        continue;
+      }
       const size = boom ? 2.5 : last.list.length ? 1 : 0.46;
       let x = last.x + (val(j, 23) - 0.5) * size * age * 4,
         y = last.y + age * val(j, 42) * size * 1.85;
@@ -937,7 +1188,15 @@ function makeWorld(canvas) {
       m.scale.setScalar((0.19 + age * 1.9) * size);
       m.material.opacity = 0.65 * (1 - age / 0.67);
       m.material.color.set(
-        boom && age < 0.29 ? (j % 2 ? 0xffba24 : 0xff5311) : last.damage ? 0xf9e999 : 0xd9c298,
+        boom && age < 0.29
+          ? j % 2
+            ? 0xffba24
+            : 0xff5311
+          : boom
+            ? 0x594634
+            : last.damage
+              ? 0xf9e999
+              : 0xd9c298,
       );
     }
     renderer.render(scene, camera);

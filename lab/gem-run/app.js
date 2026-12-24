@@ -41,6 +41,12 @@ try {
 } catch {
   persist = false;
 }
+// Selection and the item being inspected are independent. Merely looking
+// at an archived gem must never move the player's next level.
+const nextCourse = (i) => (i + 1) % stones.length;
+const rating = (g) => (!g ? 0 : flawless(g) ? 3 : grade(g) === "完美" ? 2 : 1);
+const stars = (g) => "★".repeat(rating(g)) + "☆".repeat(3 - rating(g));
+if (archive.length) id = nextCourse(archive.at(-1).id);
 function resize() {
   let rect = canvas.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
@@ -92,6 +98,9 @@ function home() {
   show("home");
   spin = 0;
   const b = best(id);
+  $("course").textContent = courseLabel(id) + "　" + stars(b);
+  $("start").textContent = "开始第 " + (id + 1) + " 关　»";
+  $("tip").textContent = courses[id].tip;
   $("name").textContent = stones[id][0];
   $("type").textContent =
     stones[id][2] + "　·　" + (b ? "最佳 " + grade(b) + " " + b.ct.toFixed(2) + " ct" : "尚未收藏");
@@ -109,6 +118,13 @@ function start() {
   show("run");
   last = performance.now();
 }
+function challenge(i) {
+  id = i;
+  start();
+}
+function advance() {
+  challenge(fromBook ? current.id : nextCourse(current.id));
+}
 function pause() {
   if (mode === "run") show("stop");
 }
@@ -119,6 +135,7 @@ function resume() {
   }
 }
 function finish() {
+  if (mode !== "run") return;
   const g = race.gem;
   g.time = Date.now();
   g.no = archive.length + 1;
@@ -131,12 +148,14 @@ function finish() {
   } catch {
     persist = false;
   }
+  id = nextCourse(g.id);
   inspect(g, true);
 }
 function inspect(g, fresh) {
   fromBook = !fresh;
   current = g;
-  id = g.id;
+  const stone = stones[g.id],
+    next = nextCourse(g.id);
   acquired = now;
   spin = 0;
   show("result");
@@ -147,8 +166,14 @@ function inspect(g, fresh) {
         ? "✦　品种新纪录　✦"
         : "✦　已收入藏品册　✦"
       : "珍 藏　/　" + String(g.no).padStart(4, "0");
-  $("prize").textContent = stones[id][0];
-  finalGrade = grade(g) + "  ·  " + g.ct.toFixed(2) + " ct  ·  " + stones[id][2];
+  $("prize").textContent = stone[0];
+  $("retry").hidden = !fresh;
+  $("again").textContent = fresh
+    ? (next === 0 ? "第 1 关" : "下一关") + " · " + stones[next][0]
+    : "挑战第 " + (g.id + 1) + " 关";
+  $("again").title = fresh ? "第 " + (next + 1) + " 关　" + stones[next][0] : "挑战 " + stone[0];
+  $("back").textContent = fresh ? "‹　选关" : "‹　返回";
+  finalGrade = grade(g) + "  ·  " + g.ct.toFixed(2) + " ct  ·  " + stone[2];
   $("values").innerHTML = attrs
     .map(
       (name) =>
@@ -157,16 +182,20 @@ function inspect(g, fresh) {
     .join("");
   reveal(0);
   $("info").textContent = persist
-    ? "左右拖动鉴赏　·　" +
+    ? stars(g) +
+      "　·　" +
       (fresh
-        ? "晶片 " + Math.round((g.ct - 1) * 10) + " / 27　·　已入册"
-        : new Date(g.time).toLocaleDateString("zh-CN"))
+        ? "第 " + (g.id + 1) + " 关　·　晶片 " + g.chips + " / 27"
+        : "左右拖动鉴赏　·　" + new Date(g.time).toLocaleDateString("zh-CN"))
     : "存储不可用，本局仅临时保留，请保存晒图";
 }
 function book(which) {
   if (mode !== "collection") returnTo = mode === "result" && !fromBook ? "result" : "home";
   show("collection");
   tab = which;
+  $("starGuide").hidden = which !== "top";
+  $("grid").classList.toggle("courses", which === "top");
+  const records = stones.map((_, i) => best(i));
   $("summary").textContent =
     kinds() +
     " / " +
@@ -175,13 +204,15 @@ function book(which) {
     archive.length +
     " 颗　·　完美 " +
     archive.filter((g) => grade(g) === "完美").length +
-    " 颗";
+    " 颗　·　★ " +
+    records.reduce((total, g) => total + rating(g), 0) +
+    " / " +
+    stones.length * 3;
   $("storage").textContent = persist
     ? "保存在本机浏览器，清除站点数据会丢失藏品"
     : "本机存储不可用，关闭后可能丢失藏品";
   for (let name of ["top", "all"]) $(name).className = which === name ? "active" : "";
-  const list =
-    which === "top" ? stones.map((_, i) => best(i) || bestGem(i)) : archive.slice().reverse();
+  const list = which === "top" ? records.map((g, i) => g || bestGem(i)) : archive.slice().reverse();
   const grid = $("grid");
   grid.replaceChildren();
   grid.scrollTop = 0;
@@ -200,13 +231,22 @@ function book(which) {
       pic.alt = "";
       pic.src = preview(g);
       const label = document.createElement("span");
-      label.textContent = g.no ? grade(g) + " " + g.ct.toFixed(2) + " ct" : "前往收集";
+      label.textContent = g.no ? grade(g) + " " + g.ct.toFixed(2) + " ct" : "尚未收藏";
       btn.append(pic, stones[g.id][0], label);
-      btn.onclick = () => {
-        id = g.id;
-        g.no ? inspect(g, false) : home();
-      };
-      grid.append(btn);
+      btn.onclick = () => (g.no ? inspect(g, false) : challenge(g.id));
+      if (which === "top") {
+        const card = document.createElement("article"),
+          badge = document.createElement("small"),
+          play = document.createElement("button");
+        badge.textContent = stars(g.no ? g : null);
+        btn.prepend(badge);
+        btn.title = (g.no ? "鉴赏" : "挑战") + stones[g.id][0];
+        play.className = "challenge";
+        play.textContent = "挑战第 " + (g.id + 1) + " 关";
+        play.onclick = () => challenge(g.id);
+        card.append(btn, play);
+        grid.append(card);
+      } else grid.append(btn);
     }
   }
   more();
@@ -378,7 +418,7 @@ function intro() {
   c.fillRect(left, 0, W, H);
   c.save();
   c.translate(wide ? left + W * 0.708 : 200, H * (wide ? 0.485 : 0.455));
-  const radius = wide ? min(W * 0.165, 193) : min(133, H * 0.16);
+  const radius = wide ? min(W * 0.165, 171) : min(133, H * 0.15);
   c.scale(radius / 130, radius / 130);
   glow(c, 0, 0, 186, "#02112d");
   glow(c, 0, 0, 135, tint(id, 47, 0.88));
@@ -479,6 +519,7 @@ document.addEventListener("keydown", (e) => {
     if (mode === "run") pause();
     else if (mode === "stop") resume();
     else if (mode === "collection") $("close").click();
+    else if (mode === "result" && fromBook) book(tab);
     else home();
   }
   if (e.code === "Space" && mode === "run") {
@@ -486,7 +527,8 @@ document.addEventListener("keydown", (e) => {
     pause();
   } else if ((e.code === "Space" || e.code === "Enter") && e.target === document.body) {
     e.preventDefault();
-    if (mode === "home" || mode === "result") start();
+    if (mode === "home") start();
+    else if (mode === "result") advance();
     else if (mode === "stop") resume();
   }
 });
@@ -501,8 +543,10 @@ for (const [name, fn] of Object.entries({
   pause,
   resume,
   leave: home,
-  again: start,
-  back: home,
+  restart: start,
+  again: advance,
+  retry: () => challenge(current.id),
+  back: () => (fromBook ? book(tab) : home()),
   export: poster,
   dismiss: () => $("poster").close(),
   shelf: () => book("top"),

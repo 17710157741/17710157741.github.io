@@ -825,3 +825,180 @@ h1 {
 #stage:not(.wide) .score {
   font-size: min(4cqw, 2.1cqh);
 }
+/* Stage navigation and the course atlas */
+#course,
+.race-title #level {
+  color: var(--gold);
+  font-size: min(3.35cqw, 1.96cqh);
+  letter-spacing: 0.08em;
+}
+#home .caption h2 {
+  margin: 0.48cqh 0;
+  line-height: 1.13;
+}
+#type {
+  margin: 0.5cqh 0;
+}
+#dots {
+  margin-top: 1.2cqh;
+}
+#home .bottom p {
+  margin-top: 2cqh;
+}
+#stage[data-page="run"]::before,
+#stage[data-page="stop"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent, var(--course-color) 45%, transparent);
+}
+.race-title {
+  display: grid;
+  text-align: left;
+  gap: 0.22cqh;
+}
+.race-title #level {
+  font-size: min(3.1cqw, 1.75cqh);
+  color: #e6d2a7;
+}
+#tutorial {
+  font-size: min(3.6cqw, 2.4cqh);
+}
+#powers {
+  position: absolute;
+  bottom: 8.5%;
+  display: flex;
+  justify-content: center;
+  left: 0;
+  right: 0;
+  gap: 1cqh;
+  font-size: min(3.3cqw, 1.95cqh);
+}
+#powers span {
+  padding: 0.52cqh 1.6cqh;
+  background: #071423df;
+  color: var(--gold);
+  border: 1px solid currentColor;
+  border-radius: 20px;
+  box-shadow: 0 3px 16px #00153280;
+}
+#powers #shield {
+  color: #8fedff;
+}
+#stop .modal {
+  max-width: 68cqh;
+}
+#result .actions {
+  gap: 1cqh;
+}
+#result .actions button {
+  flex: 1;
+  padding: 0 0.4cqh;
+  font-size: min(3.55cqw, 2.2cqh);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+#result .actions .gold {
+  flex: 1.65;
+}
+.wide #result .actions button {
+  font-size: min(1.48cqw, 2.35cqh);
+}
+#result #info {
+  color: #f2d89e;
+}
+#collection h2 {
+  font-size: min(6.6cqw, 4.2cqh);
+  margin: 1cqh 0 0;
+}
+#collection .tabs {
+  margin: 1cqh 0;
+}
+#summary {
+  font-size: min(3.35cqw, 2cqh);
+  margin: 0.55cqh 0;
+}
+#starGuide {
+  font-size: min(3.05cqw, 1.85cqh);
+  margin: 0 0 1.3cqh;
+  color: #fce0a7;
+}
+#grid article {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 0;
+  touch-action: pan-y;
+}
+#grid.courses article button {
+  padding: 0.8cqh 0;
+  min-height: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+#grid.courses img {
+  height: min(17cqw, 8.2cqh);
+}
+#grid.courses small {
+  letter-spacing: 0.1em;
+  color: var(--gold);
+  font-size: min(3cqw, 1.8cqh);
+}
+#grid.courses .empty small {
+  color: #9eafbf;
+}
+#grid.courses article button.challenge {
+  border-radius: 0 0 8px 8px;
+  min-height: max(34px, 4.5cqh);
+  font-size: min(3.15cqw, 1.8cqh);
+  background: linear-gradient(#28445a, #102a42);
+  color: #ffe5af;
+  border-top: none;
+  letter-spacing: 0;
+}
+#grid.courses span {
+  margin-top: 0.25cqh;
+}
+.wide #grid.courses {
+  gap: 1cqh;
+  padding-bottom: 0;
+}
+.wide #grid.courses img {
+  height: 6.7cqh;
+}
+.wide #grid.courses article button {
+  padding: 0.48cqh 0;
+  font-size: 1.9cqh;
+}
+.wide #grid.courses article button.challenge {
+  min-height: 4.7cqh;
+}
+@media (max-height: 500px) {
+  .wide #result .actions button {
+    font-size: min(1.6cqw, 3cqh);
+  }
+  .wide #tutorial,
+  .wide #course,
+  .wide #level,
+  .wide #powers {
+    font-size: 2.8cqh;
+  }
+  .wide #powers {
+    bottom: 9%;
+  }
+  .wide #grid.courses article button.challenge {
+    min-height: 28px;
+    font-size: 2.8cqh;
+  }
+  .wide #grid.courses article button,
+  .wide #grid.courses small,
+  .wide #grid.courses span {
+    font-size: 2.5cqh;
+  }
+  .wide #grid.courses img {
+    height: 10cqh;
+  }
+  .wide #collection {
+    padding-inline: 10cqw;
+  }
+}

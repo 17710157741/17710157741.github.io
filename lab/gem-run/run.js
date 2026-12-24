@@ -1,25 +1,61 @@
 let race;
-const lanes = [-1, 1];
-const choose = () => (Math.random() < 0.5 ? -1 : 1);
-const finishAt = 24;
+const lanes = [-1, 1],
+  finishAt = 24;
+// Each course has nine gates. Trail codes, relative to the correct gate:
+// = straight, x opposite lane, > crossing in, < crossing out, z slalom.
+const courses = [
+  ["碧水长桥", "LLRRLRRLL", "=========", "", "", "左右滑动或按 ← → 选门，收集金色晶片"],
+  ["绯红回廊", "RLLRLRLRR", "==x=x==x=", "", "", "晶片和正号门会分道，吃完记得换回来"],
+  ["翡翠岩窟", "LRRLRLLRL", "=x==>x=>=", "247", "1", "蓝盾可挡一次扣减，躲开红色尖刺"],
+  ["暮光岔道", "RLRRLLRLR", "=>x==><x=", "2358", "17", "跟随折返的晶片，留意最后一道换向"],
+  ["鎏金栈道", "LLRLRRLRL", "x=>x>=>x>", "2368", "15", "连过三道正号门，下一组晶片自动吸附"],
+  ["深蓝断层", "RLRLRLLRR", "=>x><x>=>", "13579", "26", "护盾能抵挡红刺，撞刺会打断连击"],
+  ["蔷薇弯道", "LRLLRRLRL", ">x>=<x>x<", "235678", "14", "晶片开始连续变道，提前看准下一道门"],
+  ["风蚀山脊", "RLLRLRRLR", "=z>x=>z<x", "234679", "15", "折返晶片需要连换两次道"],
+  ["熔火峡谷", "LRLRRLRLL", "x><z>>x>z", "1235689", "47", "吸附生效时也要避开红刺"],
+  ["紫晶迷阵", "RRLRLLRLR", ">zx>z<x>z", "23456789", "14", "连击能帮你吸取难追的晶片"],
+  ["孔雀秘径", "LRRLLRLRL", "x>z<xz>zx", "123456789", "36", "保持连击，保留护盾应对最后冲刺"],
+  ["月影之巅", "RLRLRLRLR", ">zxz<z>zz", "123456789", "25", "最后一关，挑战满克拉完美宝石"],
+].map(([name, gates, trail, spikes, shields, tip]) => ({
+  name,
+  gates,
+  trail,
+  spikes,
+  shields,
+  tip,
+}));
+const courseLabel = (i) => "第 " + (i + 1) + " 关　·　" + courses[i].name;
+const spinAngle = (time) => (time * TAU) / 10 - 0.33;
 function makeRace(id) {
-  let gates = [],
-    crystals = [],
-    order = [];
-  // Each attribute can reach 100 without depending on the random seed.
-  for (let round = 0; round < 3; round++) {
-    const indices = [0, 1, 2];
-    while (indices.length)
-      order.push(indices.splice(Math.floor(Math.random() * indices.length), 1)[0]);
-  }
+  const level = courses[id],
+    gates = [],
+    crystals = [];
+  const patterns = {
+    "=": [1, 1, 1],
+    x: [-1, -1, -1],
+    ">": [-1, -1, 1],
+    "<": [1, 1, -1],
+    z: [1, -1, 1],
+  };
+  // Repeatable routes let a player practise one level. Every run still
+  // offers exactly three improvements per stat and 27 collectible shards.
   for (let i = 0; i < 9; i++) {
-    let at = 3.1 + 2.72 * i - 0.041 * i * i,
-      side = choose(),
-      attr = order[i];
-    if (i === 0) side = -1;
-    gates.push({ at, side, attr, bad: (attr + (choose() > 0 ? 1 : 2)) % 3 });
-    let path = i === 0 ? side : choose();
-    for (let j = 0; j < 3; j++) crystals.push({ at: at - 1.42 + j * 0.27, side: path });
+    const u = i / 8,
+      at = 3.1 + 18.9 * (u + (0.1 + 0.018 * id) * u * (1 - u));
+    const side = level.gates[i] === "L" ? -1 : 1;
+    const attr = (id + Math.floor(i / 3) + i * (id % 2 ? 2 : 1)) % 3;
+    const gap = at - (gates.at(-1)?.at || 0);
+    gates.push({ at, side, attr, bad: (attr + (i % 2) + 1) % 3 });
+    const span = min(2.42, gap);
+    patterns[level.trail[i]].forEach((dir, j) => {
+      crystals.push({
+        side: dir * side,
+        at: at - span * (0.723 - 0.202 * j),
+        wave: i,
+        spike: j === 1 && level.spikes.includes(i + 1),
+        guard: j === 1 && level.shields.includes(i + 1),
+      });
+    });
   }
   race = {
     time: 0,
@@ -28,14 +64,19 @@ function makeRace(id) {
     combo: 0,
     gates,
     crystals,
-    gem: { id, q: [40, 40, 40], seed: Math.random() * 1000, ct: 1 },
+    magnet: -1,
+    shield: false,
+    gem: { id, q: [40, 40, 40], seed: Math.random() * 1000, ct: 1, chips: 0 },
     particles: [],
     notice: 0,
     flash: 0,
   };
+  $("level").textContent = courseLabel(id);
+  $("stage").style.setProperty("--course-color", tint(id, 47, 0.15));
+  $("magnet").hidden = $("shield").hidden = true;
   renderStats();
   $("msg").textContent = "";
-  $("tutorial").textContent = "‹　点按左右两侧或滑动换道　›";
+  $("tutorial").textContent = id === 0 ? "‹　点按左右两侧或滑动换道　›" : level.tip;
 }
 function renderStats() {
   const { gem } = race;
@@ -56,46 +97,83 @@ function burst(x, y, col, n) {
     });
   }
 }
+function notice(s, text, color, duration = 0.88) {
+  s.notice = s.time + duration;
+  $("msg").style.color = color;
+  $("msg").textContent = text;
+  $("msg").style.opacity = 1;
+}
+function collect(s, obj) {
+  obj.done = true;
+  const x = 200 + s.x * 94 * roadWidth;
+  const contact = obj.side * s.x;
+  // Attraction only moves shards. Spikes stay dangerous in the other lane.
+  if (obj.spike && contact < -0.36) {
+    burst(x, H * 0.78, "#ff5364", 16);
+    if (s.shield) {
+      s.shield = false;
+      notice(s, "护盾抵挡尖刺", "#91deff");
+    } else {
+      s.combo = 0;
+      const loss = min(20, Math.round((s.gem.ct - 1) * 100));
+      s.gem.ct = +(s.gem.ct - loss / 100).toFixed(2);
+      notice(s, loss ? "撞刺 −" + (loss / 100).toFixed(2) + " ct" : "撞刺 · 连击中断", "#ffad9a");
+    }
+  }
+  if (contact > 0.36 || s.magnet === obj.wave) {
+    s.gem.chips++;
+    s.gem.ct = +(s.gem.ct + 0.1).toFixed(2);
+    burst(x, H * 0.79, obj.guard ? "#70deff" : "#ffec8a", 8);
+    if (obj.guard) {
+      s.shield = true;
+      notice(s, "获得护盾", "#92e9ff", 0.72);
+    }
+  }
+  $("shield").hidden = !s.shield;
+  renderStats();
+}
+function passGate(s, g) {
+  g.done = true;
+  if (s.target === 0) s.target = -g.side;
+  const ok = g.side * s.x > 0,
+    blocked = !ok && s.shield;
+  const k = ok ? g.attr : g.bad;
+  if (blocked) s.shield = false;
+  s.combo = ok ? s.combo + 1 : 0;
+  const delta = clamp(s.gem.q[k] + (ok ? 20 : blocked ? 0 : -15), 0, 100) - s.gem.q[k];
+  s.gem.q[k] += delta;
+  const nextWave = s.gates.indexOf(g) + 1;
+  s.magnet = s.combo && s.combo % 3 === 0 && nextWave < s.gates.length ? nextWave : -1;
+  $("magnet").hidden = s.magnet === -1;
+  $("shield").hidden = !s.shield;
+  const color = ok ? "#89ffde" : blocked ? "#98deff" : "#ffa093";
+  s.flash = s.time + 0.32;
+  notice(
+    s,
+    blocked
+      ? "护盾抵挡扣分"
+      : attrs[k] + " " + (ok ? "+" : "") + delta + (s.combo > 1 ? "　✦ " + s.combo + " 连击" : ""),
+    color,
+    1.05,
+  );
+  burst(200 + s.x * 94 * roadWidth, H * 0.78, color, 28);
+  renderStats();
+}
 function step(dt) {
   const s = race;
   s.time += dt;
   s.x += clamp(s.target - s.x, -dt * 7, dt * 7);
   $("length").style.width = 100 * min(1, s.time / finishAt) + "%";
   $("msg").style.opacity = clamp((s.notice - s.time) * 4);
-  if (s.time > 3 && s.time < 6) $("tutorial").textContent = "选 +20 提升品质，三项满分即完美";
-  else if (s.time >= 6)
-    $("tutorial").textContent =
-      s.time >= 22 ? "穿过终点，收入藏品册" : "晶片　" + Math.round((s.gem.ct - 1) * 10) + " / 27";
-  for (const obj of s.crystals) {
-    if (!obj.done && obj.at <= s.time) {
-      obj.done = true;
-      if (obj.side * s.x > 0.36) {
-        s.gem.ct = +(s.gem.ct + 0.1).toFixed(2);
-        burst(200 + s.x * 94 * roadWidth, H * 0.79, "#ffec8a", 7);
-        renderStats();
-      }
-    }
-  }
-  for (const g of s.gates) {
-    if (!g.done && g.at <= s.time) {
-      g.done = true;
-      if (s.target === 0) s.target = -g.side;
-      const ok = g.side * s.x > 0;
-      const k = ok ? g.attr : g.bad,
-        inc = ok ? 20 : -15;
-      s.combo = ok ? s.combo + 1 : 0;
-      const delta = clamp(s.gem.q[k] + inc, 0, 100) - s.gem.q[k];
-      s.gem.q[k] += delta;
-      let color = ok ? "#89ffde" : "#ffa093";
-      s.flash = s.time + 0.32;
-      s.notice = s.time + 1.15;
-      $("msg").style.color = color;
-      $("msg").textContent =
-        attrs[k] + " " + (ok ? "+" : "") + delta + (s.combo > 1 ? "　✦ " + s.combo + " 连击" : "");
-      burst(200 + s.x * 94 * roadWidth, H * 0.78, color, 28);
-      renderStats();
-    }
-  }
+  if (s.time > 3 && s.time < 6 && s.gem.id === 0)
+    setLabel($("tutorial"), "选 +20 提升品质，三项满分即完美");
+  else if (s.time >= (s.gem.id === 0 ? 6 : 3))
+    setLabel(
+      $("tutorial"),
+      s.time >= 22 ? "穿过终点，收入藏品册" : "晶片　" + s.gem.chips + " / 27",
+    );
+  for (const obj of s.crystals) if (!obj.done && obj.at <= s.time) collect(s, obj);
+  for (const g of s.gates) if (!g.done && g.at <= s.time) passGate(s, g);
   for (let p of s.particles) {
     p.life -= dt;
     p.x += p.vx * dt;
@@ -104,6 +182,92 @@ function step(dt) {
   }
   s.particles = s.particles.filter((p) => p.life > 0);
   if (s.time >= finishAt) finish();
+}
+function spikes(x, y, z) {
+  c.save();
+  c.translate(x, y);
+  c.scale(z, z);
+  glow(c, 0, -18, 56, "#f8153dc4");
+  poly(
+    c,
+    [
+      [-45, -2],
+      [0, -14],
+      [45, -2],
+      [0, 9],
+    ],
+    "#3d1124",
+    "#ff685e",
+    2,
+  );
+  for (let j of [-1, 1, 0]) {
+    const base = j * 23,
+      tip = j * 29,
+      h = j ? -35 : -55;
+    poly(
+      c,
+      [
+        [base - 13, 0],
+        [tip, h],
+        [base + 13, 0],
+        [base, 4],
+      ],
+      "#600b26",
+      "#ff8674",
+      1.8,
+    );
+    poly(
+      c,
+      [
+        [base - 12, 0],
+        [tip, h],
+        [base, -9],
+      ],
+      "#ff364c",
+    );
+    poly(
+      c,
+      [
+        [base, -9],
+        [tip, h],
+        [base + 4, -13],
+      ],
+      "#fff2d6",
+    );
+  }
+  c.restore();
+}
+function shieldIcon(x, y, z) {
+  c.save();
+  c.translate(x, y);
+  c.scale(z, z);
+  glow(c, 0, 0, 46, "#52d4ff");
+  poly(
+    c,
+    [
+      [0, -23],
+      [20, -16],
+      [17, 7],
+      [0, 23],
+      [-17, 7],
+      [-20, -16],
+    ],
+    "#145aaa",
+    "#c2faff",
+    2.5,
+  );
+  poly(
+    c,
+    [
+      [0, -20],
+      [0, 18],
+      [-14, 6],
+      [-17, -14],
+    ],
+    "#3fceff",
+  );
+  star(c, 0, -2, 14, "white");
+  c.restore();
 }
 function road() {
   const s = race,
@@ -140,7 +304,7 @@ function road() {
     }
   }
   const fog = c.createLinearGradient(0, start, 0, h + depth * 0.56);
-  fog.addColorStop(0, "#a0eaffdb");
+  fog.addColorStop(0, tint(s.gem.id, 80, 0.92));
   fog.addColorStop(1, "#4ba5ff00");
   poly(c, [pt(-1.06, far), pt(1.06, far), pt(1.06, -0.6), pt(-1.06, -0.6)], fog);
   for (let side of lanes) {
@@ -183,11 +347,11 @@ function road() {
           [9, -34],
           [0, -23],
         ],
-        "#ffe48c",
+        tint(s.gem.id, 72),
         trim,
         3,
       );
-      glow(c, 0, -49, 55, "#ffb22bad");
+      glow(c, 0, -49, 55, tint(s.gem.id, 60, 0.75));
       star(c, 0, -50, 20);
       c.restore();
     }
@@ -216,11 +380,18 @@ function road() {
       c.globalAlpha = 1;
     }
   }
-  for (const a of s.crystals) {
+  for (let i = s.crystals.length - 1; i >= 0; i--) {
+    const a = s.crystals[i];
     let d = a.at - s.time;
     if (a.done || d > 2.9 || (front && front.at < a.at)) continue;
-    let [x, y] = pt(a.side * 0.5, d),
+    const pull = s.magnet === a.wave ? pow(clamp(1 - d / 0.78), 2) : 0;
+    let [x, y] = pt((a.side + (s.x - a.side) * pull) * 0.5, d),
       z = scale(d) * (wide ? 1.32 : 1);
+    if (a.spike) spikes(pt(-a.side * 0.5, d)[0], y, z);
+    if (a.guard) {
+      shieldIcon(x, y - 23 * z, z);
+      continue;
+    }
     c.save();
     c.translate(x, y - 17 * z);
     c.scale(z * (0.78 + 0.22 * sin(s.time * 6 + a.at)), z);
@@ -305,14 +476,42 @@ function road() {
   }
   glow(c, x, y - 46, 105, tint(s.gem.id, 64, 0.78));
   const rad = (39 + 2 * s.gem.ct + clamp((s.flash - s.time) * 4) * 8) * (wide ? 1.19 : 1);
+  if (s.shield || s.magnet >= 0) {
+    c.save();
+    c.translate(x, y - rad - 6);
+    if (s.shield) {
+      c.beginPath();
+      c.arc(0, 0, rad * 1.22, 0, TAU);
+      c.strokeStyle = "#81f6ff";
+      c.lineWidth = 2.2;
+      c.fillStyle = "#60d4ff25";
+      c.shadowColor = "#4bc8ff";
+      c.shadowBlur = 14;
+      c.fill();
+      c.stroke();
+    }
+    if (s.magnet >= 0) {
+      c.rotate(s.time * 2.7);
+      for (let j = 0; j < 3; j++) {
+        c.rotate(TAU / 3);
+        c.beginPath();
+        c.arc(0, 0, rad * 1.36, 0, 1.18);
+        c.strokeStyle = "#ffdf87";
+        c.lineWidth = 2.4;
+        c.stroke();
+        star(c, rad * 1.36, 0, 8);
+      }
+    }
+    c.restore();
+  }
   jewel(
     c,
     s.gem,
     x,
     y - rad - 6 + sin(s.time * 7) * 3,
     rad,
-    0.69 * sin(s.time * 2.35) + 0.14 * s.x,
-    0.38 + sin(s.time * 3) * 0.16,
+    spinAngle(s.time),
+    0.31 + sin(s.time * 0.86) * 0.09,
     s.time,
   );
   for (const p of s.particles) star(c, p.x, p.y, min(5, p.life * 15), p.col);

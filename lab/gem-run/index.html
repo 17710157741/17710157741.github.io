@@ -6,7 +6,7 @@
     <title>宝石跑酷 · 游戏实验室</title>
     <meta name="theme-color" content="#061322" />
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css?v=2" />
+    <link rel="stylesheet" href="style.css?v=3" />
   </head>
   <body>
     <main id="stage">
@@ -24,35 +24,44 @@
           ><button id="next" aria-label="下一种宝石">›</button>
         </div>
         <div class="caption">
+          <div id="course"></div>
           <h2 id="name"></h2>
           <p id="type"></p>
           <div id="dots"></div>
         </div>
         <div class="bottom">
-          <button class="gold" id="start">开始跑酷 <b>»</b></button>
-          <p>左右滑动或按 ← → 选门，收集金色晶片</p>
+          <button class="gold" id="start">开始跑酷</button>
+          <p id="tip">左右滑动或按 ← → 选门，收集金色晶片</p>
         </div>
       </section>
       <section id="run" hidden>
         <div class="bar">
-          <strong id="runner"></strong><button id="pause" aria-label="暂停">Ⅱ</button>
+          <div class="race-title"><span id="level"></span><strong id="runner"></strong></div>
+          <button id="pause" aria-label="暂停">Ⅱ</button>
         </div>
         <div id="stats"></div>
         <div class="progress"><div id="length"></div></div>
         <div id="msg" role="status"></div>
+        <div id="powers">
+          <span id="magnet" hidden>晶片吸附</span><span id="shield" hidden>护盾 × 1</span>
+        </div>
         <div id="tutorial">‹　点按左右两侧或滑动换道　›</div>
       </section>
       <section id="stop" hidden>
         <div class="modal">
           <small>G E M　 R U N</small>
           <h2>已暂停</h2>
-          <p>选正号门提升品质，金色晶片增加克拉。<br />净度、色泽、切工全部满分即为完美。</p>
-          <button id="resume" class="gold">继续跑酷</button><button id="leave">放弃本局</button>
+          <p>
+            连续通过 3 道正号门，自动吸取下组晶片。<br />红刺会损失 0.2 ct，蓝盾可挡一次扣减。<br />三项满分得两星，再集齐
+            27 枚晶片得三星。
+          </p>
+          <button id="resume" class="gold">继续跑酷</button><button id="restart">重新挑战</button
+          ><button id="leave">放弃本局</button>
         </div>
       </section>
       <section id="result" hidden>
         <div class="bar">
-          <button id="back">‹　选宝石</button><button id="replay">跳过检视</button
+          <button id="back">‹　选关</button><button id="replay">跳过检视</button
           ><button id="book">藏品册</button>
         </div>
         <header>
@@ -64,7 +73,8 @@
           <div id="rank" aria-live="polite"></div>
           <p id="info"></p>
           <div class="actions">
-            <button id="export">保存晒图</button><button class="gold" id="again">再跑一次</button>
+            <button id="export">保存晒图</button><button id="retry">重跑本关</button
+            ><button class="gold" id="again">下一关</button>
           </div>
         </div>
       </section>
@@ -72,7 +82,8 @@
         <div class="bar"><button id="close">‹　返回</button><span>GEM　/　ARCHIVE</span></div>
         <h2>藏品册</h2>
         <p id="summary"></p>
-        <div class="tabs"><button id="top">品种图鉴</button><button id="all">全部藏品</button></div>
+        <div class="tabs"><button id="top">关卡图鉴</button><button id="all">全部藏品</button></div>
+        <p id="starGuide">★ 通关　 ★★ 完美　 ★★★ 完美且 3.70 ct</p>
         <div id="grid"></div>
         <p id="storage"></p>
       </section>
@@ -84,7 +95,7 @@
     <script src="three.js"></script>
     <script src="jewel.js?v=2"></script>
     <script src="inspect.js?v=2"></script>
-    <script src="run.js?v=2"></script>
-    <script src="app.js?v=2"></script>
+    <script src="run.js?v=3"></script>
+    <script src="app.js?v=3"></script>
   </body>
 </html>

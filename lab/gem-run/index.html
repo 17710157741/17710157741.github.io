@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>宝石跑酷 · 游戏实验室</title>
+<meta name="theme-color" content="#061322">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+<canvas id="scene" aria-label="宝石跑道"></canvas>
+<section id="home">
+<div class="bar"><a href="/#lab">‹　游戏实验室</a><button id="shelf">藏品册 <span></span></button></div>
+<header><small>✦　 G E M　 R U N　 ✦</small><h1>宝石跑酷</h1></header>
+<div id="pick"><button id="prev" aria-label="上一种宝石">‹</button><button id="next" aria-label="下一种宝石">›</button></div>
+<div class="caption"><h2 id="name"></h2><p id="type"></p><div id="dots"></div></div>
+<div class="bottom"><button class="gold" id="start">开始跑酷 <b>»</b></button>
+<p>左右滑动或按 ← → 选门，收集金色晶片</p></div>
+</section>
+<section id="run" hidden>
+<div class="bar"><strong id="runner"></strong><button id="pause" aria-label="暂停">Ⅱ</button></div>
+<div id="stats"></div><div class="progress"><div id="length"></div></div>
+<div id="msg" role="status"></div>
+<div id="tutorial">‹　点按左右两侧或滑动换道　›</div>
+</section>
+<section id="stop" hidden><div class="modal"><small>G E M　 R U N</small><h2>已暂停</h2><p>选正号门提升品质，金色晶片增加克拉。<br>净度、色泽、切工全部满分即为完美。</p><button id="resume" class="gold">继续跑酷</button><button id="leave">放弃本局</button></div></section>
+<section id="result" hidden>
+<div class="bar"><button id="back">‹　选宝石</button><button id="book">藏品册</button></div>
+<header><small id="medal"></small><h2 id="prize"></h2></header>
+<div class="details"><div id="rank"></div><div id="values"></div><p id="info"></p>
+<div class="actions"><button id="export">保存晒图</button><button class="gold" id="again">再跑一次</button></div></div>
+</section>
+<section id="collection" hidden>
+<div class="bar"><button id="close">‹　返回</button><span>GEM　/　ARCHIVE</span></div>
+<h2>藏品册</h2><p id="summary"></p>
+<div class="tabs"><button id="top">品种图鉴</button><button id="all">全部藏品</button></div>
+<div id="grid"></div><p id="storage"></p>
+</section>
+<dialog id="poster"><button id="dismiss">关闭</button><img alt="宝石收藏卡"><a download>下载图片</a><p>也可以长按图片保存</p></dialog>
+</main>
+<script src="jewel.js"></script><script src="run.js"></script><script src="app.js"></script>
+</body></html>

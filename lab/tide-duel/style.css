@@ -794,3 +794,105 @@ h2 {
     animation: none;
   }
 }
+
+#ret.finisher {
+  color: #ffd269;
+  font-size: clamp(22px, 6.1vw, 43px);
+  animation: confirm 0.24s ease-out both;
+}
+.replaying :is(#hud, #line, #ret, #commands, #notice, #pickup) {
+  display: none;
+}
+#cinema {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    #060b12 0 7%,
+    #02132455 7%,
+    transparent 23% 64%,
+    #03101dda 92%,
+    #060b12 92%
+  );
+}
+.rec {
+  position: absolute;
+  top: calc(var(--safe) + 10px);
+  right: 6%;
+  color: #fff3ce;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(12px, 1.8vh, 16px);
+  text-shadow: 0 2px 6px #000;
+  letter-spacing: 2px;
+}
+.rec i {
+  width: 9px;
+  height: 9px;
+  border-radius: 100%;
+  background: #ff653e;
+  box-shadow: 0 0 10px #ff602daa;
+}
+.callout {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12%;
+  text-align: center;
+  visibility: hidden;
+  text-shadow:
+    0 3px 4px #071422aa,
+    0 1px 14px #000;
+}
+.strike .callout {
+  visibility: visible;
+  animation: confirm 0.29s ease-out both;
+}
+.callout strong {
+  display: block;
+  color: #ffcb54;
+  letter-spacing: 0.08em;
+  font-weight: 1000;
+  font-style: italic;
+  font-size: clamp(26px, min(10vw, 6.7vh), 64px);
+}
+.callout small {
+  display: block;
+  margin-top: 3px;
+  letter-spacing: 0.09em;
+  font-size: clamp(12px, 1.9vh, 19px);
+}
+.timeline {
+  position: absolute;
+  bottom: 4%;
+  height: 3px;
+  width: 82%;
+  left: 9%;
+  background: #ffffff30;
+}
+.timeline i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left;
+  background: #ffc75a;
+  box-shadow: 0 0 9px #ff9a20;
+}
+@keyframes confirm {
+  from {
+    scale: 1.28;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strike .callout,
+  #ret.finisher {
+    animation: none;
+  }
+}

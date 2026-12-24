@@ -236,6 +236,37 @@ globalThis.Tide = (() => {
       }
     }
   }
+  // Keep the last quarter-second of poses outside live network frames.
+  const tracks = new WeakMap();
+  function record(p) {
+    let trail = tracks.get(p);
+    if (!trail) {
+      trail = [];
+      tracks.set(p, trail);
+    }
+    trail.push([p.x, p.vel, p.walk, p.face, p.low]);
+    if (trail.length > 16) trail.shift();
+  }
+  const reel = { delay: 0.86, breach: 0.48, impact: 1.15, duration: 3.16 };
+  function replay(g) {
+    if (!g?.last?.track) return null;
+    const t = g.t - g.last.t - reel.delay;
+    if (t < 0) return null;
+    const { track } = g.last;
+    const f = clamp(track.length - 1 + (t - reel.impact) * 12, 0, track.length - 1);
+    const i = Math.floor(f),
+      a = track[i],
+      b = track[Math.ceil(f)];
+    const lerp = (k) => a[k] + (b[k] - a[k]) * (f - i);
+    const pose = { x: lerp(0), vel: lerp(1), walk: lerp(2), face: a[3], low: a[4] };
+    return {
+      t,
+      pose,
+      wall: (t - reel.breach) * 0.28,
+      body: (t - reel.impact) * 0.28,
+      progress: clamp(t / reel.duration, 0, 1),
+    };
+  }
   function shoot(g, x, y) {
     const p = g.players[1 - g.a],
       w = cover(p, x, y),
@@ -267,21 +298,29 @@ globalThis.Tide = (() => {
             destroy(o);
       }
       collapse(p, destroy, slabs);
-    } else {
-      hit = bodyHit(p, x, y) || "miss";
-      damage = { head: 74, body: 45, limb: 28 }[hit] || 0;
-      if (hit === "head") g.players[g.a].heads++;
     }
-    p.hp = Math.max(0, p.hp - damage);
+    const contact = hit === "fuel" ? null : bodyHit(p, x, y);
+    const through = contact && w ? w.k : null;
+    if (contact) {
+      hit = contact;
+      if (hit === "head") {
+        damage = p.hp;
+        g.players[g.a].heads++;
+      } else damage = hit === "body" ? (through ? 30 : 45) : through ? 19 : 28;
+    }
+    damage = Math.min(p.hp, damage);
+    p.hp -= damage;
     g.ammo--;
     g.cd = hit === "fuel" ? 1.38 : list.length ? 1.12 : 0.83;
-    g.last = { id: ++g.id, x, y, hit, damage, list, slabs, t: g.t, side: 1 - g.a };
+    g.last = { id: ++g.id, x, y, hit, through, damage, list, slabs, t: g.t, side: 1 - g.a };
     if (list.length) p.ruins.push(g.last);
+    // Replay is a read-only timeline. Never resimulate the shot or the payout.
+    if (!p.hp && contact) g.last = { ...g.last, track: tracks.get(p).slice() };
     if (damage || !g.ammo) intermission(g);
   }
   function intermission(g) {
     g.phase = "review";
-    g.left = 1.85;
+    g.left = g.last?.track ? reel.delay + reel.duration : 1.85;
     g.players[1 - g.a].vel = 0;
   }
   function step(g, one, two, dt) {
@@ -323,6 +362,7 @@ globalThis.Tide = (() => {
       p.walk += dt * Math.abs(p.vel) * 4.2;
       p.x = clamp(p.x + dt * p.vel, -edge, edge);
       collect(g, p);
+      record(p);
       if (g.phase === "hide") {
         if (g.left <= 0) {
           g.phase = "shoot";
@@ -410,5 +450,20 @@ globalThis.Tide = (() => {
       if (g.t >= due) i.fire = true;
     };
   }
-  return { fresh, other, edge, clamp, input, pose, step, bot, cover, bodyHit, rewards, rank };
+  return {
+    fresh,
+    other,
+    edge,
+    clamp,
+    input,
+    pose,
+    step,
+    bot,
+    cover,
+    bodyHit,
+    rewards,
+    rank,
+    reel,
+    replay,
+  };
 })();

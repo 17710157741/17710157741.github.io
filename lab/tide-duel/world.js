@@ -661,7 +661,7 @@ function makeWorld(canvas) {
       hand: oval(root, graphite, 0, 0, 0, 0.082, 0.084, 0.069),
     }));
     const shadow = shade(root, 0, 0, 1.62, 0.76);
-    function update(p, raised = false) {
+    function update(p, raised = false, drop = 0) {
       const a = Tide.pose(p),
         f = p.face;
       root.position.set(0, 0, 0);
@@ -677,6 +677,30 @@ function makeWorld(canvas) {
       gun.position.set(p.x + f * (p.low ? 0.88 : 0.51), a.arms[0][2][1] + 0.045, 0);
       gun.scale.x = f;
       gun.rotation.z = -f * (p.low ? 0.054 : 0.18);
+      gun.rotation.y = 0;
+      if (drop) {
+        // Fold the rifle across the chest and let the limbs settle in local space.
+        const lean = drop * drop;
+        gun.position.x = mix(gun.position.x, p.x + f * 0.115, drop);
+        gun.position.y = mix(gun.position.y, 0.88, drop);
+        gun.position.z = lean * 0.36;
+        gun.rotation.z = mix(gun.rotation.z, -f * 1.52, drop);
+        gun.rotation.y = 0.35 * Math.sin(drop * pi);
+        for (let i = 0; i < 2; i++) {
+          const [k, h] = a.legs[i],
+            [, e, m] = a.arms[i];
+          const move = (point, x, y, z) => {
+            point[0] = mix(point[0], p.x + f * x, drop);
+            point[1] = mix(point[1], y, drop);
+            point[2] = mix(point[2], z, drop);
+          };
+          const side = i ? 1 : -1;
+          move(k, i ? 0.13 : -0.013, 0.355, 0.16 * side);
+          move(h, i ? -0.06 : -0.04, 0.057, 0.21 * side);
+          move(e, -0.02, 0.85, 0.3 * side);
+          move(m, i ? 0.135 : 0.14, i ? 0.68 : 1.04, i ? 0.37 : -0.13);
+        }
+      }
       limbs.forEach((v, j) => {
         const [k, h] = a.legs[j],
           [s, e, m] = a.arms[j];
@@ -745,7 +769,7 @@ function makeWorld(canvas) {
     tint = new T.Color();
   function rebuild(isle, state, time) {
     const { layout, bricks, props } = isle;
-    const history = state?.ruins || [];
+    const history = state?.ruins?.filter((e) => e.t <= time) || [];
     const newest = history.at(-1),
       key = newest ? newest.id + "@" + newest.t : "pristine";
     if (isle.settled === key) return;
@@ -950,6 +974,90 @@ function makeWorld(canvas) {
   scene.add(flare);
   const glow = new T.PointLight(0xff820c, 0, 5);
   scene.add(glow);
+  // A second camera on the defending beach follows the recorded frame of impact.
+  const slug = group();
+  const hot = new T.MeshBasicMaterial({ color: 0xfff8cb });
+  oval(slug, hot, 0, 0, 0, 0.023, 0.023, 0.072);
+  rod(
+    slug,
+    new T.MeshBasicMaterial({ color: 0xffaa34, transparent: true, opacity: 0.85 }),
+    [0, 0, -0.8],
+    [0, 0, 0],
+    0.0018,
+    7,
+  );
+  const flash = new T.Sprite(
+    new T.SpriteMaterial({
+      map: smokeTex,
+      color: 0xffaf38,
+      depthWrite: false,
+      transparent: true,
+      blending: T.AdditiveBlending,
+    }),
+  );
+  scene.add(flash);
+  const dustLight = new T.PointLight(0xffaf49, 0, 1.8);
+  scene.add(dustLight);
+  const sparks = group();
+  for (let i = 0; i < 32; i++) {
+    const m = box(
+      sparks,
+      i % 3 ? hot : new T.MeshBasicMaterial({ color: 0xff9d31 }),
+      0,
+      0,
+      0,
+      0.009,
+      0.009,
+      0.08,
+    );
+    m.castShadow = false;
+    const theta = i * 2.39996;
+    m.speed = V(Math.cos(theta), Math.sin(theta), 0.4 + val(i, 76)).multiplyScalar(
+      0.69 + val(33, i) * 2.1,
+    );
+  }
+  function bulletCam(rep, p, last, fall) {
+    const { t, body, wall, progress } = rep;
+    const q = clamp(body / 0.53, 0, 1),
+      release = q * q * (3 - 2 * q);
+    const prone = p.low;
+    const followX = prone ? p.x + 0.25 * p.face : p.x - 0.56 * p.face * Math.sin(fall);
+    const focusX = mix(last.x, followX, release);
+    const focusY = mix(Math.max(0.26, last.y), prone ? 0.26 : 0.48, release);
+    const angle = p.face * (reduceMotion ? 0.53 : 1.04 - 0.78 * progress);
+    const dist =
+      (reduceMotion ? 3.25 : 2.33 - 0.56 * clamp(t / 1.2, 0, 1) + release * 1.65) *
+      Math.max(1, 0.75 / aspect);
+    const aimZ = reduceMotion ? 0 : -0.34 * clamp(1 - t / 1.25, 0, 1);
+    camera.fov = (2 * Math.atan(0.385 / Math.min(1, Math.max(0.75, aspect))) * 180) / pi;
+    camera.position.set(
+      focusX + dist * Math.sin(angle),
+      focusY + 0.27 + release * 0.59,
+      aimZ + dist * Math.cos(angle),
+    );
+    camera.lookAt(focusX, focusY, aimZ);
+    slug.visible = body < 0;
+    const z = -0.1 + (0.9 * (t - Tide.reel.impact)) / (Tide.reel.impact - Tide.reel.breach);
+    slug.position.set(last.x, last.y, z);
+    flash.visible = t < Tide.reel.impact + 0.24;
+    flash.position.set(last.x, last.y, body < 0 ? z + 0.02 : 0.19);
+    const bright = body < 0 ? 0.29 : Math.max(0, 1 - body / 0.065);
+    flash.scale.setScalar(body < 0 ? 0.27 : 0.84 * bright);
+    flash.material.opacity = bright;
+    dustLight.position.set(last.x, last.y, body < 0 ? z : 0.32);
+    dustLight.intensity = bright * (body < 0 ? 0.86 : 3.3);
+    const chips = body < 0 && last.through;
+    const dt = chips ? wall : body;
+    sparks.visible = dt >= 0 && dt < 0.32;
+    sparks.position.set(last.x, last.y, chips ? -0.8 : 0.18);
+    if (sparks.visible)
+      for (const m of sparks.children) {
+        m.position.copy(m.speed).multiplyScalar(dt);
+        m.position.y -= 2.2 * dt * dt;
+        m.quaternion.setFromUnitVectors(V(0, 0, 1), m.speed.clone().normalize());
+        m.scale.z = 0.085 * (1 - dt / 0.32);
+      }
+  }
   let width,
     height,
     aspect,
@@ -984,10 +1092,12 @@ function makeWorld(canvas) {
       resize();
     }
     frameTime = t;
+    const rep = Tide.replay(g);
     const menu = !g,
       hide = g?.phase === "hide",
       sniper = !menu && me === g.a,
       scope =
+        !rep &&
         sniper &&
         (g.phase === "shoot" ||
           (g.phase === "review" &&
@@ -1000,7 +1110,10 @@ function makeWorld(canvas) {
     const p = menu ? null : g.players[1 - g.a];
     const close = aspect < 0.85;
     const last = g?.last,
-      age = last ? g.t - last.t : 9;
+      age = rep ? (last.through ? rep.wall : rep.body) : last ? g.t - last.t : 9;
+    let fall = 0;
+    slug.visible = flash.visible = sparks.visible = false;
+    dustLight.intensity = 0;
     const recoil = age < 0.28 ? Math.sin(11 * age) * Math.exp(-age * 10) * 0.19 : 0;
     curtain.visible = hide;
     if (hide) {
@@ -1018,7 +1131,7 @@ function makeWorld(canvas) {
         v.material.opacity = (sniper ? 0.96 : 0.61) * f * (0.65 + 0.35 * Math.sin(pi * u));
       });
     }
-    hero.root.visible = !scope;
+    hero.root.visible = !scope && !rep;
     defender.root.visible = !over;
     const stand = { x: 0, walk: 0, vel: 0, face: 1, low: false };
     if (hero.root.visible) {
@@ -1041,23 +1154,32 @@ function makeWorld(canvas) {
       );
     }
     if (defender.root.visible) {
-      defender.update(p);
+      const response = rep ? Math.max(0, rep.body) : age;
+      const drop =
+        review && last?.damage && !p.hp && !p.low ? clamp((response - 0.07) / 0.4, 0, 1) : 0;
+      defender.update(rep?.pose || p, false, drop);
       if (scope) {
         defender.root.rotation.y = pi;
         defender.root.position.z = -36;
       }
       if (review && last?.damage) {
-        const k = Math.min(1, age * 3.4),
-          fall = p.hp ? Math.sin(k * pi) * 0.18 : k * 1.37;
-        defender.root.rotation.z = fall * p.face;
-        defender.root.position.x = (scope ? -1 : 1) * p.x * (1 - Math.cos(fall));
-        defender.root.position.y = -p.x * Math.sin(fall) + 0.14 * Math.sin(fall);
+        const k = clamp(response * (rep ? 2.16 : 3.4), 0, 1);
+        fall = p.low ? 0 : p.hp ? Math.sin(k * pi) * 0.18 : 1.536 * k * k * (2 - k);
+        const angle = fall * p.face;
+        defender.root.rotation.z = angle;
+        defender.root.position.x = (scope ? -1 : 1) * p.x * (1 - Math.cos(angle));
+        defender.root.position.y = -p.x * Math.sin(angle) + 0.19 * Math.sin(fall);
+        if (p.low) defender.root.position.y = -0.065 * k;
+        if (!p.hp) {
+          defender.head.rotation.z += p.face * 0.35 * Math.sin(k * pi);
+          defender.root.position.z += (scope ? -1 : 1) * 0.18 * k;
+        }
       }
     }
     near.base.visible = defence;
     far.base.visible = true;
     firingPoint.visible = over;
-    if (defence) rebuild(near, p, g.t);
+    if (defence) rebuild(near, p, rep ? last.t + rep.wall : g.t);
     rebuild(far, menu ? null : scope || (sniper && hide) ? p : g.players[g.a], g?.t || 0);
     supplies.visible = defence && !sniper && !review;
     if (supplies.visible) loot(p, g.t);
@@ -1103,14 +1225,23 @@ function makeWorld(canvas) {
       camera.position.set(focus, 2.1 + dist * 0.09, dist);
       camera.lookAt(focus * 0.98, 1.43, -0.11);
     }
-    if (!reduceMotion && last?.list.length && age < 0.52) {
+    if (rep) bulletCam(rep, p, last, fall);
+    if (!rep && !reduceMotion && last?.list.length && age < 0.52) {
       const shake = (1 - age / 0.52) ** 2 * (last.hit === "fuel" ? 0.109 : 0.049);
       camera.position.x += Math.cos(age * 90) * shake;
       camera.position.y += Math.sin(age * 124) * shake;
     }
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    sky.position.set(camera.position.x, 42.9 + camera.position.y, -152);
+    const skyYaw = rep
+      ? Math.atan2(camera.position.x - mix(last.x, p.x, rep.progress), camera.position.z)
+      : 0;
+    sky.rotation.y = skyYaw;
+    sky.position.set(
+      camera.position.x - 139 * Math.sin(skyYaw),
+      42.9 + camera.position.y,
+      rep ? camera.position.z - 139 * Math.cos(skyYaw) : -152,
+    );
     water.material.uniforms.t.value = t;
     const lightZ = scope ? -36 : 0;
     if (lightZ !== lastLight) {
@@ -1128,14 +1259,21 @@ function makeWorld(canvas) {
       flare.scale.setScalar(0.36 + 0.09 * Math.sin(t * 18));
     }
     // Reconstruct the same burst on each client from the shot index.
-    const key = (scope ? "F" : "N") + ":" + g?.turn + ":" + last?.id + ":" + !g;
+    const key =
+      (rep ? (age < 0 ? "rewind" : "replay") : scope ? "F" : "N") +
+      ":" +
+      g?.turn +
+      ":" +
+      last?.id +
+      ":" +
+      !g;
     if (lastKey !== key) {
       lastKey = key;
       const walls = p?.walls;
       for (let j = 0; j < parts.length; j++) {
         const m = parts[j];
         m.visible = false;
-        if (!last || !last.list.length || age > 1.8) continue;
+        if (!last || !last.list.length || age < 0 || age > 1.8) continue;
         const w = walls[last.list[j % last.list.length]];
         const a = val(j, last.id),
           b = val(last.id, j),
@@ -1164,7 +1302,7 @@ function makeWorld(canvas) {
       }
     const landed = last?.slabs?.length && age > 0.59 && age < 1.43;
     const boom = last?.hit === "fuel",
-      dust = !!landed || (age < 0.67 && last?.hit !== "miss");
+      dust = !!landed || (age >= 0 && age < 0.67 && last?.hit !== "miss");
     glow.intensity = dust && boom ? 145 * Math.max(0, 1 - 3 * age) : 0;
     if (dust) glow.position.set(scope ? -last.x : last.x, last.y, scope ? -34.15 : -0.35);
     for (let j = 0; j < mist.length; j++) {
@@ -1186,7 +1324,7 @@ function makeWorld(canvas) {
         y = last.y + age * val(j, 42) * size * 1.85;
       m.position.set(scope ? -x : x, y, scope ? -34.6 : -0.44);
       m.scale.setScalar((0.19 + age * 1.9) * size);
-      m.material.opacity = 0.65 * (1 - age / 0.67);
+      m.material.opacity = (rep ? 0.23 : 0.65) * (1 - age / 0.67);
       m.material.color.set(
         boom && age < 0.29
           ? j % 2

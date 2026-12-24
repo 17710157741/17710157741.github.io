@@ -134,6 +134,7 @@
       limb: "hit",
     }[s.hit];
     if (fx) play(fx, 0.84, 0.069, 0.966 + Math.random() * 0.065);
+    if (s.through) play(s.through === "wood" ? "wood" : "break", 0.61, 0.026, 0.97);
     if (s.slabs.length || s.hit === "fuel") play("break", 0.58, 0.43, 0.78);
     if (me === g.a && g.ammo && g.phase === "shoot") play("bolt", 0.52, 0.52);
   }
@@ -192,7 +193,7 @@
   $("guide").onclick = () =>
     modal(
       "交战规则",
-      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。打中人或用完子弹就换边。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。点右下角开火，左下角切换倍率。头部 74、躯干 45、四肢 28。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　按住左右键或横向拖动，点趴下切换姿势。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。打中人或用完子弹就换边。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。点右下角开火，左下角切换倍率。爆头一击致命，穿墙也有效。躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　按住左右键或横向拖动，点趴下切换姿势。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
         (profile.lens ? "<p>已装备琥珀瞄准镜</p>" : btn("lens", "解锁琥珀瞄准镜　$ 300")) +
         primary("home", "明白了"),
     );
@@ -389,7 +390,9 @@
       note("请长按邀请链接复制");
     }
   }
+  let replaySound = 0;
   function begin(state) {
+    replaySound = 0;
     release();
     mode = "playing";
     paid = false;
@@ -466,6 +469,21 @@
       impact(g.last);
       lastRound = g.id;
       pending = false;
+    }
+    if (g.last?.track) {
+      const age = g.t - g.last.t - Tide.reel.delay;
+      if (age >= 0 && replaySound < 1) {
+        replaySound = 1;
+        play("shot", 0.31, 0, 0.54);
+      }
+      if (age >= Tide.reel.breach && replaySound < 2) {
+        replaySound = 2;
+        if (g.last.through) play(g.last.through === "wood" ? "wood" : "break", 0.48, 0, 0.63);
+      }
+      if (age >= Tide.reel.impact && replaySound < 3) {
+        replaySound = 3;
+        play("hit", 0.98, 0, 0.56);
+      }
     }
     if (pending && g.t - lastFire > 1.3) pending = false;
   }
@@ -823,7 +841,7 @@
     ctx.fillRect(a - 5, -r * 0.68 - 2, 10, 10);
   }
   const names = {
-    head: "头部命中",
+    head: "一击爆头",
     body: "躯干命中",
     limb: "四肢命中",
     stone: "墙体破损",
@@ -875,11 +893,39 @@
     if (poseLabel.textContent !== poseName) poseLabel.textContent = poseName;
     if (shoot && atk) optic();
     const last = g.last,
-      info = last
-        ? (last.slabs.length ? "墙体坍塌" : names[last.hit]) +
-          (last.list.length > 1 ? " × " + last.list.length : "") +
-          (last.damage ? "  −" + last.damage : "")
-        : "";
+      rep = Tide.replay(g);
+    const prefix = last?.through === "stone" ? "穿墙" : last?.through ? "穿箱" : "";
+    const label =
+      last?.hit === "head"
+        ? prefix
+          ? prefix + "爆头"
+          : "一击爆头"
+        : prefix
+          ? prefix + "命中"
+          : last?.slabs?.length
+            ? "墙体坍塌"
+            : names[last?.hit];
+    const info = last
+      ? label +
+        (!last.damage && last.list.length > 1 ? " × " + last.list.length : "") +
+        (last.damage ? "  −" + last.damage : "")
+      : "";
+    $("cinema").hidden = !rep;
+    $("game").classList.toggle("replaying", !!rep);
+    $("ret").classList.toggle("finisher", !!last?.track);
+    if (rep) {
+      $("elapsed").style.transform = "scaleX(" + rep.progress + ")";
+      $("cinema").classList.toggle("strike", rep.body >= 0);
+      text("verdict", last.hit === "head" ? label : prefix + "击杀");
+      text(
+        "resultLine",
+        (atk ? "我方狙击" : "对手狙击") +
+          "　/　" +
+          (last.hit === "head" ? "一击致命" : names[last.hit]) +
+          "　−" +
+          last.damage,
+      );
+    }
     $("ret").hidden = !(review || hide);
     text(
       "ret",
@@ -905,7 +951,7 @@
             : g.cd > 0
               ? "重新上膛"
               : g.turn <= 2
-                ? "打墙脚可推倒整片墙"
+                ? "穿墙也能爆头　打墙脚可拆墙"
                 : "拖动瞄准　点右下角开火"
           : hide
             ? "跑过物资拾取　找掩体"

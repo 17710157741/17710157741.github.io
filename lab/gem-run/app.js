@@ -1,195 +1,516 @@
-const $=id=>document.getElementById(id)
-const canvas=$('scene'),c=canvas.getContext('2d')
-const palm=new Image()
-palm.src='palm.webp'
-let H,mode='home',id=0,now=0,last=0,archive=[],current,spin=0,drag,acquired=0,record=false,persist=true,fromBook=false,tab='top',returnTo='home'
-const key='gem-run.archive.v1'
-try{
- const data=JSON.parse(localStorage.getItem(key)||'[]')
- if(Array.isArray(data))archive=data.filter(a=>Number.isInteger(a.id)&&stones[a.id]&&a.q?.length===3&&a.q.every(Number.isFinite)&&Number.isFinite(a.ct)&&Number.isFinite(a.seed))
-}catch{persist=false}
-function resize(){
- let rect=canvas.getBoundingClientRect()
- H=400*rect.height/rect.width
- let scale=min(3,rect.width*devicePixelRatio/400)
- canvas.width=400*scale;canvas.height=H*scale;c.setTransform(scale,0,0,scale,0,0)
+const $ = (id) => document.getElementById(id);
+const canvas = $("scene"),
+  c = canvas.getContext("2d");
+const palm = new Image();
+palm.src = "palm.webp";
+let W, left, wide, roadWidth, finalGrade, finalTitle;
+const art = {};
+for (const name of ["arch", "floor", "studio", "vista"]) {
+  const img = new Image();
+  img.src = name + ".webp";
+  art[name] = img;
 }
-new ResizeObserver(resize).observe(canvas)
-resize()
-function show(page){
- drag=null;mode=page
- for(const el of document.querySelectorAll('section'))el.hidden=el.id!==page&&!(page==='stop'&&el.id==='run')
+let H,
+  mode = "home",
+  id = 0,
+  now = 0,
+  last = 0,
+  archive = [],
+  current,
+  spin = 0,
+  drag,
+  acquired = 0,
+  record = false,
+  persist = true,
+  fromBook = false,
+  tab = "top",
+  returnTo = "home";
+const key = "gem-run.archive.v1";
+try {
+  const data = JSON.parse(localStorage.getItem(key) || "[]");
+  if (Array.isArray(data))
+    archive = data.filter(
+      (a) =>
+        Number.isInteger(a.id) &&
+        stones[a.id] &&
+        a.q?.length === 3 &&
+        a.q.every(Number.isFinite) &&
+        Number.isFinite(a.ct) &&
+        Number.isFinite(a.seed),
+    );
+} catch {
+  persist = false;
 }
-function score(g){return g.q.reduce((a,b)=>a+b)*10+g.ct}
-function best(i){return archive.filter(g=>g.id===i).sort((a,b)=>score(b)-score(a))[0]}
-function kinds(){return new Set(archive.map(a=>a.id)).size}
-function statHTML(g){return g.q.map((v,i)=>'<div class="stat '+(v===100?'full':'')+'">'+attrs[i]+'<strong>'+v+'</strong></div>').join('')}
-function home(){
- show('home');spin=0
- const b=best(id)
- $('name').textContent=stones[id][0]
- $('type').textContent=stones[id][2]+'　·　'+(b?'最佳 '+grade(b)+' '+b.ct.toFixed(2)+' ct':'尚未收藏')
- $('shelf').querySelector('span').textContent=kinds()+'/'+stones.length
- $('dots').innerHTML=stones.map((_,i)=>'<i class="'+(id===i?'on':'')+'"></i>').join('')
+function resize() {
+  let rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  H = max(700, (400 * rect.height) / rect.width);
+  W = (H * rect.width) / rect.height;
+  left = (400 - W) / 2;
+  wide = W >= 735;
+  roadWidth = min(1.82, W / 416);
+  let scale = min(2.8, (rect.width * devicePixelRatio) / W, 2200 / W);
+  canvas.width = Math.round(W * scale);
+  canvas.height = Math.round(H * scale);
+  c.setTransform(scale, 0, 0, scale, -left * scale, 0);
+  $("stage").classList.toggle("wide", wide);
+  if (mode === "stop") road();
 }
-function change(v){id=(id+v+stones.length)%stones.length;home()}
-function start(){makeRace(id);show('run');last=performance.now()}
-function pause(){if(mode==='run')show('stop')}
-function resume(){if(mode==='stop'){show('run');last=performance.now()}}
-function finish(){
- const g=race.gem
- g.time=Date.now();g.no=archive.length+1
- const b=best(g.id)
- record=!b||score(g)>score(b)
- archive.push(g)
- try{localStorage.setItem(key,JSON.stringify(archive));persist=true}catch{persist=false}
- inspect(g,true)
+new ResizeObserver(resize).observe(canvas);
+resize();
+function show(page) {
+  drag = null;
+  mode = page;
+  $("stage").dataset.page = mode;
+  for (const el of document.querySelectorAll("section"))
+    el.hidden = el.id !== page && !(page === "stop" && el.id === "run");
 }
-function inspect(g,fresh){
- fromBook=!fresh
- current=g;id=g.id;acquired=fresh?now:now-2;spin=0
- show('result')
- $('medal').textContent=flawless(g)?'✦　满克拉完美收藏　✦':fresh?(record?'✦　品种新纪录　✦':'✦　已收入藏品册　✦'):'珍 藏　/　'+String(g.no).padStart(4,'0')
- $('prize').textContent=stones[id][0]
- $('rank').textContent=grade(g)+'　·　'+g.ct.toFixed(2)+' ct　·　'+stones[id][2]
- $('values').innerHTML=statHTML(g)
- $('info').textContent=persist?'左右拖动鉴赏　·　'+(fresh?'晶片 '+Math.round((g.ct-1)*10)+' / 27　·　已入册':new Date(g.time).toLocaleDateString('zh-CN')):'存储不可用，本局仅临时保留，请保存晒图'
+function score(g) {
+  return g.q.reduce((a, b) => a + b) * 10 + g.ct;
 }
-function book(which){
- if(mode!=='collection')returnTo=mode==='result'&&!fromBook?'result':'home'
- show('collection');tab=which
- $('summary').textContent=kinds()+' / '+stones.length+' 种　·　共 '+archive.length+' 颗　·　完美 '+archive.filter(g=>grade(g)==='完美').length+' 颗'
- $('storage').textContent=persist?'保存在本机浏览器，清除站点数据会丢失藏品':'本机存储不可用，关闭后可能丢失藏品'
- for(let name of ['top','all'])$(name).className=which===name?'active':''
- const list=which==='top'?stones.map((_,i)=>best(i)||bestGem(i)):archive.slice().reverse()
- const grid=$('grid');grid.replaceChildren();grid.scrollTop=0
- if(!list.length){grid.innerHTML='<p style="grid-column:1/-1">完成第一次跑酷，收藏你的第一颗宝石。</p>';return}
- let n=0
- function more(){
-   const end=min(list.length,n+36)
-   while(n<end){
-     const g=list[n++],btn=document.createElement('button')
-     btn.className=!g.no?'empty':grade(g)==='完美'?'perfect':''
-     const pic=new Image();pic.alt='';pic.src=preview(g)
-     const label=document.createElement('span')
-     label.textContent=g.no?grade(g)+' '+g.ct.toFixed(2)+' ct':'前往收集'
-     btn.append(pic,stones[g.id][0],label)
-     btn.onclick=()=>{id=g.id;g.no?inspect(g,false):home()}
-     grid.append(btn)
-   }
- }
- more();grid.onscroll=()=>{if(grid.scrollTop+grid.clientHeight>=grid.scrollHeight-100)more()}
+function best(i) {
+  return archive.filter((g) => g.id === i).sort((a, b) => score(b) - score(a))[0];
 }
-function palmScene(ctx,g,centerY,angle,t,size,enter=1){
- const top=centerY-400*.46
- if(palm.naturalWidth)ctx.drawImage(palm,0,top,400,400)
- const mask=ctx.createLinearGradient(0,top,0,top+400)
- for(const [p,col] of [[0,'#061222'],[.18,'#06122200'],[.72,'#06122200'],[1,'#061222']])mask.addColorStop(p,col)
- ctx.fillStyle=mask;ctx.fillRect(0,top-1,400,402)
- ctx.save();ctx.translate(198,centerY+68);ctx.scale(1,.24);glow(ctx,0,0,95,'#4e1706ed');ctx.restore()
- let y=centerY-(1-enter)*175
- glow(ctx,200,y,148,tint(g.id,60,.75))
- jewel(ctx,g,200,y,size,angle,.27+sin(t*.72)*.08,t)
- for(let i=0;i<16;i++)star(ctx,200+sin(7*i)*121,centerY+cos(23*i)*98,2.1+sin(t*3+i*8)*2,'#ffecb3')
+function kinds() {
+  return new Set(archive.map((a) => a.id)).size;
 }
-function resultScene(){
- c.fillStyle='#061222';c.fillRect(0,0,400,H)
- let t=clamp((now-acquired)/.85),enter=1-pow(1-t,3)
- c.save();c.translate(0,(1-enter)*H*.6)
- palmScene(c,current,H*.425,spin-.3+sin(now*.79)*.33,now,66+current.ct*3,enter)
- c.restore()
+function statHTML(g) {
+  return g.q
+    .map(
+      (v, i) =>
+        '<div class="stat ' +
+        (v === 100 ? "full" : "") +
+        '">' +
+        attrs[i] +
+        "<strong>" +
+        v +
+        "</strong></div>",
+    )
+    .join("");
 }
-async function poster(){
- const g=current
- try{await palm.decode()}catch{$('info').textContent='场景加载失败，请刷新重试';return}
- const el=document.createElement('canvas'),p=el.getContext('2d')
- el.width=1200;el.height=1800;p.scale(3,3)
- p.fillStyle='#061222';p.fillRect(0,0,400,600)
- palmScene(p,g,230,spin-.3+sin(now*.79)*.33,now,73+g.ct*2)
- p.strokeStyle='#cfae68';p.lineWidth=.8;p.strokeRect(12,12,376,576)
- p.strokeRect(16,16,368,568)
- p.textAlign='center'
- const label=(title,y,font,color='#ffdfa1')=>{p.fillStyle=color;p.font=font;p.fillText(title,200,y)}
- label(flawless(g)?'✦　满克拉完美收藏　✦':'✦　 G E M　 R U N　 ✦',49,'bold 13px Georgia')
- label(stones[g.id][0],94,'bold 34px SimSun, serif','#fff8e4')
- label(grade(g)+'　·　'+g.ct.toFixed(2)+' ct　·　'+stones[g.id][2],432,'bold 21px Georgia, serif')
- label(g.q.map((v,i)=>attrs[i]+' '+v).join('　'),476,'bold 16px sans-serif','#ecf5ff')
- label('NO. '+String(g.no).padStart(4,'0')+'　 /　'+new Date(g.time).toLocaleDateString('zh-CN'),519,'14px Georgia')
- label('宝石跑酷　·　17710157741.github.io',557,'13px sans-serif','#abc7da')
- const img=$('poster').querySelector('img'),link=$('poster').querySelector('a')
- link.href=img.src=el.toDataURL();link.download='宝石跑酷-'+stones[g.id][0]+'-'+g.no+'.png'
- $('poster').showModal()
+function home() {
+  show("home");
+  spin = 0;
+  const b = best(id);
+  $("name").textContent = stones[id][0];
+  $("type").textContent =
+    stones[id][2] + "　·　" + (b ? "最佳 " + grade(b) + " " + b.ct.toFixed(2) + " ct" : "尚未收藏");
+  $("shelf").querySelector("span").textContent = kinds() + "/" + stones.length;
+  $("dots").innerHTML = stones
+    .map((_, i) => '<i class="' + (id === i ? "on" : "") + '"></i>')
+    .join("");
 }
-function intro(){
- const v=c.createLinearGradient(0,0,0,H)
- v.addColorStop(0,'#0010268a');v.addColorStop(.28,'#031c3891');v.addColorStop(.48,'#04133626');v.addColorStop(.79,'#041326ea');v.addColorStop(1,'#031328fc')
- c.fillStyle=v;c.fillRect(0,0,400,H)
- c.save();c.translate(200,H*.46)
- const radius=min(130,H*.167)
- c.scale(radius/130,radius/130)
- glow(c,0,0,186,'#02112d');glow(c,0,0,135,tint(id,47,.88))
- for(let i=0;i<3;i++){
-   c.strokeStyle=['#ffe9bfa6','#ffe9bf61','#ffeead6e'][i];c.lineWidth=i===0?1.3:.7
-   c.beginPath();c.arc(0,0,[116,120,134][i],0,TAU);c.stroke()
- }
- c.save();c.rotate(now*.085)
- for(let i=0;i<72;i++){
-   c.rotate(TAU/72);c.fillStyle='#ffe2a69e';c.fillRect(-.65,122,1.3,i%3?3:8)
-   if(!(i%9)){poly(c,[[0,108],[7,124],[0,143],[-7,124]],'#102c49','#ffd883',1.2);star(c,0,124,7)}
- }
- c.restore()
- jewel(c,bestGem(id),0,4*sin(now*1.6),88,-.36+sin(now*.72)*.53,.39+.24*cos(now*.87),now)
- c.restore()
- for(let i=0;i<48;i++){
-   let x=200+195*sin(i*7.9+now*.04),y=H-((i*175.24+now*(8+i%6))%H)
-   star(c,x,y,1.9+1.6*sin(i+now*2),i%2?'#fce299':'#cfefff')
- }
+function change(v) {
+  id = (id + v + stones.length) % stones.length;
+  home();
 }
-function frame(ms){
- const dt=clamp((ms-last)/1000,0,.065);last=ms
- if(mode!=='stop')now+=dt
- if(mode==='run')step(dt)
- if(mode!=='stop'&&mode!=='collection'){
-  c.clearRect(0,0,400,H)
-  if(mode==='home')intro()
-  if(mode==='run')road()
-  if(mode==='result')resultScene()
- }
- requestAnimationFrame(frame)
+function start() {
+  makeRace(id);
+  show("run");
+  last = performance.now();
 }
-function move(side){if(mode==='home')change(side);else if(mode==='run')race.target=side;else if(mode==='result')spin+=side*.35}
-canvas.onpointerdown=e=>{
- if(!e.isPrimary)return
- canvas.setPointerCapture(e.pointerId)
- drag={x:e.clientX,spin}
- if(mode==='run')move(e.clientX<canvas.getBoundingClientRect().left+canvas.clientWidth/2?-1:1)
+function pause() {
+  if (mode === "run") show("stop");
 }
-canvas.onpointermove=e=>{
- if(!drag||!e.isPrimary)return
- let diff=e.clientX-drag.x
- if(mode==='result')spin=drag.spin+diff*.017
- if(mode==='run'&&abs(diff)>15){move(Math.sign(diff));drag.x=e.clientX}
+function resume() {
+  if (mode === "stop") {
+    show("run");
+    last = performance.now();
+  }
 }
-canvas.onpointerup=e=>{
- if(drag&&mode==='home'&&abs(e.clientX-drag.x)>32)change(e.clientX<drag.x?1:-1)
- drag=null
+function finish() {
+  const g = race.gem;
+  g.time = Date.now();
+  g.no = archive.length + 1;
+  const b = best(g.id);
+  record = !b || score(g) > score(b);
+  archive.push(g);
+  try {
+    localStorage.setItem(key, JSON.stringify(archive));
+    persist = true;
+  } catch {
+    persist = false;
+  }
+  inspect(g, true);
 }
-canvas.onpointercancel=()=>drag=null
-document.addEventListener('keydown',e=>{
- if($('poster').open)return
- if(['ArrowLeft','ArrowRight','a','A','d','D'].includes(e.key)){
-  e.preventDefault();if(!e.repeat||mode==='result')move(['ArrowLeft','a','A'].includes(e.key)?-1:1)
- }
- if(e.repeat)return
- if(e.key==='Escape'){
-  if(mode==='run')pause();else if(mode==='stop')resume();else if(mode==='collection')$('close').click();else home()
- }
- if(e.code==='Space'&&mode==='run'){e.preventDefault();pause()}
- else if((e.code==='Space'||e.code==='Enter')&&e.target===document.body){
-  e.preventDefault();if(mode==='home'||mode==='result')start();else if(mode==='stop')resume()
- }
-})
-window.addEventListener('blur',pause)
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
-for(const [name,fn] of Object.entries({start,prev:()=>change(-1),next:()=>change(1),pause,resume,leave:home,again:start,back:home,export:poster,dismiss:()=>$('poster').close(),shelf:()=>book('top'),book:()=>book(fromBook?tab:'top'),top:()=>book('top'),all:()=>book('all'),close:()=>returnTo==='result'?show('result'):home()}))$(name).onclick=fn
-home();requestAnimationFrame(frame)
+function inspect(g, fresh) {
+  fromBook = !fresh;
+  current = g;
+  id = g.id;
+  acquired = now;
+  spin = 0;
+  show("result");
+  finalTitle = flawless(g)
+    ? "✦　满克拉完美收藏　✦"
+    : fresh
+      ? record
+        ? "✦　品种新纪录　✦"
+        : "✦　已收入藏品册　✦"
+      : "珍 藏　/　" + String(g.no).padStart(4, "0");
+  $("prize").textContent = stones[id][0];
+  finalGrade = grade(g) + "  ·  " + g.ct.toFixed(2) + " ct  ·  " + stones[id][2];
+  $("values").innerHTML = attrs
+    .map(
+      (name) =>
+        '<div class="score"><span>' + name + "</span><i><em></em></i><strong>0</strong></div>",
+    )
+    .join("");
+  reveal(0);
+  $("info").textContent = persist
+    ? "左右拖动鉴赏　·　" +
+      (fresh
+        ? "晶片 " + Math.round((g.ct - 1) * 10) + " / 27　·　已入册"
+        : new Date(g.time).toLocaleDateString("zh-CN"))
+    : "存储不可用，本局仅临时保留，请保存晒图";
+}
+function book(which) {
+  if (mode !== "collection") returnTo = mode === "result" && !fromBook ? "result" : "home";
+  show("collection");
+  tab = which;
+  $("summary").textContent =
+    kinds() +
+    " / " +
+    stones.length +
+    " 种　·　共 " +
+    archive.length +
+    " 颗　·　完美 " +
+    archive.filter((g) => grade(g) === "完美").length +
+    " 颗";
+  $("storage").textContent = persist
+    ? "保存在本机浏览器，清除站点数据会丢失藏品"
+    : "本机存储不可用，关闭后可能丢失藏品";
+  for (let name of ["top", "all"]) $(name).className = which === name ? "active" : "";
+  const list =
+    which === "top" ? stones.map((_, i) => best(i) || bestGem(i)) : archive.slice().reverse();
+  const grid = $("grid");
+  grid.replaceChildren();
+  grid.scrollTop = 0;
+  if (!list.length) {
+    grid.innerHTML = '<p style="grid-column:1/-1">完成第一次跑酷，收藏你的第一颗宝石。</p>';
+    return;
+  }
+  let n = 0;
+  function more() {
+    const end = min(list.length, n + 36);
+    while (n < end) {
+      const g = list[n++],
+        btn = document.createElement("button");
+      btn.className = !g.no ? "empty" : grade(g) === "完美" ? "perfect" : "";
+      const pic = new Image();
+      pic.alt = "";
+      pic.src = preview(g);
+      const label = document.createElement("span");
+      label.textContent = g.no ? grade(g) + " " + g.ct.toFixed(2) + " ct" : "前往收集";
+      btn.append(pic, stones[g.id][0], label);
+      btn.onclick = () => {
+        id = g.id;
+        g.no ? inspect(g, false) : home();
+      };
+      grid.append(btn);
+    }
+  }
+  more();
+  grid.onscroll = () => {
+    if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 100) more();
+  };
+}
+function palmScene(ctx, g, centerY, angle, t, size, enter = 1) {
+  const top = centerY - 400 * 0.46;
+  if (palm.naturalWidth) ctx.drawImage(palm, 0, top, 400, 400);
+  const mask = ctx.createLinearGradient(0, top, 0, top + 400);
+  for (const [p, col] of [
+    [0, "#061222"],
+    [0.18, "#06122200"],
+    [0.72, "#06122200"],
+    [1, "#061222"],
+  ])
+    mask.addColorStop(p, col);
+  ctx.fillStyle = mask;
+  ctx.fillRect(0, top - 1, 400, 402);
+  ctx.save();
+  ctx.translate(198, centerY + 68);
+  ctx.scale(1, 0.24);
+  glow(ctx, 0, 0, 95, "#4e1706ed");
+  ctx.restore();
+  let y = centerY - (1 - enter) * 175;
+  glow(ctx, 200, y, 148, tint(g.id, 60, 0.75));
+  jewel(ctx, g, 200, y, size, angle, 0.27 + sin(t * 0.72) * 0.08, t);
+  for (let i = 0; i < 16; i++)
+    star(
+      ctx,
+      200 + sin(7 * i) * 121,
+      centerY + cos(23 * i) * 98,
+      2.1 + sin(t * 3 + i * 8) * 2,
+      "#ffecb3",
+    );
+}
+function setLabel(el, value) {
+  if (el.textContent !== value) el.textContent = value;
+}
+function reveal(age) {
+  const done = age >= 4.22;
+  setLabel($("replay"), done ? "↻　重新检视" : "跳过检视");
+  setLabel($("medal"), done ? finalTitle : "✦　宝 石 鉴 定　✦");
+  setLabel($("rank"), done ? finalGrade : "");
+  $("rank").classList.toggle("revealed", done);
+  $("result").classList.toggle("settled", done);
+  for (let i = 0; i < 3; i++) {
+    const row = $("values").children[i],
+      f = clamp((age - 0.96 - i * 0.93) / 0.67);
+    const val = current.q[i],
+      n = Math.floor(val * (1 - pow(1 - f, 3)));
+    row.style.opacity = clamp(f * 3.6);
+    row.style.transform = "translate3d(" + (1 - f) * -7 + "%,0,0)";
+    row.querySelector("em").style.width = n + "%";
+    setLabel(row.lastChild, String(n));
+    row.classList.toggle("locked", f >= 1);
+    row.classList.toggle("perfect", f >= 1 && val === 100);
+  }
+}
+$("replay").onclick = () => {
+  spin = 0;
+  acquired = now - acquired >= 4.22 ? now : now - 4.6;
+  reveal(now - acquired);
+};
+function resultScene() {
+  const age = now - acquired;
+  reveal(age);
+  const x = wide ? left + W * 0.27 : 200,
+    y = wide ? H * 0.455 : H * 0.348,
+    r =
+      (wide ? min(W * 0.138, H * 0.188) : min(W * 0.243, H * 0.112)) * (0.96 + current.ct * 0.017);
+  c.save();
+  glow(c, x, y, 2.4 * r, tint(current.id, 52, 0.27));
+  for (let i = 1; i < 40; i++)
+    star(
+      c,
+      left + W * (0.5 + 0.49 * sin(48 * i)),
+      H - ((91 * i + now * (7 + (i % 9))) % H),
+      1.85 + 1.6 * sin(i + now * 2),
+      "#fbdb90aa",
+    );
+  if (atelier) {
+    atelier.render(c, current, x, y, r, spin, 0, now, age);
+    for (let i = 0; i < 3; i++) {
+      let f = pow(clamp(1 - abs(age - 1.63 - i * 0.93) * 4), 2);
+      if (f > 0) {
+        glow(c, x, y, r * 1.35, tint(current.id, 75, f * 0.54));
+        star(c, x + r * cos(i * 3) * 0.52, y - r * 0.53, r * 0.35 * f);
+      }
+    }
+    if (age > 4 && age < 5.55) {
+      const t = (age - 4) / 1.55;
+      for (let i = 0; i < (grade(current) === "完美" ? 54 : 22); i++) {
+        let a = i * 2.39,
+          b = r * (0.4 + pow(t, 0.6) * (1.2 + (i % 8) / 5));
+        star(
+          c,
+          x + cos(a) * b,
+          y + sin(a) * b + t * t * r * 0.8,
+          (1 - t) * ((i % 5) + 3),
+          "#ffdf95",
+        );
+      }
+    }
+  } else {
+    c.translate(x - 200, 0);
+    palmScene(c, current, y, spin + sin(age * 2) * 0.49, now, r * 0.7, clamp(age / 0.8));
+  }
+  c.restore();
+}
+async function poster() {
+  const g = current;
+  try {
+    await palm.decode();
+  } catch {
+    $("info").textContent = "场景加载失败，请刷新重试";
+    return;
+  }
+  const el = document.createElement("canvas"),
+    p = el.getContext("2d");
+  el.width = 1200;
+  el.height = 1800;
+  p.scale(3, 3);
+  p.fillStyle = "#061222";
+  p.fillRect(0, 0, 400, 600);
+  palmScene(p, g, 230, spin - 0.3 + sin(now * 0.79) * 0.33, now, 73 + g.ct * 2);
+  p.strokeStyle = "#cfae68";
+  p.lineWidth = 0.8;
+  p.strokeRect(12, 12, 376, 576);
+  p.strokeRect(16, 16, 368, 568);
+  p.textAlign = "center";
+  const label = (title, y, font, color = "#ffdfa1") => {
+    p.fillStyle = color;
+    p.font = font;
+    p.fillText(title, 200, y);
+  };
+  label(flawless(g) ? "✦　满克拉完美收藏　✦" : "✦　 G E M　 R U N　 ✦", 49, "bold 13px Georgia");
+  label(stones[g.id][0], 94, "bold 34px SimSun, serif", "#fff8e4");
+  label(
+    grade(g) + "　·　" + g.ct.toFixed(2) + " ct　·　" + stones[g.id][2],
+    432,
+    "bold 21px Georgia, serif",
+  );
+  label(g.q.map((v, i) => attrs[i] + " " + v).join("　"), 476, "bold 16px sans-serif", "#ecf5ff");
+  label(
+    "NO. " +
+      String(g.no).padStart(4, "0") +
+      "　 /　" +
+      new Date(g.time).toLocaleDateString("zh-CN"),
+    519,
+    "14px Georgia",
+  );
+  label("宝石跑酷　·　17710157741.github.io", 557, "13px sans-serif", "#abc7da");
+  const img = $("poster").querySelector("img"),
+    link = $("poster").querySelector("a");
+  link.href = img.src = el.toDataURL();
+  link.download = "宝石跑酷-" + stones[g.id][0] + "-" + g.no + ".png";
+  $("poster").showModal();
+}
+function intro() {
+  const v = c.createLinearGradient(0, 0, 0, H);
+  v.addColorStop(0, "#0010268a");
+  v.addColorStop(0.28, "#031c3891");
+  v.addColorStop(0.48, "#04133626");
+  v.addColorStop(0.79, "#041326ea");
+  v.addColorStop(1, "#031328fc");
+  c.fillStyle = v;
+  c.fillRect(left, 0, W, H);
+  c.save();
+  c.translate(wide ? left + W * 0.708 : 200, H * (wide ? 0.485 : 0.455));
+  const radius = wide ? min(W * 0.165, 193) : min(133, H * 0.16);
+  c.scale(radius / 130, radius / 130);
+  glow(c, 0, 0, 186, "#02112d");
+  glow(c, 0, 0, 135, tint(id, 47, 0.88));
+  for (let i = 0; i < 3; i++) {
+    c.strokeStyle = ["#ffe9bfa6", "#ffe9bf61", "#ffeead6e"][i];
+    c.lineWidth = i === 0 ? 1.3 : 0.7;
+    c.beginPath();
+    c.arc(0, 0, [116, 120, 134][i], 0, TAU);
+    c.stroke();
+  }
+  c.save();
+  c.rotate(now * 0.085);
+  for (let i = 0; i < 72; i++) {
+    c.rotate(TAU / 72);
+    c.fillStyle = "#ffe2a69e";
+    c.fillRect(-0.65, 122, 1.3, i % 3 ? 3 : 8);
+    if (!(i % 9)) {
+      poly(
+        c,
+        [
+          [0, 108],
+          [7, 124],
+          [0, 143],
+          [-7, 124],
+        ],
+        "#102c49",
+        "#ffd883",
+        1.2,
+      );
+      star(c, 0, 124, 7);
+    }
+  }
+  c.restore();
+  jewel(
+    c,
+    bestGem(id),
+    0,
+    4 * sin(now * 1.6),
+    88,
+    -0.36 + sin(now * 0.72) * 0.53,
+    0.39 + 0.24 * cos(now * 0.87),
+    now,
+  );
+  c.restore();
+  for (let i = 0; i < 48; i++) {
+    let x = 200 + W * 0.49 * sin(i * 7.9 + now * 0.04),
+      y = H - ((i * 175.24 + now * (8 + (i % 6))) % H);
+    star(c, x, y, 1.9 + 1.6 * sin(i + now * 2), i % 2 ? "#fce299" : "#cfefff");
+  }
+}
+function frame(ms) {
+  const dt = clamp((ms - last) / 1000, 0, 0.065);
+  last = ms;
+  if (mode !== "stop") now += dt;
+  if (mode === "run") step(dt);
+  if (mode !== "stop" && mode !== "collection") {
+    c.clearRect(left, 0, W, H);
+    if (mode === "home") intro();
+    if (mode === "run") road();
+    if (mode === "result") resultScene();
+  }
+  requestAnimationFrame(frame);
+}
+function move(side) {
+  if (mode === "home") change(side);
+  else if (mode === "run") race.target = side;
+  else if (mode === "result") spin += side * 0.35;
+}
+canvas.onpointerdown = (e) => {
+  if (!e.isPrimary) return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, spin };
+  if (mode === "run")
+    move(e.clientX < canvas.getBoundingClientRect().left + canvas.clientWidth / 2 ? -1 : 1);
+};
+canvas.onpointermove = (e) => {
+  if (!drag || !e.isPrimary) return;
+  let diff = e.clientX - drag.x;
+  if (mode === "result") spin = drag.spin + diff * 0.017;
+  if (mode === "run" && abs(diff) > 15) {
+    move(Math.sign(diff));
+    drag.x = e.clientX;
+  }
+};
+canvas.onpointerup = (e) => {
+  if (drag && mode === "home" && abs(e.clientX - drag.x) > 32) change(e.clientX < drag.x ? 1 : -1);
+  drag = null;
+};
+canvas.onpointercancel = () => (drag = null);
+document.addEventListener("keydown", (e) => {
+  if ($("poster").open) return;
+  if (["ArrowLeft", "ArrowRight", "a", "A", "d", "D"].includes(e.key)) {
+    e.preventDefault();
+    if (!e.repeat || mode === "result") move(["ArrowLeft", "a", "A"].includes(e.key) ? -1 : 1);
+  }
+  if (e.repeat) return;
+  if (e.key === "Escape") {
+    if (mode === "run") pause();
+    else if (mode === "stop") resume();
+    else if (mode === "collection") $("close").click();
+    else home();
+  }
+  if (e.code === "Space" && mode === "run") {
+    e.preventDefault();
+    pause();
+  } else if ((e.code === "Space" || e.code === "Enter") && e.target === document.body) {
+    e.preventDefault();
+    if (mode === "home" || mode === "result") start();
+    else if (mode === "stop") resume();
+  }
+});
+window.addEventListener("blur", pause);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) pause();
+});
+for (const [name, fn] of Object.entries({
+  start,
+  prev: () => change(-1),
+  next: () => change(1),
+  pause,
+  resume,
+  leave: home,
+  again: start,
+  back: home,
+  export: poster,
+  dismiss: () => $("poster").close(),
+  shelf: () => book("top"),
+  book: () => book(fromBook ? tab : "top"),
+  top: () => book("top"),
+  all: () => book("all"),
+  close: () => (returnTo === "result" ? show("result") : home()),
+}))
+  $(name).onclick = fn;
+home();
+requestAnimationFrame(frame);

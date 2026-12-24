@@ -7,9 +7,9 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
     <meta name="theme-color" content="#4bd0fb" />
-    <title>屁力漂流！ · Puff Rapids</title>
+    <title>喷射战士 · Jet Corgi</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=020" />
   </head>
   <body>
     <canvas id="scene"></canvas>
@@ -92,8 +92,8 @@
     </svg>
     <div id="home">
       <div class="logo">
-        <div class="en">PUFF RAPIDS</div>
-        <h1><span>屁力</span>漂流<em>!</em></h1>
+        <div class="en">JET CORGI</div>
+        <h1><span>喷射</span>战士</h1>
         <svg><use href="#cloud" /></svg>
       </div>
       <div class="select">
@@ -109,6 +109,7 @@
       </div>
     </div>
     <div id="game" hidden>
+      <canvas id="effects" aria-hidden="true" hidden></canvas>
       <div id="hud">
         <div class="row">
           <div id="hp"></div>
@@ -127,10 +128,24 @@
       </button>
       <div id="flash"></div>
       <div id="hint"></div>
-      <div id="gauge">
-        <svg><use href="#cloud" /></svg>
-        <div class="tank"><div id="fill"></div></div>
-        <b id="power"></b>
+      <div id="controls">
+        <div id="gauge">
+          <svg><use href="#cloud" /></svg>
+          <div class="tank"><div id="fill"></div></div>
+          <b id="power"></b>
+        </div>
+        <button id="super" type="button" aria-label="释放超级屁">
+          <svg viewBox="0 0 30 36">
+            <path
+              d="M14 2H28L18 15H27L5 35L11 21H2Z"
+              fill="#ffdf32"
+              stroke="#57321b"
+              stroke-width="2.1"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>超级屁<small id="energy">0%</small></span>
+        </button>
       </div>
       <div id="drag"><i></i></div>
     </div>
@@ -138,8 +153,9 @@
     <aside id="modal" hidden><section id="card"></section></aside>
     <div id="error" hidden>浏览器无法启动 3D 画面，请开启硬件加速或换用支持 WebGL 的浏览器。</div>
     <script src="three.js"></script>
-    <script src="river.js"></script>
-    <script src="world.js"></script>
-    <script src="play.js"></script>
+    <script src="river.js?v=020"></script>
+    <script src="world.js?v=020"></script>
+    <script src="effects.js?v=020"></script>
+    <script src="play.js?v=020"></script>
   </body>
 </html>

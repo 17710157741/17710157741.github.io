@@ -19,6 +19,7 @@
     held = null,
     origin = 0,
     span = 0,
+    swipeY = 0,
     steer = 0,
     tapped = 0,
     started = false,
@@ -37,31 +38,43 @@
     } catch {}
   }
   const icon = (name) => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>';
+  const playing = new Map();
+  const clips = ["puff", "super", "splat", "splash", "pop"];
+  // Start loading at the menu so the first gesture can also be the first blast.
+  const bytes = clips.map((n) =>
+    fetch(window.embedded?.[n] || n + ".wav?v=020")
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .catch(() => null),
+  );
   function unlock() {
     if (!window.AudioContext) return;
     if (!context) {
       context = new AudioContext();
-      for (const n of ["puff", "splash", "pop"]) {
-        if (location.protocol === "file:" || window.embedded) continue;
-        fetch(n + ".wav")
-          .then((r) => r.arrayBuffer())
-          .then((x) => context.decodeAudioData(x))
-          .then((x) => (sounds[n] = x))
-          .catch(() => {});
-      }
+      clips.forEach((n, i) =>
+        bytes[i].then((raw) => {
+          if (raw)
+            context.decodeAudioData(
+              raw,
+              (buf) => {
+                sounds[n] = buf;
+                if (n === "super" && mode === "run" && s.turbo > 0) resumeJet();
+              },
+              () => {},
+            );
+        }),
+      );
     }
-    if (context.state === "suspended") context.resume();
+    if (context.state === "suspended" || context.state === "interrupted") context.resume();
   }
-  function sound(n, pitch = 1, vol = 0.43) {
-    if (muted) return;
-    if (location.protocol === "file:" || window.embedded) {
-      const a = new Audio(window.embedded?.[n] || n + ".wav");
-      a.volume = vol;
-      a.playbackRate = pitch;
-      a.play().catch(() => {});
-      return;
-    }
-    if (!sounds[n]) return;
+  function quiet(name) {
+    for (const [a, id] of playing)
+      if (!name || id === name) {
+        a.stop();
+        playing.delete(a);
+      }
+  }
+  function sound(n, pitch = 1, vol = 0.43, offset = 0) {
+    if (muted || !sounds[n] || offset >= sounds[n].duration) return;
     const a = context.createBufferSource(),
       gain = context.createGain();
     a.buffer = sounds[n];
@@ -69,7 +82,12 @@
     gain.gain.value = vol;
     a.connect(gain);
     gain.connect(context.destination);
-    a.start();
+    playing.set(a, n);
+    a.onended = () => playing.delete(a);
+    a.start(0, offset);
+  }
+  function resumeJet() {
+    if (mode === "run" && s.turbo > 0) sound("super", 1, 0.82, Rapids.superDuration - s.turbo);
   }
   document.addEventListener("pointerdown", unlock, true);
   document.addEventListener("keydown", unlock, true);
@@ -79,6 +97,8 @@
   }
   $("soundBtn").onclick = () => {
     muted = !muted;
+    if (muted) quiet();
+    else resumeJet();
     audio();
     save();
     sound("pop");
@@ -174,6 +194,11 @@
           s.beans +
           "　碰撞 " +
           s.hits +
+          "<br>超级屁 " +
+          s.blasts +
+          " 次　糊屏 " +
+          s.splashes +
+          " 次" +
           "</p><small>通关、零碰撞、" +
           s.l.par +
           " 秒内完成各得一星</small>",
@@ -212,10 +237,12 @@
     mode = "run";
     $("modal").hidden = true;
     last = performance.now();
+    resumeJet();
   }
   function pause() {
     if (mode !== "run") return;
     mode = "pause";
+    quiet();
     clear();
     dialog(
       "暂停漂流",
@@ -223,7 +250,7 @@
         s.l.name +
         " · " +
         Math.floor(s.d) +
-        " 米</p><p>按住放屁，左右拖动转向<br>松手回气，吃豆补气</p>",
+        " 米</p><p>按住放屁，左右拖动转向<br>吃豆蓄能，满能量上划放超级屁</p>",
       [
         ["继续漂流", resume],
         ["重新开始", () => start()],
@@ -234,7 +261,7 @@
   $("guide").onclick = () =>
     dialog(
       "漂流指南",
-      '<div class="guide"><p><b>按住放屁</b>　向后喷气，泳圈向前冲。左右拖动转向，轻点可短喷。</p><p><b>松手回气</b>　靠惯性滑行。吃绿豆补气，冲上黄色跳台飞越障碍。</p><p><b>守住三颗心</b>　避开红色障碍。通过绿色补给门回一颗心并存下进度。</p><p>电脑用空格喷气，方向键或 A / D 转向，Esc 暂停。</p></div>',
+      '<div class="guide"><p><b>按住放屁</b>　向后喷气，泳圈向前冲。左右拖动转向，轻点可短喷。</p><p><b>松手回气</b>　滑行回气。绿豆能补气，黄色跳台可以飞越障碍。</p><p><b>超级屁</b>　前进和吃豆都能蓄能，攒满后向上划或点右下角按钮，连续喷射 2.5 秒。</p><p><b>小心便便</b>　撞上会糊屏，影响零碰撞评分。红色障碍扣一颗心，绿色补给门回血并存下进度。</p><p>电脑用空格喷气，A / D 转向，Shift 放超级屁，Esc 暂停。</p></div>',
       [
         [
           "知道了",
@@ -248,6 +275,23 @@
   $("next").onclick = () => home(index + 1);
   $("start").onclick = () => start();
   $("stop").onclick = pause;
+  function fire() {
+    if (mode !== "run" || !started || !Rapids.launch(s)) return;
+    quiet("puff");
+    resumeJet();
+    hint("超级屁！", 0.85);
+    nextPuff = s.time + 0.29;
+    paint();
+  }
+  $("super").onpointerdown = (e) => {
+    if (e.button > 0) return;
+    e.preventDefault();
+    if (s.energy === 100) fire();
+    else if (!s.turbo && started) hint("前进和吃豆都能蓄能");
+  };
+  $("super").onclick = (e) => {
+    if (!e.detail) fire();
+  };
   const pad = $("game");
   pad.onpointerdown = (e) => {
     if (mode !== "run" || held !== null || e.target.closest("button") || e.button > 0) return;
@@ -257,19 +301,25 @@
     started = true;
     tapped = 0.098;
     origin = e.clientX;
+    swipeY = e.clientY;
     span = Math.min(106, innerWidth * 0.215);
     const drag = $("drag");
     $("hint").classList.toggle("upper", e.clientY > innerHeight - 172);
     Object.assign(drag.style, {
       display: "block",
       left: clamp(origin, span + 12, innerWidth - span - 12) + "px",
-      top: clamp(e.clientY, 95, innerHeight - 35) + "px",
+      top: clamp(e.clientY, 95, innerHeight - 104) + "px",
       width: 2 * span + "px",
     });
     drag.firstChild.style.left = "50%";
   };
   pad.onpointermove = (e) => {
     if (e.pointerId !== held) return;
+    if (s.energy < 100) swipeY = e.clientY;
+    else {
+      swipeY = Math.max(swipeY, e.clientY);
+      if (swipeY - e.clientY > Math.min(68, innerHeight * 0.1)) fire();
+    }
     steer = clamp((e.clientX - origin) / span, -1, 1);
     if (Math.abs(steer) === 1) origin = e.clientX - steer * span;
     $("drag").firstChild.style.left = 50 + steer * 43 + "%";
@@ -292,6 +342,10 @@
       return;
     }
     if (mode !== "run") return;
+    if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      if (!e.repeat) fire();
+      return;
+    }
     if (["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "KeyA", "KeyD", "KeyW"].includes(e.code)) {
       e.preventDefault();
       keys.add(e.code);
@@ -307,6 +361,24 @@
     if (document.hidden) pause();
   });
   function paint() {
+    paintEffects(s, mode === "run");
+    const active = s.turbo > 0,
+      ready = s.energy === 100;
+    const power = $("super");
+    power.classList.toggle("running", active);
+    power.classList.toggle("ready", ready);
+    power.style.setProperty(
+      "--level",
+      (active ? (s.turbo / Rapids.superDuration) * 100 : s.energy) + "%",
+    );
+    text(
+      $("energy"),
+      active
+        ? (Math.ceil(s.turbo * 10) / 10).toFixed(1) + " 秒"
+        : ready
+          ? "点击释放"
+          : Math.floor(s.energy) + "%",
+    );
     const pct = clamp(s.d / s.l.len, 0, 1);
     $("done").style.width = pct * 100 + "%";
     $("fill").style.width = s.fuel + "%";
@@ -325,10 +397,12 @@
           : until > s.time
             ? msg
             : s.time < 3.6
-              ? "松手滑行回气　吃绿豆补气"
-              : s.fuel < 20
-                ? "松手回气"
-                : "",
+              ? "吃绿豆补气，攒能量放超级屁"
+              : ready
+                ? "上划或点闪电释放超级屁"
+                : s.fuel < 20
+                  ? "松手回气"
+                  : "",
     );
   }
   function step(dt) {
@@ -338,9 +412,22 @@
     const angle =
       (keys.has("ArrowRight") || keys.has("KeyD") ? 1 : 0) -
       (keys.has("ArrowLeft") || keys.has("KeyA") ? 1 : 0);
+    const wasFlying = s.dirt > Rapids.dirtDuration - Rapids.flight;
     tick(s, down, angle || steer, dt);
+    if (wasFlying && s.dirt <= Rapids.dirtDuration - Rapids.flight) {
+      quiet("puff");
+      sound("splat", 1, 0.98);
+      nextPuff = s.time + 0.29;
+    }
     tapped -= dt;
     for (const event of s.events) {
+      if (event === "charged") {
+        sound("pop", 1.58, 0.67);
+        hint("蓄满啦！上划或点闪电", 1.2);
+      }
+      if (event === "mess") {
+        hint("便便糊脸！", 0.95);
+      }
       if (event === "hurt") {
         sound("splash", 0.84);
         hint("撞到了！  −1 ♥");
@@ -365,11 +452,12 @@
       }
     }
     s.events.length = 0;
-    if (s.thrust && s.time >= nextPuff) {
-      sound("puff", 0.8 + Math.random() * 0.38, 0.36);
-      nextPuff = s.time + 0.51;
+    if (s.thrust && !s.turbo && s.time >= nextPuff && !s.result) {
+      sound("puff", 0.86 + Math.random() * 0.32, 0.72);
+      nextPuff = s.time + 0.48;
     }
     if (s.result) {
+      quiet("super");
       mode = "arrive";
       elapsed = 0;
       clear();

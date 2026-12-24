@@ -451,6 +451,51 @@ const World = (() => {
     for (let j of [-1, 1])
       box(g, ivory, 0, 1.467, 0, 0.99, 0.055, 0.22).rotation.y = (j * Math.PI) / 4;
   }
+  // Three stacked coils and a curled tip. Use the same model for the flying splat.
+  function poop(m) {
+    const cocoa = 0x8c411c;
+    ball(m, 0x632811, 0, 0.28, 0, 1.52, 0.56, 1.27, 24);
+    ball(m, cocoa, 0, 0.54, 0, 1.49, 0.56, 1.25, 24).rotation.z = 0.075;
+    ball(m, 0xa65223, -0.05, 1.14, 0, 1.21, 0.55, 1.06, 22).rotation.z = -0.08;
+    ball(m, 0xb05a23, 0.03, 1.69, 0, 0.85, 0.48, 0.73, 20).rotation.z = 0.18;
+    const curve = new T.CatmullRomCurve3([
+      v(-0.2, 1.68, 0),
+      v(0.19, 1.98, 0),
+      v(0.14, 2.24, 0),
+      v(-0.17, 2.46, 0),
+      v(-0.29, 2.68, 0),
+    ]);
+    for (let i = 0; i < 14; i++) {
+      const u = i / 14,
+        a = curve.getPoint(u),
+        b = curve.getPoint((i + 1) / 14);
+      rod(
+        m,
+        0xb05a23,
+        a.toArray(),
+        b.toArray(),
+        0.55 * (1 - u),
+        Math.max(0.04, 1 - 1 / (14 - i)),
+        16,
+      );
+      ball(m, 0xb05a23, ...a.toArray(), 0.544 * (1 - u));
+    }
+    for (const j of [-1, 1]) {
+      ball(m, ivory, j * 0.46, 1.27, 0.96, 0.31, 0.39, 0.15, 16);
+      ball(m, 0x28142a, j * 0.414, 1.24, 1.095, 0.147, 0.216, 0.082);
+      ball(m, 0xffffff, j * 0.414 - 0.032, 1.33, 1.172, 0.055);
+      box(m, 0x461e17, j * 0.52, 1.64, 1.02, 0.54, 0.113, 0.09).rotation.z = j * 0.37;
+      ball(m, 0xe47544, j * 0.8, 0.91, 0.94, 0.16, 0.08, 0.064);
+    }
+    ball(m, 0x341224, 0, 0.72, 1.18, 0.34, 0.22, 0.11);
+    ball(m, 0xff7159, 0, 0.62, 1.28, 0.2, 0.09, 0.045);
+    ball(m, 0xf5a760, -0.39, 1.92, 0.5, 0.19, 0.069, 0.065).rotation.z = 0.45;
+  }
+  const missile = group(),
+    payload = group(missile, 0, -1.2, 0);
+  poop(payload);
+  bake(payload);
+  missile.visible = false;
   function prop(o) {
     const g = group(root, river(level, o.d), 0, -o.d),
       m = group(g);
@@ -463,6 +508,10 @@ const World = (() => {
       ball(m, 0xd4ff46, -0.15, 0.016, 0.045, 0.244, 0.391, 0.23).rotation.z = 0.76;
       ball(m, 0xffffff, 0.083, 0.231, 0.254, 0.105, 0.047, 0.03);
       ring(m, lemon, 0, 0.03, 0, 0.58, 0.047).rotation.x = 0;
+    }
+    if (k === "m") {
+      poop(m);
+      ring(g, 0xffeda5, o.x, 0.055, 0, 1.57, 0.05);
     }
     if (k === "o") bumper(m);
     if (k === ">") {
@@ -612,24 +661,37 @@ const World = (() => {
   const colors = [0xff3769, 0xffcf19, 0xa7fb00, 0x2cebff, 0xffffff];
   function burst(x, y, z, kind, ax = 0, az = 1) {
     const f = effects[cursor++ % effects.length],
-      gas = kind === "gas",
+      hot = kind === "turbo",
+      gas = kind === "gas" || hot,
       party = kind === "party";
     const jitter = () => Math.random() - 0.5;
     f.p.geometry = gas ? puffGeo : shape("s8");
     f.p.material = mat(
-      gas ? [0xb3ed21, 0xcaff29, 0xe4ff5c][cursor % 3] : party ? colors[cursor % 5] : 0xe5ffff,
+      hot
+        ? [0xff6116, 0xffb20a, 0xffed23, 0xfffbc3][cursor % 4]
+        : gas
+          ? [0xb3ed21, 0xcaff29, 0xe4ff5c][cursor % 3]
+          : party
+            ? colors[cursor % 5]
+            : 0xe5ffff,
     );
     f.p.position.set(x + jitter() * 0.25, y, z);
     f.p.visible = true;
     f.life = 1;
-    f.size = gas ? 0.155 + Math.random() * 0.154 : party ? 0.11 : 0.056 + Math.random() * 0.085;
+    f.size = hot
+      ? 0.3 + Math.random() * 0.22
+      : gas
+        ? 0.155 + Math.random() * 0.154
+        : party
+          ? 0.11
+          : 0.056 + Math.random() * 0.085;
     f.vel = v(
       gas ? ax * 4 + jitter() * 1.6 : party ? jitter() * 11 : ax,
       gas ? 0.58 + Math.random() : party ? Math.random() * 9 + 2 : Math.random() * 3.5 + 0.47,
       gas ? az * 4 + jitter() : party ? jitter() * 10 : az,
     );
     f.gravity = gas ? 0 : party ? 12 : 11;
-    f.rate = gas ? 1.66 : party ? 0.59 : 2.41;
+    f.rate = hot ? 2.65 : gas ? 1.66 : party ? 0.59 : 2.41;
     f.kind = kind;
   }
   function splash(s, win) {
@@ -652,6 +714,7 @@ const World = (() => {
       base = river(level, d),
       flow = slope(level, d);
     const look = Math.atan(flow) * 0.64;
+    const strength = Math.min(1, s.turbo * 3.5, (Rapids.superDuration - s.turbo) * 6);
     if (home) {
       camera.fov = 42;
       const range = aspect > 1.12 ? Math.max(5.98, 7.88 / aspect) : Math.max(10.3, 5.47 / aspect);
@@ -660,7 +723,8 @@ const World = (() => {
       camera.position.set(focus, 1.08 + range * 0.28, range * 0.959);
       camera.lookAt(focus, 1.11, 0);
     } else {
-      camera.fov = clamp(54 + (1 - aspect) * 38, 49, 78) + (s.boost > 0 ? 5 * s.boost : 0);
+      camera.fov =
+        clamp(54 + (1 - aspect) * 38, 49, 78) + (s.boost > 0 ? 5 * s.boost : 0) + strength * 8;
       const r = tall ? 9.8 : 8.2;
       const px = x * 0.94 + base * 0.06;
       const lineX = river(level, d - r * Math.cos(look));
@@ -670,6 +734,22 @@ const World = (() => {
       camera.lookAt(px, camera.position.y - r * Math.tan(angle), -d);
     }
     camera.updateProjectionMatrix();
+    const u = (Rapids.dirtDuration - s.dirt) / Rapids.flight;
+    missile.visible = u < 1 && !home && mode !== "arrive";
+    if (missile.visible) {
+      // A parabolic throw crossing the field of view, reaching the lens at u=1.
+      const distance = 8.7 - 7.5 * u;
+      const half = distance * Math.tan((camera.fov * Math.PI) / 360);
+      missile.position.set(
+        s.stainSide * half * Math.min(0.6, aspect) * (0.34 - 0.16 * u),
+        half * (-0.15 + 0.29 * u + 0.38 * Math.sin(u * Math.PI)),
+        -distance,
+      );
+      missile.position.applyQuaternion(camera.quaternion).add(camera.position);
+      missile.quaternion.copy(camera.quaternion);
+      missile.rotateZ(s.stainSide * (0.15 + u * 6.28));
+      missile.scale.setScalar(Math.min(aspect, 1) * 0.82);
+    }
     clouds.position.set(x, 0, -d);
     for (const p of parts) p.g.visible = p.start < d + 64 && p.end > d - 16;
     water.material.uniforms.clock.value = t;
@@ -686,6 +766,10 @@ const World = (() => {
       if (o.kind === "b") {
         m.position.y = 1 + 0.13 * Math.sin(t * 3 + o.id);
         m.rotation.y = t * 1.9 + o.id;
+      } else if (o.kind === "m") {
+        m.position.y = 0.07 + 0.085 * Math.sin(3 * t + o.id);
+        m.rotation.y = 0.19 * Math.sin(t * 2.7 + o.id);
+        m.rotation.z = 0.05 * Math.cos(4 * t + o.id);
       } else if (o.kind === "w") m.rotation.y = a.angle;
       else if (o.kind === "p") {
         m.position.y = 5.76 - Math.sqrt(4.62 ** 2 - a.x ** 2);
@@ -730,13 +814,13 @@ const World = (() => {
       if (s.thrust && mode === "run") {
         const sn = Math.sin(s.rot),
           cs = Math.cos(s.rot);
-        const count = Math.min(4, Math.ceil(emit / 0.036));
+        const count = Math.min(7, Math.ceil(emit / (s.turbo > 0 ? 0.014 : 0.036)));
         for (let j = 0; j < count; j++)
           burst(
-            x - sn * 0.94 - j * s.dx * 0.029,
+            x - sn * 0.94 - (j * s.dx * emit) / count,
             0.92 + s.y,
-            -d + cs * 0.94 + j * s.v * 0.029,
-            "gas",
+            -d + cs * 0.94 + (j * s.v * emit) / count,
+            s.turbo > 0 ? "turbo" : "gas",
             -sn,
             cs,
           );

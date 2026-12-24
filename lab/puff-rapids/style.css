@@ -286,15 +286,71 @@ h1 em {
   border-radius: 40px;
   background: linear-gradient(#fff163, #ffa21d);
 }
-#gauge {
+#controls {
   position: absolute;
-  bottom: calc(var(--bottom) + 10px);
+  bottom: calc(var(--bottom) + 8px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
+  gap: 10px;
+  width: min(92%, 484px);
+}
+#super {
+  --level: 0%;
+  width: 112px;
+  min-height: 56px;
+  border-radius: 21px;
+  gap: 5px;
+  padding: 4px 6px;
+  color: #fff;
+  border: 2px solid #fff4bb;
+  background: linear-gradient(to top, #fe831a 0%, #ffb01c var(--level), #0b3356 var(--level));
+  box-shadow:
+    inset 0 2px 0 #ffffff66,
+    0 4px #082a50b0;
+  text-shadow:
+    0 1px 3px #733305,
+    0 2px #32191c88;
+  line-height: 1.13;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+#super svg {
+  width: 26px;
+  height: 34px;
+}
+#energy {
+  display: block;
+  font-size: 13px;
+  margin-top: 3px;
+}
+#super.ready {
+  color: #5f2608;
+  text-shadow: 0 1px #fff3a1;
+  background: linear-gradient(#fff578, #ffb111);
+  box-shadow:
+    inset 0 3px #fffbb9,
+    0 4px #c34a10,
+    0 0 16px 3px #fff025cc;
+}
+#super.running {
+  border-color: #fff;
+  box-shadow:
+    0 0 0 2px #ff8e21,
+    0 0 16px #f50;
+}
+#effects {
+  pointer-events: none;
+}
+#gauge {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
   justify-content: center;
-  width: min(78%, 355px);
   background: var(--navy);
   border-radius: 38px;
   border: 2px solid #ffffffcc;
@@ -487,13 +543,37 @@ h1 em {
   #gauge {
     bottom: var(--bottom);
     height: 36px;
-    width: 245px;
+    gap: 4px;
+    padding: 3px 6px;
+  }
+  #controls {
+    bottom: var(--bottom);
+  }
+  #super {
+    min-height: 45px;
+  }
+  #hint:not(.upper) {
+    bottom: calc(var(--bottom) + 58px);
   }
   #hint {
     bottom: calc(var(--bottom) + 46px);
   }
 }
 @media (max-width: 350px) {
+  #super {
+    width: 96px;
+    font-size: 15px;
+  }
+  #gauge {
+    padding: 4px 6px 4px 3px;
+    gap: 4px;
+  }
+  #gauge svg {
+    width: 34px;
+  }
+  #power {
+    font-size: 12px;
+  }
   #hud {
     padding: 7px;
   }

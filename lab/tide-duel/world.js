@@ -688,6 +688,89 @@ function makeWorld(canvas) {
     }
     cluster(g);
   }
+  // One cached, procedurally painted fabric per outfit. No shared scenery materials are edited.
+  const outfits = new Map();
+  function outfit(id) {
+    if (outfits.has(id)) return outfits.get(id);
+    const colors = Tide.skins[id].colors;
+    const tex = map(
+      256,
+      256,
+      (ctx, w, h) => {
+        ctx.fillStyle = colors[1];
+        ctx.fillRect(0, 0, w, h);
+        let seed = 6387 + id;
+        const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+        if (id === 1 || id === 4) {
+          for (let i = -5; i < 24; i++) {
+            ctx.beginPath();
+            ctx.strokeStyle = colors[i % 2 ? 0 : 2];
+            ctx.lineWidth = 3 + rand() * 12;
+            for (let x = 0; x <= 256; x += 4)
+              ctx.lineTo(x, i * 16 + 12 * Math.sin(x * 0.049 + i) + 6 * Math.sin(x * 0.098 - i));
+            ctx.stroke();
+          }
+        } else if (id === 2) {
+          for (let i = 0; i < 180; i++) {
+            ctx.fillStyle = colors[i % 3 ? 2 : 0];
+            const x = Math.floor(rand() * 32) * 8,
+              y = Math.floor(rand() * 32) * 8;
+            ctx.fillRect(x, y, 32, 16);
+            ctx.fillRect(x + 8, y - 8, 16, 32);
+          }
+        } else if (id === 3) {
+          for (let i = 0; i < 130; i++) {
+            const x = rand() * 280 - 12,
+              y = rand() * 300 - 22;
+            ctx.fillStyle = colors[i % 4 ? 0 : 2];
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + rand() * 42, y + rand() * 10);
+            ctx.lineTo(x - 16, y + rand() * 76);
+            ctx.fill();
+          }
+        } else {
+          for (let i = -8; i < 10; i++) {
+            ctx.strokeStyle = colors[i % 2 ? 0 : 2];
+            ctx.lineWidth = 22;
+            ctx.beginPath();
+            ctx.moveTo(i * 32, 0);
+            ctx.lineTo(i * 32 + 256, 256);
+            ctx.stroke();
+            if (i % 4 === 0) {
+              ctx.strokeStyle = colors[3];
+              ctx.lineWidth = 4;
+              ctx.stroke();
+            }
+          }
+        }
+        for (let i = 0; i < 256; i += 3) {
+          ctx.fillStyle = "#00000025";
+          ctx.fillRect(i, 0, 1, 256);
+          ctx.fillStyle = "#ffffff16";
+          ctx.fillRect(0, i, 256, 1);
+        }
+      },
+      true,
+    );
+    const fabric = new T.MeshStandardMaterial({
+      map: tex,
+      bumpMap: tex,
+      bumpScale: 0.012,
+      roughness: 0.8,
+    });
+    const paint = (color, shine = 0.12) =>
+      new T.MeshStandardMaterial({ color, roughness: 0.49, metalness: shine });
+    const palette = {
+      fabric,
+      dark: paint(colors[0]),
+      panel: paint(colors[1]),
+      trim: paint(colors[3], 0.38),
+      bright: paint(colors[2]),
+    };
+    outfits.set(id, palette);
+    return palette;
+  }
   function soldier(band) {
     const root = group(),
       vest = group(root),
@@ -784,7 +867,40 @@ function makeWorld(canvas) {
         v.patch.quaternion.copy(v.arm.quaternion);
       });
     }
-    return { root, update, head, gun, vest };
+    const parts = [];
+    function register(node, gunPart = false) {
+      if (node === gun) gunPart = true;
+      if (node.isMesh) {
+        const original = node.material;
+        const is = (...colors) => colors.some((c) => material(c) === original);
+        let key;
+        if (original === camo) key = "fabric";
+        else if (gunPart)
+          key =
+            original === metal
+              ? "trim"
+              : is(pack, 0x4c513f)
+                ? "fabric"
+                : is(strap)
+                  ? "bright"
+                  : "dark";
+        else if (is(band, 0x172b2e, 0x797050)) key = "trim";
+        else if (is(pack)) key = "panel";
+        else if (is(0x554f38, strap, 0x33352c)) key = "dark";
+        if (key) parts.push({ node, original, key });
+      }
+      for (const child of node.children) register(child, gunPart);
+    }
+    register(root);
+    let dressed = -1;
+    function wear(id = 0) {
+      if (id === dressed) return;
+      dressed = id;
+      const palette = id ? outfit(id) : null;
+      for (const { node, key, original } of parts)
+        node.material = palette ? palette[key] : original;
+    }
+    return { root, update, head, gun, vest, wear };
   }
   const defender = soldier(0xce5025),
     hero = soldier(0xe1b23e);
@@ -1177,7 +1293,10 @@ function makeWorld(canvas) {
   const aimScale = (zoom) => Math.min(width, height) * (zoom ? 0.159 : 0.0605);
   let lastKey = "",
     lastLight = -1;
-  function render(g, me, aim, t, zoom) {
+  const fill = new T.DirectionalLight(0xfff6e5, 1.9);
+  fill.position.set(-2, 3, 4);
+  scene.add(fill);
+  function render(g, me, aim, t, zoom, skin, preview) {
     if (g && g.phase !== "end") {
       slow = t - frameTime > 0.046 ? slow + 1 : Math.max(0, slow - 2);
       if (slow > 14 && quality > 0.7) {
@@ -1230,6 +1349,9 @@ function makeWorld(canvas) {
       });
     }
     smoke(p, g?.t, scope, !review && !hide);
+    hero.wear(menu ? skin : g.players[g.a].kit.skin);
+    defender.wear(p?.kit.skin);
+    fill.visible = !!preview;
     hero.root.visible = !scope && !rep;
     defender.root.visible = !over && !(scope && !review && (p.concealed || Tide.obscured(p, g.t)));
     const stand = { x: 0, walk: 0, vel: 0, face: 1, low: false };
@@ -1331,6 +1453,24 @@ function makeWorld(canvas) {
       camera.position.set(focus, 2.1 + dist * 0.09 + lift, dist);
       camera.lookAt(focus * 0.98, 1.43 + lift, -0.11);
     }
+    if (preview) {
+      hero.root.rotation.y = preview.angle + 0.045 * Math.sin(t * 0.92);
+      const side = Math.cos(hero.root.rotation.y);
+      hero.root.position.set(-0.35 * side, 0, 0);
+      const f = 3.45;
+      camera.position.set(0, 1.25, f);
+      camera.lookAt(0, 0.88, 0);
+      const pixels = Math.min(preview.h / 2.01, preview.w / (1.85 + Math.abs(side) * 0.53));
+      camera.fov = (2 * Math.atan(height / (2 * pixels * f)) * 180) / pi;
+      camera.setViewOffset(
+        width,
+        height,
+        width / 2 - preview.x,
+        height / 2 - preview.y,
+        width,
+        height,
+      );
+    } else if (camera.view?.enabled) camera.clearViewOffset();
     if (rep) bulletCam(rep, p, last, fall);
     if (!rep && !reduceMotion && last?.list.length && age < 0.52) {
       const shake = (1 - age / 0.52) ** 2 * (last.hit === "fuel" ? 0.109 : 0.049);

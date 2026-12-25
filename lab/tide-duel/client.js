@@ -50,8 +50,9 @@
   };
   let profile = { fixed: true, travel: 1, cups: 0, cash: 0, mute: false, lens: false };
   const saveKey = "tide-duel-profile";
+  let oldProfile;
   try {
-    const p = JSON.parse(localStorage.getItem(saveKey));
+    const p = (oldProfile = JSON.parse(localStorage.getItem(saveKey)));
     if (
       p &&
       Number.isSafeInteger(p.cash) &&
@@ -68,14 +69,40 @@
         lens: !!p.lens,
       };
   } catch {}
-  function account() {
+  function restoreGear(p) {
+    profile.kit = Tide.loadout(p?.kit);
+    profile.owned = Tide.skins
+      .map((s, i) => i)
+      .filter(
+        (i) =>
+          i === 0 ||
+          (Array.isArray(p?.owned) && p.owned.includes(i)) ||
+          (Tide.skins[i].cups && profile.cups >= Tide.skins[i].cups),
+      );
+    if (!profile.owned.includes(profile.kit.skin)) profile.kit.skin = 0;
+  }
+  restoreGear(oldProfile);
+  let saveWarning = false;
+  function account(persist = true) {
+    for (const [i, s] of Tide.skins.entries())
+      if (s.cups && profile.cups >= s.cups && !profile.owned.includes(i)) profile.owned.push(i);
+    $("arsenal").classList.toggle(
+      "affordable",
+      Tide.gear.some(({ id }) => profile.cash >= Tide.prices[profile.kit[id]]),
+    );
     text("rank", Tide.rank(profile.cups).name + " · " + profile.cups + " 杯");
-    text("bank", "$ " + profile.cash);
+    text("bank", "金币 " + profile.cash.toLocaleString("zh-CN"));
     text("sound", profile.mute ? "音效关" : "音效开");
     $("sound").setAttribute("aria-pressed", String(!profile.mute));
+    if (!persist) return;
     try {
       localStorage.setItem(saveKey, JSON.stringify(profile));
-    } catch {}
+    } catch {
+      if (!saveWarning) {
+        saveWarning = true;
+        note("浏览器存储不可用，进度仅在本次页面有效");
+      }
+    }
   }
   account();
   let context,
@@ -165,6 +192,26 @@
     $("msg").hidden = false;
     toast = setTimeout(() => ($("msg").hidden = true), 2400);
   }
+  const store = makeArmory(profile, account, note, play);
+  window.addEventListener("storage", (e) => {
+    if (e.key !== saveKey || !e.newValue) return;
+    try {
+      const latest = JSON.parse(e.newValue);
+      if (
+        !Number.isSafeInteger(latest.cash) ||
+        !Number.isSafeInteger(latest.cups) ||
+        latest.cash < 0 ||
+        latest.cups < 0
+      )
+        return;
+      profile.cash = latest.cash;
+      profile.cups = latest.cups;
+      profile.lens = !!latest.lens;
+      restoreGear(latest);
+      account(false);
+      if (mode === "armory") store.refresh();
+    } catch {}
+  });
   function modal(title, content) {
     $("modal").hidden = false;
     $("card").innerHTML = "<h2>" + title + "</h2>" + content;
@@ -185,6 +232,7 @@
       el.classList.remove("pressed");
   }
   function home() {
+    $("armory").hidden = true;
     quiet();
     if (socket) {
       const s = socket;
@@ -205,7 +253,7 @@
   $("guide").onclick = () =>
     modal(
       "交战规则",
-      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。左右两侧都能开火，可一手瞄准、另一手射击。点倍率键变倍。爆头一击致命，穿墙也有效。躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　底部摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右侧放烟。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（W 或 ↑）自动找梯子上楼。二楼靠近梯口时，下推（S 或 ↓）优先下楼，离开梯口则切换趴下或起身。自动走向梯子时，再推同一方向或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。左右两侧都能开火，可一手瞄准、另一手射击。点倍率键变倍。爆头一击致命，穿墙也有效。基础装备命中躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>军械库</b>　对局结算时，奖励和拾取的金币会存入余额。强化装备后，单机和局域网都会使用新属性。皮肤仅改变外观。</p><p><b>防守</b>　底部摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右侧放烟。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到金币、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（W 或 ↑）自动找梯子上楼。二楼靠近梯口时，下推（S 或 ↓）优先下楼，离开梯口则切换趴下或起身。自动走向梯子时，再推同一方向或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
         (profile.lens ? "<p>已装备琥珀瞄准镜</p>" : btn("lens", "解锁琥珀瞄准镜　$ 300")) +
         primary("home", "明白了"),
     );
@@ -261,7 +309,7 @@
     me = 0;
     ai = input();
     brain = bot(1, difficulty);
-    begin(fresh(first, towerStart));
+    begin(fresh(first, towerStart, [profile.kit]));
   }
   $("lan").onclick = () => {
     if (pub) {
@@ -306,7 +354,7 @@
       }
     }, 6500);
     ws.onopen = () => {
-      if (ws === socket) send({ ...packet, cups: profile.cups });
+      if (ws === socket) send({ ...packet, cups: profile.cups, kit: profile.kit });
     };
     ws.onclose = () => {
       if (socket === ws) {
@@ -467,7 +515,7 @@
         "pickup",
         o.k === "med" && !o.n
           ? "生命已满"
-          : { smoke: "烟雾弹", med: "生命", cash: "现金", cup: "奖杯" }[o.k] + " +" + o.n,
+          : { smoke: "烟雾弹", med: "生命", cash: "金币", cup: "奖杯" }[o.k] + " +" + o.n,
       );
       n.getAnimations().forEach((a) => a.cancel());
       n.animate(
@@ -518,6 +566,7 @@
     paused = solo;
     if (paused) quiet();
     if (!solo) transmit();
+    const kit = g.players[me].kit;
     modal(
       solo ? "对战暂停" : "退出房间？",
       "<p>" +
@@ -525,6 +574,17 @@
           ? "W / ↑ 上楼，S / ↓ 在二楼梯口下楼，其他位置切换趴下或起身。"
           : "双方仍在对战，打开菜单不会暂停计时。") +
         "</p>" +
+        "<p>" +
+        Tide.skins[kit.skin].name +
+        "　·　步枪 " +
+        (kit.rifle + 1) +
+        " 级　枪机 " +
+        (kit.bolt + 1) +
+        " 级<br>背心 " +
+        (kit.vest + 1) +
+        " 级　护具 " +
+        (kit.pads + 1) +
+        " 级</p>" +
         primary("resume", "继续对战") +
         '<div class="stick-settings">' +
         btn("stickMode", stickMode()) +
@@ -558,7 +618,7 @@
     const details =
       '<div class="score">' +
       [
-        ["对局", "现金", "奖杯"],
+        ["对局", "金币", "奖杯"],
         [win ? "胜利" : g.outcome === 2 ? "平局" : "参战", ...r.base],
         ["爆头 × " + g.players[me].heads, ...r.head],
         ["战场拾取", ...r.loot],
@@ -584,9 +644,12 @@
       now.name +
       "　" +
       profile.cups +
-      " 杯　 /　现金 $ " +
+      " 杯　 /　金币 " +
       profile.cash +
-      "</p>";
+      "</p>" +
+      (profile.cups >= 500 && profile.cups - r.cups < 500
+        ? "<p>达成 500 杯 · 已解锁深海夜航套装</p>"
+        : "");
     modal(
       g.outcome === 2 ? "平局" : win ? "对战胜利" : "对战失利",
       "<p>第 " +
@@ -599,7 +662,8 @@
         details +
         (solo
           ? (matched ? primary("match", "继续匹配") : primary("restart", "再来一局")) +
-            btn("switch", "换先手再战")
+            btn("switch", "换先手再战") +
+            btn("armory", "前往军械库")
           : "<p>" +
             (room.opponent ? "对手已准备" : "等待双方准备") +
             "</p>" +
@@ -618,8 +682,16 @@
       el.textContent = towerStart ? "双层哨站　·　开局即开启" : "双层哨站　·　第 3 回合开启";
       return;
     }
+    if (id === "armory") {
+      home();
+      mode = "armory";
+      $("menu").hidden = true;
+      store.open();
+      return;
+    }
     if (id === "lens") {
-      if (profile.cash < 300) return note("现金不足，还差 $ " + (300 - profile.cash));
+      if (profile.lens) return;
+      if (profile.cash < 300) return note("金币不足，还差 " + (300 - profile.cash));
       profile.cash -= 300;
       profile.lens = true;
       account();
@@ -965,7 +1037,9 @@
     ctx.fillStyle = grad;
     ctx.fillRect(-w, -h, 2 * w, 2 * h);
     arc(r, "#030609", 7);
-    arc(r + 4, profile.lens ? "#ffbb36" : "#636965", profile.lens ? 3 : 1.3);
+    const skin = g.players[me].kit.skin;
+    const accent = skin ? Tide.skins[skin].colors[3] : null;
+    arc(r + 4, profile.lens ? "#ffbb36" : accent || "#636965", profile.lens || accent ? 3 : 1.3);
     if (profile.lens) arc(r * 0.117, "#ffb21f", 1.6);
     arc(r - 4, "#fff8c14f", 1);
     ctx.fillStyle = "#101416";
@@ -980,7 +1054,7 @@
     }
     ctx.beginPath();
     ctx.arc(0, 0, 2.4, 0, 2 * Math.PI);
-    ctx.fillStyle = profile.lens ? "#ffb21f" : "#fa3011";
+    ctx.fillStyle = profile.lens ? "#ffb21f" : accent || "#fa3011";
     ctx.fill();
     ctx.fillStyle = "#08171dbb";
     ctx.fillRect(-72, r * 0.61, 144, 21);
@@ -1043,7 +1117,7 @@
       $("ammo").innerHTML = "<i></i>".repeat(g.ammo) + '<i class="empty"></i>'.repeat(3 - g.ammo);
     }
     $("purse").hidden = atk || review;
-    text("purse", "现金 $ " + g.players[me].cash + "　奖杯 " + g.players[me].cups);
+    text("purse", "金币 $ " + g.players[me].cash + "　奖杯 " + g.players[me].cups);
     $("scope").hidden = !(shoot && atk);
     $("attack").hidden = $("scope").hidden;
     $("def").hidden = atk || review;
@@ -1087,7 +1161,8 @@
     const info = last
       ? label +
         (!last.damage && last.list.length > 1 ? " × " + last.list.length : "") +
-        (last.damage ? "  −" + last.damage : "")
+        (last.damage ? "  −" + last.damage : "") +
+        (last.blocked && !atk ? "　护具抵挡 " + last.blocked : "")
       : "";
     $("cinema").hidden = !rep;
     $("game").classList.toggle("replaying", !!rep);
@@ -1180,7 +1255,8 @@
     }
     if ((!g || mode === "end") && ms - lastRender < ($("modal").hidden ? 50 : 300)) return;
     lastRender = ms;
-    world.render(g, me, user, ms / 1000, zoom);
+    const preview = mode === "armory" ? store.preview() : null;
+    world.render(g, me, user, ms / 1000, zoom, preview?.skin ?? profile.kit.skin, preview);
   }
   if (!pub) {
     fetch("/lan")

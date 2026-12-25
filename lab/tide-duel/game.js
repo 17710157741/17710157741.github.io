@@ -203,7 +203,91 @@ globalThis.Tide = (() => {
       level: tier < 1 ? 0 : tier < 3 ? 1 : 2,
     };
   }
-  function fresh(first = 0, tower = false) {
+  const gear = [
+    {
+      id: "rifle",
+      name: "狙击步枪",
+      type: "武器",
+      unit: "躯干伤害",
+      base: 45,
+      delta: 2,
+      desc: "每级躯干伤害 +2，四肢伤害 +1。穿透后同样生效。",
+    },
+    {
+      id: "bolt",
+      name: "快速枪机",
+      type: "武器",
+      unit: "上膛提速",
+      base: 0,
+      delta: 4,
+      desc: "每级缩短 4% 上膛时间，每轮仍有 3 发子弹。",
+    },
+    {
+      id: "vest",
+      name: "防弹背心",
+      type: "护具",
+      unit: "躯干减伤",
+      base: 0,
+      delta: 2,
+      desc: "每级减少 2 点躯干和爆炸伤害。爆头仍会一击致命。",
+    },
+    {
+      id: "pads",
+      name: "战术护具",
+      type: "护具",
+      unit: "四肢减伤",
+      base: 0,
+      delta: 1,
+      desc: "每级减少 1 点四肢伤害，穿墙或穿箱时也能防护。",
+    },
+  ];
+  const prices = [80, 160, 300, 520, 850];
+  const skins = [
+    {
+      name: "海岛斥候",
+      price: 0,
+      pattern: "林地迷彩",
+      colors: ["#454632", "#818055", "#bcac7c", "#e5ae49"],
+    },
+    {
+      name: "沙海猎手",
+      price: 180,
+      pattern: "沙丘条纹",
+      colors: ["#70432e", "#c1844c", "#ffda94", "#ff9f3f"],
+    },
+    {
+      name: "冰川守卫",
+      price: 360,
+      pattern: "冰川数码",
+      colors: ["#32526a", "#85b6cb", "#f2faff", "#53eaff"],
+    },
+    {
+      name: "余烬先锋",
+      price: 580,
+      pattern: "火山裂纹",
+      colors: ["#301e28", "#ad272c", "#f46639", "#ffb046"],
+    },
+    {
+      name: "深海夜航",
+      price: 0,
+      cups: 500,
+      pattern: "深海波纹",
+      colors: ["#131739", "#373389", "#8581fa", "#46ffe1"],
+    },
+    {
+      name: "黑金统领",
+      price: 1280,
+      pattern: "鎏金斜纹",
+      colors: ["#13171b", "#2c3038", "#545159", "#ffca55"],
+    },
+  ];
+  function loadout(source) {
+    const kit = { skin: Number.isInteger(source?.skin) && skins[source.skin] ? source.skin : 0 };
+    for (const { id } of gear)
+      kit[id] = Number.isInteger(source?.[id]) ? clamp(source[id], 0, prices.length) : 0;
+    return kit;
+  }
+  function fresh(first = 0, tower = false, kits = []) {
     const g = {
       a: first,
       phase: "hide",
@@ -218,6 +302,7 @@ globalThis.Tide = (() => {
       last: null,
       outcome: null,
     };
+    g.players.forEach((p, i) => (p.kit = loadout(kits[i])));
     if (tower) enableTower(g);
     scatter(g);
     return g;
@@ -440,11 +525,31 @@ globalThis.Tide = (() => {
         g.players[g.a].heads++;
       } else damage = hit === "body" ? (through ? 30 : 45) : through ? 19 : 28;
     }
+    const weapon = g.players[g.a].kit;
+    let blocked = 0;
+    if (damage && hit !== "head") {
+      if (hit === "body") damage += 2 * weapon.rifle;
+      if (hit === "limb") damage += weapon.rifle;
+      blocked = Math.min(damage, hit === "limb" ? p.kit.pads : p.kit.vest * 2);
+      damage -= blocked;
+    }
     damage = Math.min(p.hp, damage);
     p.hp -= damage;
     g.ammo--;
-    g.cd = hit === "fuel" ? 1.38 : list.length ? 1.12 : 0.83;
-    g.last = { id: ++g.id, x, y, hit, through, damage, list, slabs, t: g.t, side: 1 - g.a };
+    g.cd = (hit === "fuel" ? 1.38 : list.length ? 1.12 : 0.83) * (1 - weapon.bolt * 0.04);
+    g.last = {
+      id: ++g.id,
+      x,
+      y,
+      hit,
+      through,
+      damage,
+      blocked,
+      list,
+      slabs,
+      t: g.t,
+      side: 1 - g.a,
+    };
     if (list.length) p.ruins.push(g.last);
     // Replay is a read-only timeline. Never resimulate the shot or the payout.
     if (!p.hp && contact) g.last = { ...g.last, track: tracks.get(p).slice() };
@@ -607,6 +712,10 @@ globalThis.Tide = (() => {
   }
   return {
     fresh,
+    gear,
+    prices,
+    skins,
+    loadout,
     deck,
     ladder,
     smokeTime,

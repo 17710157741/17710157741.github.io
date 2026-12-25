@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#111f25" />
     <title>隔海狙击 · TIDELINE</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css?v=061" />
+    <link rel="stylesheet" href="style.css?v=070" />
   </head>
   <body>
     <canvas id="world"></canvas>
@@ -28,7 +28,7 @@
       </defs>
     </svg>
     <div id="menu">
-      <div class="topline"><i></i> TIDELINE <span> / </span> 06</div>
+      <div class="topline"><i></i> TIDELINE <span> / </span> 07</div>
       <div id="account">
         <span id="rank"></span><span id="bank"></span
         ><button id="sound" aria-label="音效开关"></button>
@@ -46,10 +46,32 @@
           <button id="lan">
             <svg><use href="#team" /></svg>局域网真人对战<svg><use href="#arrow" /></svg>
           </button>
-          <button id="guide" class="link">玩法说明</button>
+          <div class="homeExtra">
+            <button id="arsenal" data-cmd="armory">
+              <svg viewBox="0 0 32 32">
+                <path d="M4 10h24v16H4z M11 10V6h10v4M4 16h24M11 14v5M21 14v5" /></svg
+              >军械库</button
+            ><button id="guide" class="link">玩法说明</button>
+          </div>
         </div>
       </section>
     </div>
+    <section id="armory" hidden>
+      <header>
+        <button data-cmd="home" aria-label="返回主菜单">
+          <svg><use href="#arrow" /></svg></button
+        ><strong>军械库</strong><span id="wallet"></span>
+      </header>
+      <div id="inspect"><small>↔　拖动旋转</small></div>
+      <div id="bench">
+        <nav>
+          <button data-tab="gear">装备强化</button><button data-tab="skin">套装皮肤</button>
+        </nav>
+        <div id="rack"></div>
+        <div id="detail"></div>
+        <button id="purchase" class="main"></button>
+      </div>
+    </section>
     <div id="game" hidden>
       <canvas id="scope" hidden></canvas>
       <div id="hud">
@@ -110,8 +132,9 @@
     <div id="msg" role="status" hidden></div>
     <div id="failure" hidden>未能启动 3D 画面，请开启浏览器硬件加速后刷新。</div>
     <script src="three.js"></script>
-    <script src="game.js?v=061"></script>
-    <script src="world.js?v=061"></script>
-    <script src="client.js?v=061"></script>
+    <script src="game.js?v=070"></script>
+    <script src="world.js?v=070"></script>
+    <script src="armory.js?v=070"></script>
+    <script src="client.js?v=070"></script>
   </body>
 </html>

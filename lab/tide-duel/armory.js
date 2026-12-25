@@ -7,6 +7,7 @@ function makeArmory(profile, save, note, play) {
     "M7 17h27v6H7z M34 19h8v2h-8 M15 23l-5 6 M10 29l-3-1-1 3 4 1z M19 9h19l-4-4m4 4-4 4 M7 11h7",
     "M15 5l6 3h6l6-3 5 5-4 5 2 17H12l2-17-4-5z M16 20h16M17 25h14M21 21v8m6-8v8 M19 8v7h10V8",
     "M6 9l8-5 7 5-2 20-6 4-6-4z M8 13h11M8 24h11 M28 9l7-5 7 5-1 20-6 4-5-4z M30 13h11M30 24h11",
+    "M18 5h11v8H18z M18 23h11v8H18z M4 17h17v3H4z M24 18h19m-6-6 6 6-6 6M31 13l3-5m-3 15 3 5",
   ];
   let tab = "gear",
     part = 0,
@@ -17,7 +18,8 @@ function makeArmory(profile, save, note, play) {
     rack = $("rack"),
     info = $("detail"),
     stage = $("inspect");
-  const level = (item, n) => item.base + item.delta * n + (item.id === "bolt" ? "%" : "");
+  const level = (item, n) =>
+    item.base + item.delta * n + (item.id === "bolt" || item.id === "pierce" ? "%" : "");
   function refresh() {
     $("wallet").textContent = "金币 " + profile.cash.toLocaleString("zh-CN");
     for (const n of document.querySelectorAll("#bench [data-tab]"))
@@ -63,7 +65,13 @@ function makeArmory(profile, save, note, play) {
           (_, i) => '<i class="' + (i <= n ? "done" : "") + '"></i>',
         ).join("") +
         "</div><p>" +
-        item.desc +
+        (item.id === "pierce"
+          ? "穿箱保留 " +
+            Tide.retained("wood", n) +
+            "%" +
+            (max ? "" : " → " + Tide.retained("wood", n + 1) + "%") +
+            "。直击不变，爆头仍一击致命。"
+          : item.desc) +
         "</p>";
       if (max) lock = "已满级　Lv." + (n + 1);
       action = "升级至 Lv." + (n + 2) + "　·　" + cost + " 金币";

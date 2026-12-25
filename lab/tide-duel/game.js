@@ -203,6 +203,21 @@ globalThis.Tide = (() => {
       level: tier < 1 ? 0 : tier < 3 ? 1 : 2,
     };
   }
+  const penetration = {
+    id: "pierce",
+    name: "贯穿强化",
+    type: "武器",
+    unit: "穿墙保留",
+    base: 67,
+    delta: 4,
+    woodBase: 84,
+    woodDelta: 2,
+  };
+  function retained(material, level) {
+    if (material === "stone") return penetration.base + penetration.delta * level;
+    if (material === "wood") return penetration.woodBase + penetration.woodDelta * level;
+    return 100;
+  }
   const gear = [
     {
       id: "rifle",
@@ -211,7 +226,7 @@ globalThis.Tide = (() => {
       unit: "躯干伤害",
       base: 45,
       delta: 2,
-      desc: "每级躯干伤害 +2，四肢伤害 +1。穿透后同样生效。",
+      desc: "每级直击躯干 +2，四肢 +1。贯穿时按强化后的伤害衰减。",
     },
     {
       id: "bolt",
@@ -240,6 +255,7 @@ globalThis.Tide = (() => {
       delta: 1,
       desc: "每级减少 1 点四肢伤害，穿墙或穿箱时也能防护。",
     },
+    penetration,
   ];
   const prices = [80, 160, 300, 520, 850];
   const skins = [
@@ -523,13 +539,20 @@ globalThis.Tide = (() => {
       if (hit === "head") {
         damage = p.hp;
         g.players[g.a].heads++;
-      } else damage = hit === "body" ? (through ? 30 : 45) : through ? 19 : 28;
+      } else damage = hit === "body" ? 45 : 28;
     }
     const weapon = g.players[g.a].kit;
-    let blocked = 0;
+    let blocked = 0,
+      coverLoss = 0;
     if (damage && hit !== "head") {
       if (hit === "body") damage += 2 * weapon.rifle;
       if (hit === "limb") damage += weapon.rifle;
+      if (through) {
+        // Apply the material once to the upgraded hit, then resolve armor.
+        const after = Math.round((damage * retained(through, weapon.pierce)) / 100);
+        coverLoss = damage - after;
+        damage = after;
+      }
       blocked = Math.min(damage, hit === "limb" ? p.kit.pads : p.kit.vest * 2);
       damage -= blocked;
     }
@@ -545,6 +568,7 @@ globalThis.Tide = (() => {
       through,
       damage,
       blocked,
+      coverLoss,
       list,
       slabs,
       t: g.t,
@@ -713,6 +737,7 @@ globalThis.Tide = (() => {
   return {
     fresh,
     gear,
+    retained,
     prices,
     skins,
     loadout,

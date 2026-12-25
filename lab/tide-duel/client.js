@@ -578,7 +578,7 @@
         Tide.skins[kit.skin].name +
         "　·　步枪 " +
         (kit.rifle + 1) +
-        " 级　枪机 " +
+        " 级　快速上膛 " +
         (kit.bolt + 1) +
         " 级<br>贯穿 " +
         (kit.pierce + 1) +
@@ -1181,7 +1181,7 @@
           last.damage,
       );
     }
-    $("ret").hidden = !(review || hide);
+    $("ret").hidden = !(review || (hide && (atk || !self.tower || (!self.climbing && !self.y))));
     text(
       "ret",
       hide

@@ -554,17 +554,14 @@ function makeWorld(canvas) {
     }
     for (const side of [-1, 1]) {
       const x = side * Tide.ladder;
-      // The final rung extends to a landing in front of the ladder.
-      for (let j = 0; j < 7; j++)
-        box(tower, steel, x, d - 0.045, 0.075 + j * 0.17, 0.7, 0.089, 0.126);
-      box(tower, gold, x, d - 0.058, 1.15, 0.7, 0.119, 0.062);
+      box(tower, wood, x, d - 0.084, -1.13, 0.7, 0.165, 0.8);
       for (const k of [-1, 1]) {
-        box(tower, gold, x + k * 0.337, 1.47, -0.39, 0.068, 2.94, 0.085);
+        box(tower, gold, x + k * 0.337, 1.47, Tide.railZ, 0.068, 2.94, 0.085);
         for (const y of [0.14, 2.24, 2.86])
-          box(tower, steel, x + k * 0.337, y, -0.39, 0.085, 0.134, 0.101);
+          box(tower, steel, x + k * 0.337, y, Tide.railZ, 0.085, 0.134, 0.101);
       }
-      for (let j = 0; j < 9; j++)
-        box(tower, j % 2 ? 0xa78a51 : gold, x, 0.2 + j * 0.271, -0.4, 0.639, 0.054, 0.084);
+      for (let j = 0; j < Tide.rungs.length; j++)
+        box(tower, j % 2 ? 0xa78a51 : gold, x, Tide.rungs[j], Tide.railZ, 0.639, 0.054, 0.084);
       for (const end of [6.16, 7.06]) {
         box(tower, steel, side * end, d + 0.46, -1.14, 0.051, 0.98, 0.061);
         box(tower, gold, side * end, d + 0.95, -1.14, 0.071, 0.11, 0.08);
@@ -572,7 +569,16 @@ function makeWorld(canvas) {
       for (const h of [0.42, 0.87]) box(tower, steel, 6.61 * side, d + h, -1.14, 0.94, 0.045, 0.06);
     }
     cluster(tower);
-    return { base, props, bricks, layout, tower };
+    // The grating slides into the adjacent deck as the climber passes.
+    const hatches = [-1, 1].map((side) => {
+      const hatch = group(tower, side * Tide.ladder);
+      for (let j = 0; j < 9; j++)
+        box(hatch, steel, 0, d - 0.045, -0.265 + j * 0.17, 0.7, 0.089, 0.126);
+      box(hatch, gold, 0, d - 0.058, 1.15, 0.7, 0.119, 0.062);
+      cluster(hatch);
+      return hatch;
+    });
+    return { base, props, bricks, layout, tower, hatches };
   }
   const near = island(0, false),
     far = island(-36, true);
@@ -794,26 +800,39 @@ function makeWorld(canvas) {
     }));
     const shadow = shade(root, 0, 0, 1.62, 0.76);
     function update(p, raised = false, drop = 0) {
-      const a = Tide.pose(p.y ? { ...p, y: 0 } : p),
-        f = p.face;
+      const a = Tide.pose(p, true),
+        f = p.face,
+        turn = a.turn || 0,
+        roll = a.roll || 0,
+        yaw = (f * turn * pi) / 2;
       root.position.set(0, 0, 0);
       root.rotation.set(0, 0, 0);
       vest.position.set(...a.hip);
-      vest.rotation.z = -f * (p.low ? 1.46 : 0.35);
+      vest.rotation.set(
+        roll * 0.17,
+        yaw + roll * 0.1,
+        -f * (p.low ? 1.46 : mix(0.35, 0.17, turn)),
+        "YXZ",
+      );
       vest.scale.x = f;
       head.position.set(...a.head);
       head.scale.x = f;
-      head.rotation.z = -f * 0.076;
+      head.rotation.set(roll * 0.078, yaw, -f * mix(0.076, -0.13, turn), "YXZ");
       shadow.position.x = p.x;
       shadow.scale.x = p.low ? 2.54 : 1.55;
-      gun.position.set(p.x + f * (p.low ? 0.88 : 0.51), a.arms[0][2][1] + 0.045, 0);
-      gun.scale.x = f;
-      gun.rotation.z = -f * (p.low ? 0.054 : 0.18);
-      gun.rotation.y = 0;
       shadow.visible = !p.climbing;
-      if (p.climbing) {
-        gun.position.set(p.x - f * 0.28, 0.98, 0);
-        gun.rotation.z = f * 1.35;
+      const grip = a.arms[0][2];
+      gun.scale.x = f;
+      gun.rotation.set(0, 0, f * (p.low ? -0.054 + 0.048 * roll : mix(-0.18, 1.12, turn)));
+      if (p.low) {
+        gun.position.set(grip[0] + f * 0.083, grip[1] + 0.066, grip[2] - 0.055);
+      } else {
+        // Stow the rifle across the pack, leaving both hands free for the ladder.
+        gun.position.set(
+          mix(p.x + f * 0.51, a.hip[0] + f * 0.025, turn),
+          mix(grip[1] + 0.045, a.hip[1] + 0.33, turn),
+          turn * (a.hip[2] + 0.302),
+        );
       }
       if (drop) {
         // Fold the rifle across the chest and let the limbs settle in local space.
@@ -850,7 +869,9 @@ function makeWorld(canvas) {
         between(v.shin, k, h);
         v.pad.position.set(...k);
         v.foot.position.set(...h);
-        v.foot.position.x += f * 0.041;
+        v.foot.rotation.set(0, yaw, p.low ? f * (h[1] - 0.1) * 2 : 0, "YXZ");
+        v.foot.position.x += f * 0.041 * (1 - turn);
+        v.foot.position.z -= turn * 0.042;
         between(
           v.cuff,
           h,
@@ -937,9 +958,20 @@ function makeWorld(canvas) {
   // Debris is reconstructed from the persistent damage log, including on a late LAN frame.
   const part = new T.Object3D(),
     tint = new T.Color();
-  function rebuild(isle, state, time) {
+  function rebuild(isle, state, time, actor = state) {
     const { layout, bricks, props, tower } = isle;
     tower.visible = !!state?.tower;
+    if (tower.visible)
+      isle.hatches.forEach((h, i) => {
+        const side = i ? 1 : -1;
+        const active = actor?.climbing && Math.sign(actor.x) === side;
+        const slide = active
+          ? clamp(Math.min((actor.y - 0.32) / 0.38, (Tide.deck - actor.y) / 0.16), 0, 1)
+          : 0;
+        h.scale.x = 1 - 0.999 * slide;
+        h.position.x = side * (Tide.ladder + 0.35 * slide);
+        h.visible = slide < 1;
+      });
     const history = state?.ruins?.filter((e) => e.t <= time) || [];
     const newest = history.at(-1),
       key = Number(tower.visible) + ":" + (newest ? newest.id + "@" + newest.t : "pristine");
@@ -1108,7 +1140,12 @@ function makeWorld(canvas) {
       const f = o?.taken && p.pickup?.x === o.x ? (time - p.pickup.t) / 0.37 : o?.taken ? 1 : 0;
       stand.visible = !!o && f < 1;
       if (!stand.visible) continue;
-      stand.position.set(o.x, o.y + 0.04, 0.5);
+      const clear =
+        k === "smoke" && o.y === Tide.deck && Math.abs(o.x - p.x) < 0.45
+          ? clamp((p.y - 0.46) / 0.67, 0, 1)
+          : 0;
+      stand.position.set(o.x, o.y + 0.04, 0.5 - clear * 1.52);
+      stand.scale.setScalar(1 - clear * 0.5);
       shine.position.set(0, 0.41, -0.22);
       item.position.y = 0.43 + 0.067 * Math.sin(time * 3.7 + i) + f * 0.91;
       item.rotation.y = 0.56 * Math.sin(time * 2.7 + i) + f * 5;
@@ -1406,7 +1443,7 @@ function makeWorld(canvas) {
     near.base.visible = defence;
     far.base.visible = true;
     firingPoint.visible = over;
-    if (defence) rebuild(near, p, rep ? last.t + rep.wall : g.t);
+    if (defence) rebuild(near, p, rep ? last.t + rep.wall : g.t, rep?.pose || p);
     rebuild(far, menu ? null : scope || (sniper && hide) ? p : g.players[g.a], g?.t || 0);
     supplies.visible = defence && !sniper && !review;
     if (supplies.visible) loot(p, g.t);

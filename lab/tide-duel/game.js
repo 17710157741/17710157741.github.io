@@ -4,6 +4,8 @@ globalThis.Tide = (() => {
     edge = 6.7,
     deck = 2.38,
     ladder = 2.94,
+    rungs = Array.from({ length: 9 }, (_, i) => 0.2 + i * 0.271),
+    railZ = -0.64,
     smokeTime = 4.5,
     other = (i) => 1 - i;
   const input = () => ({ dir: 0, low: false, x: 0, y: 1, fire: false, smoke: false, climb: false });
@@ -144,8 +146,7 @@ globalThis.Tide = (() => {
     }
     p.low = def.low && !p.climbing && p.route === null;
     if (p.climbing) {
-      p.y = clamp(p.y + (dt * p.climbing * deck) / 0.95, 0, deck);
-      p.walk += dt * 10;
+      p.y = clamp(p.y + (dt * p.climbing * deck) / 1.4, 0, deck);
       if (p.y === deck || p.y === 0) p.climbing = 0;
     } else {
       const dir = p.route !== null ? Math.sign(p.route - p.x) : def.dir;
@@ -155,8 +156,10 @@ globalThis.Tide = (() => {
       p.vel += (speed - p.vel) * (1 - Math.exp(-dt * response));
       if (!dir && Math.abs(p.vel) < 0.035) p.vel = 0;
       if (Math.abs(p.vel) > 0.1) p.face = Math.sign(p.vel);
-      p.walk += dt * Math.abs(p.vel) * 4.2;
+      const before = p.x;
       p.x = clamp(p.x + dt * p.vel, -edge, edge);
+      if (p.x === before && Math.abs(p.x) === edge) p.vel = 0;
+      p.walk += Math.abs(p.x - before) * (p.low ? Math.PI / 0.4 : 4.2);
     }
     if (!p.climbing) collect(g, p);
   }
@@ -230,7 +233,7 @@ globalThis.Tide = (() => {
     },
     {
       id: "bolt",
-      name: "快速枪机",
+      name: "快速上膛",
       type: "武器",
       unit: "上膛提速",
       base: 0,
@@ -323,49 +326,133 @@ globalThis.Tide = (() => {
     scatter(g);
     return g;
   }
-  // Project the same pose for rendering, visibility and hit testing.
-  function pose(p) {
-    const f = p.face,
-      x = p.x,
-      l = p.low ? 1 : 0,
-      s = p.climbing ? 1 : Math.min(1, Math.abs(p.vel) / 3);
-    const gait = Math.sin(p.walk),
-      bob = Math.abs(gait) * s * 0.055;
-    const pt = (a, b, c = 0) => [x + a * f, b + (p.y || 0), c];
-    const hip = l ? pt(-0.1, 0.235) : pt(-0.075, 0.64 + bob);
-    const chest = l ? pt(0.34, 0.26) : pt(0.09, 1.05 + bob);
-    const head = l ? pt(0.68, 0.365) : pt(0.19, 1.365 + bob);
+  const smooth = (v) => {
+    const t = clamp(v, 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  const mix = (a, b, t) => a + (b - a) * t;
+  function blendPoint(a, b, t) {
+    return a.map((v, i) => mix(v, b[i], t));
+  }
+  // Both directions use the same height-based contacts, including replay frames.
+  function climbPose(p, rest, base) {
+    const q = (12 * p.y) / deck - 1,
+      step = clamp(q, 0, 10);
+    const turn = smooth(Math.min(q + 1, 11 - q));
+    const level = (n) => (n <= 0 ? 0 : n >= 9 ? deck : rungs[n - 1] + 0.027);
+    const support = clamp(step - 0.5, 0, 9),
+      n = Math.floor(support);
+    const floor = mix(level(n), level(n + 1), support - n);
+    const side = p.face,
+      sway = -side * Math.cos(step * Math.PI) * 0.043;
+    const at = (x, y, z) => [p.x + x, base + floor + y, z];
+    const hip = blendPoint(rest.hip, at(sway, 0.59, -0.125), turn);
+    const chest = blendPoint(rest.chest, at(sway * 0.7, 1.027, -0.202), turn);
+    const head = blendPoint(rest.head, at(sway * 0.58, 1.323, -0.265), turn);
     const legs = [],
       arms = [];
-    for (const j of [-1, 1]) {
-      const stride = gait * j * s * 0.34;
-      const foot = l
-        ? pt(-0.97, 0.105 + j * 0.012, j * 0.115)
-        : pt(j * 0.2 + stride, 0.088 + Math.max(0, Math.cos(p.walk) * j) * 0.14 * s, j * 0.115);
-      const knee = l
-        ? pt(-0.55, 0.14, j * 0.125)
-        : pt(0.2 + j * 0.065 + stride * 0.42, 0.375 + bob + stride * 0.25, j * 0.145);
-      if (p.climbing) {
-        knee[0] = x + 0.25 * f;
-        knee[1] += stride * 0.46;
-        foot[0] = x + 0.13 * f;
-        foot[1] += 0.15 + stride * 0.44;
-      }
-      legs.push([knee, foot]);
-      const shoulder = l ? pt(0.36, 0.29, j * 0.18) : pt(0.08, 1.086 + bob, j * 0.19);
-      const elbow = l ? pt(0.55, 0.093, j * 0.21) : pt(0.2 + j * 0.12, 0.794 + bob, j * 0.26);
-      const hand = l
-        ? pt(0.81 + j * 0.1, 0.18, j * 0.1)
-        : pt(0.48 + j * 0.12, 1.04 + bob, j * 0.095);
-      if (p.climbing) {
-        elbow[0] = x + 0.37 * f;
-        elbow[1] = p.y + 1.23 - stride * 0.46;
-        hand[0] = x + 0.24 * f;
-        hand[1] = p.y + 1.49 - stride * 0.62;
-      }
-      arms.push([shoulder, elbow, hand]);
+    // One side grips while the other recovers two rungs. Feet oppose hands.
+    function contact(i, arm) {
+      const start = 2 * Math.floor((step - i) / 2) + i;
+      const t = clamp(step - start, 0, 1);
+      const h = (k) =>
+        arm ? (k < 5 ? rungs[k + 4] : Math.min(2.89, 2.368 + (k - 4) * 0.265)) : level(k);
+      return { y: mix(h(start - 1), h(start + 1), smooth(t)), lift: Math.sin(t * Math.PI) };
     }
-    return { head, hip, chest, legs, arms };
+    for (let i = 0; i < 2; i++) {
+      const sign = (2 * i - 1) * side;
+      const foot = contact(i, false),
+        hand = contact(1 - i, true);
+      const ankle = [p.x + sign * 0.148, base + foot.y + 0.082, railZ + 0.124 + 0.145 * foot.lift];
+      const rise = clamp((foot.y - floor + 0.14) / 0.38, 0, 1);
+      const knee = at(
+        sign * (0.154 + 0.116 * rise) + 0.4 * sway,
+        0.29 + 0.25 * rise,
+        railZ + 0.17 - 0.073 * rise,
+      );
+      legs.push([
+        blendPoint(rest.legs[i][0], knee, turn),
+        blendPoint(rest.legs[i][1], ankle, turn),
+      ]);
+      const release = smooth((floor - 1.55) / 0.68);
+      const rail = smooth((hand.y - 2.33) / 0.3);
+      const grip = blendPoint(
+        [p.x + sign * (0.217 + 0.119 * rail), base + hand.y, railZ + 0.02 + hand.lift * 0.11],
+        at(sign * 0.22, 0.93, railZ + 0.135),
+        release,
+      );
+      const shoulder = at(sign * 0.206 + sway * 0.67, 1.025 + (grip[1] - chest[1]) * 0.14, -0.202);
+      const elbow = [
+        (grip[0] + shoulder[0]) / 2 + sign * (0.108 + 0.07 * hand.lift),
+        (grip[1] + shoulder[1]) / 2 - 0.139,
+        (grip[2] + shoulder[2]) / 2 + 0.155,
+      ];
+      arms.push([shoulder, elbow, grip].map((v, j) => blendPoint(rest.arms[i][j], v, turn)));
+    }
+    return { hip, chest, head, legs, arms, turn };
+  }
+  // Project the same pose for rendering, visibility and hit testing.
+  function pose(p, local = false) {
+    const f = p.face,
+      y = local ? 0 : p.y || 0;
+    const pt = (a, b, c = 0) => [p.x + a * f, b + y, c];
+    const speed = Math.min(1, Math.abs(p.vel) / (p.low ? 0.74 : 3));
+    const gait = Math.sin(p.walk),
+      bob = Math.abs(gait) * speed * 0.055;
+    const legs = [],
+      arms = [];
+    if (p.low) {
+      // A planted elbow travels back exactly the distance covered by the body.
+      const roll = gait * speed,
+        push = Math.cos(2 * p.walk) * speed;
+      const hip = pt(-0.1 + 0.018 * push, 0.235 + 0.022 * push, 0.053 * roll);
+      const chest = pt(0.34 + 0.022 * push, 0.26 + 0.018 * push, -0.036 * roll);
+      const head = pt(0.68 + 0.028 * push, 0.365 + 0.022 * push, -0.045 * roll);
+      for (const j of [-1, 1]) {
+        const phase = (p.walk / Math.PI + (j === 1 ? 1 : 0)) % 2;
+        const lift = Math.max(0, -Math.sin(Math.PI * phase)) * speed;
+        const draw = Math.max(0, Math.sin(Math.PI * phase)) * speed;
+        const reach = (phase < 1 ? 1 - 2 * phase : 2 * smooth(phase - 1) - 1) * speed;
+        const bend = (phase < 1 ? smooth(phase) : 2 - phase) * speed;
+        const knee = pt(-0.55 + 0.28 * bend, 0.14 + 0.045 * draw, j * (0.125 + 0.337 * bend));
+        const foot = pt(
+          -0.97 + 0.4 * bend,
+          0.105 + j * 0.012 + 0.118 * draw,
+          j * (0.115 + 0.106 * bend),
+        );
+        legs.push([knee, foot]);
+        const shoulder = pt(0.36 + 0.065 * reach, 0.29 + 0.035 * lift + 0.012 * push, j * 0.18);
+        const elbow = pt(
+          0.55 - 0.094 * speed + 0.2 * reach,
+          0.093 + 0.104 * lift,
+          j * (0.21 + 0.095 * speed - 0.044 * reach),
+        );
+        const hand = pt(
+          0.81 + j * 0.1 - 0.057 * speed + 0.176 * reach,
+          0.18 + 0.056 * lift - (j === 1 ? 0.072 * speed : 0),
+          j * (0.1 + (j === 1 ? 0.177 : 0.018) * speed),
+        );
+        arms.push([shoulder, elbow, hand]);
+      }
+      return { hip, chest, head, legs, arms, roll };
+    }
+    const hip = pt(-0.075, 0.64 + bob),
+      chest = pt(0.09, 1.05 + bob),
+      head = pt(0.19, 1.365 + bob);
+    for (const j of [-1, 1]) {
+      const stride = gait * j * speed * 0.34;
+      legs.push([
+        pt(0.2 + j * 0.065 + stride * 0.42, 0.375 + bob + stride * 0.25, j * 0.145),
+        pt(j * 0.2 + stride, 0.088 + Math.max(0, Math.cos(p.walk) * j) * 0.14 * speed, j * 0.115),
+      ]);
+      arms.push([
+        pt(0.08, 1.086 + bob, j * 0.19),
+        pt(0.2 + j * 0.12, 0.794 + bob, j * 0.26),
+        pt(0.48 + j * 0.12, 1.04 + bob, j * 0.095),
+      ]);
+    }
+    const rest = { head, hip, chest, legs, arms };
+    return p.climbing ? climbPose(p, rest, y - p.y) : rest;
   }
   function bodies(p) {
     const { head, hip, chest, legs, arms } = pose(p);
@@ -743,6 +830,8 @@ globalThis.Tide = (() => {
     loadout,
     deck,
     ladder,
+    rungs,
+    railZ,
     smokeTime,
     obscured,
     verticalActions,

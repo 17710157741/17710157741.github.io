@@ -13,10 +13,17 @@
 [hidden] {
   display: none !important;
 }
+html {
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 45%, #32505a, #07151c 76%);
+}
 body {
-  margin: 0;
   position: fixed;
   inset: 0;
+  margin: auto;
+  width: 100%;
+  box-shadow: 0 0 70px #0007;
   overflow: hidden;
   background: #102832;
   color: white;
@@ -444,8 +451,7 @@ h2 {
   display: none;
 }
 .round,
-#zoom,
-.steer button {
+#zoom {
   width: 74px;
   height: 74px;
   border-radius: 50%;
@@ -481,23 +487,12 @@ h2 {
   width: 61px;
   height: 61px;
 }
-.steer {
-  display: flex;
-  gap: 8px;
+@media (min-height: 531px) and (min-aspect-ratio: 7/10) {
+  body {
+    width: min(100%, max(320px, 56.25vh));
+  }
 }
-.steer button {
-  width: 62px;
-  height: 62px;
-}
-#left svg {
-  transform: rotate(180deg);
-}
-#low.active,
-.steer .active {
-  color: #111c21;
-  background: var(--gold);
-}
-@media (max-aspect-ratio: 9/10) {
+@media (max-aspect-ratio: 9/10), (min-height: 531px) {
   #menu {
     background: linear-gradient(
       0deg,
@@ -614,7 +609,7 @@ h2 {
     height: 62px;
   }
 }
-@media (max-width: 670px) and (min-aspect-ratio: 9/10) {
+@media (max-width: 670px) and (min-aspect-ratio: 9/10) and (max-height: 530px) {
   .buttons {
     width: 245px;
   }
@@ -752,7 +747,7 @@ h2 {
     transform: translateY(7px);
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 600px), (min-height: 531px) {
   .topline {
     display: none;
   }
@@ -897,44 +892,267 @@ h2 {
   }
 }
 
-.tools {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-  margin-right: 10px;
+/* The direction labels belong to one thumb stick. Smoke retains its own touch target. */
+#commands {
+  --ring: clamp(108px, min(32vw, 31vh), 142px);
+  --big: clamp(68px, min(21vw, 21vh), 88px);
+  --small: clamp(56px, min(16vw, 16vh), 68px);
+
+  --inset: max(5%, env(safe-area-inset-left), env(safe-area-inset-right));
+  width: min(calc(100% - var(--inset) * 2), 1080px);
+  bottom: max(var(--foot), env(safe-area-inset-bottom), 4.4vh);
 }
-.tools button {
-  min-height: 60px;
-  width: 72px;
-  flex-direction: column;
-  gap: 1px;
-  font-size: 13px;
-  border-radius: 13px;
+#commands button,
+#pad {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#commands button {
+  transition:
+    transform 0.08s,
+    background 0.1s,
+    opacity 0.12s;
+}
+#commands button > * {
+  pointer-events: none;
+}
+#commands button.pressed {
+  transform: scale(0.91);
+  filter: brightness(1.3);
+}
+#def,
+#attack {
+  height: var(--ring);
+  position: relative;
+}
+#stick,
+#base,
+#knob {
+  border-radius: 50%;
+  pointer-events: none;
+}
+#stick {
+  width: var(--ring);
+  height: var(--ring);
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+#base {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #fff9;
+  background: radial-gradient(circle, #0b19278f 0 45%, #ffffff50 46% 47%, #0b1c29ae 48% 100%);
+  box-shadow:
+    inset 0 0 0 4px #0e253844,
+    0 3px 14px #0003;
+}
+#base i {
+  position: absolute;
+  top: 45.5%;
+  width: 9%;
+  height: 9%;
+  border: solid #fff9;
+  border-width: 0 3px 3px 0;
+}
+#base i:first-child {
+  left: 10%;
+  transform: rotate(135deg);
+}
+#base i:nth-child(2) {
+  right: 10%;
+  transform: rotate(-45deg);
+}
+#knob {
+  position: absolute;
+  inset: 31%;
+  border: 2px solid #fffc;
+  background: radial-gradient(circle at 50% 30%, #fbfcf1d9, #b6c4cbd4);
+  box-shadow:
+    inset 0 -3px 0 #54697470,
+    0 3px 7px #03121880;
+}
+#knob:after {
+  content: "";
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  background: #213b5144;
+}
+#stick.engaged #base {
+  border-color: #ffe8b6;
+  background-color: #081b2670;
+}
+#stick.engaged #knob {
+  background: linear-gradient(#ffdf87, #ffb52e);
+  border-color: #fff6d8;
+}
+#stick.moving-left i:first-child,
+#stick.moving-right i:nth-child(2) {
+  border-color: var(--gold);
+}
+#commands :is(#fire, #zoom, #altFire, .tools button) {
+  position: absolute;
+  border-radius: 50%;
+  padding: 0;
+  bottom: calc((var(--ring) - var(--big)) *0.28);
+  width: var(--big);
+  height: var(--big);
+  right: 0;
+}
+#commands :is(#zoom, #altFire, .tools button) {
+  width: var(--small);
+  height: var(--small);
+  background: #0b1f2cc9;
+  box-shadow:
+    0 1px 5px #0005,
+    inset 0 0 0 3px #ffffff12;
+  border: 1.5px solid #fff9;
   letter-spacing: 0;
-  border-color: #a6e4db99;
-  color: #adebe5;
-  background: #0a252ce6;
-  padding: 2px;
-  box-shadow: 0 3px 12px #0003;
 }
-.tools #climb {
-  color: #ffdc92;
-  border-color: #ffd47991;
+#commands .tools button {
+  flex-direction: column;
+  gap: 0;
+  font-size: clamp(11px, 3vw, 12px);
 }
-.tools button:disabled {
+#commands .tools #smoke {
+  right: 0;
+  bottom: calc((var(--ring) - var(--small)) / 2);
+  color: #a7f7ef;
+  border-color: #abefebbd;
+}
+#commands button:disabled {
   opacity: 0.68;
 }
-.tools #smoke.burning,
-.tools #climb.moving {
+#commands .tools #smoke.burning {
   background: #ace7e4;
   color: #142e38;
   opacity: 1;
 }
-#commands.guard #tip {
-  bottom: calc(100% + 10px);
+#commands #zoom {
+  right: auto;
+  left: 0;
+  bottom: calc((var(--ring) - var(--big)) *0.28);
+  font-size: 18px;
+}
+#commands #altFire {
+  right: auto;
+  left: 0;
+  bottom: calc((var(--ring) - var(--big)) *0.28 + var(--small) + 10px);
+  color: #ffe0a2;
+  border-color: #ffde9e;
+}
+#altFire svg {
+  width: 57%;
+  height: 57%;
+}
+#commands #tip {
+  bottom: 12px;
   font-size: 12px;
-  max-width: 96%;
+  max-width: calc(100% - 315px);
   padding: 5px 9px;
+}
+#commands.guard #tip {
+  bottom: 0;
+  left: 15%;
+  max-width: 26%;
+}
+#commands.guard {
+  --ring: clamp(120px, min(22vh, 44vw), 174px);
+}
+#stick #base button {
+  position: absolute;
+  left: 29%;
+  width: 42%;
+  min-height: 0;
+  height: 30%;
+  border: 0;
+  background: none;
+  color: white;
+  line-height: 1;
+  text-shadow: 0 1px 3px #000;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  font-size: clamp(11px, 1.66vh, 14px);
+  padding: 0;
+}
+#base #low {
+  bottom: 0;
+}
+#base #climb {
+  top: 0;
+}
+#base #climb:before,
+#base #low:after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#base #climb:before {
+  transform: rotate(-135deg);
+}
+#base #low.active,
+#base #climb.moving {
+  color: #ffdc81;
+}
+#stick.moving-up #base,
+#stick.moving-down #base {
+  box-shadow: inset 0 0 22px #ffc45a80;
+}
+#stick:not(.two-level) #base:before {
+  content: "";
+  position: absolute;
+  top: 15%;
+  height: 2px;
+  width: 13%;
+  left: 43.5%;
+  background: #ffffff55;
+}
+@media (max-height: 530px) {
+  #commands.guard {
+    --ring: clamp(96px, 28vh, 122px);
+    bottom: max(15px, env(safe-area-inset-bottom));
+  }
+  #stick #base button {
+    gap: 1px;
+  }
+  #commands.guard .tools #smoke {
+    right: calc(50% - var(--ring) - 25px);
+  }
+  #commands.guard #tip {
+    display: none;
+  }
+}
+.stick-settings {
+  display: flex;
+  gap: 8px;
+}
+.stick-settings button {
+  flex: 1;
+  padding: 0 2px;
+  color: #a6eee1;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+#commands #tip {
+  pointer-events: none;
+}
+@media (max-width: 350px), (min-height: 531px) and (max-height: 645px) {
+  .stick-settings button {
+    font-size: 12px;
+  }
+}
+@media (max-height: 500px) {
+  #commands {
+    --ring: clamp(98px, 30vh, 120px);
+    --big: clamp(62px, 19vh, 77px);
+    --small: clamp(52px, 15vh, 60px);
+  }
 }
 .mapChoice {
   color: var(--blue);
@@ -949,43 +1167,33 @@ h2 {
 #pickup[data-kind="smoke"] {
   color: #87f5ff;
 }
-@media (max-width: 445px) {
-  #def .steer,
-  .tools {
-    gap: 1.4vw;
-  }
-  .tools {
-    margin-right: 1.7vw;
-  }
-  .tools button {
-    width: 17vw;
-    font-size: clamp(11px, 3.3vw, 13px);
-    min-height: 15vw;
-  }
-  #def .steer button {
-    width: 17vw;
-    height: 17vw;
-  }
-  #def #low {
-    width: 18vw;
-    height: 18vw;
-    font-size: 12px;
-  }
-  #def #low svg {
-    width: 26px;
-    height: 26px;
-  }
-}
-@media (max-height: 500px) {
+@media (max-width: 590px), (min-height: 531px) {
+  #commands #tip,
   #commands.guard #tip {
-    bottom: 10px;
-    left: 40%;
-    max-width: 31%;
+    bottom: calc(var(--ring) + 36px);
+    max-width: 98%;
+    left: 50%;
+  }
+  #commands.guard #tip {
+    bottom: -26px;
     font-size: 11px;
+    padding: 3px 8px;
+  }
+  #commands.guard {
+    bottom: max(34px, calc(env(safe-area-inset-bottom) + 26px), 5vh);
+  }
+  #game:has(#commands.guard) #notice {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    max-width: 95%;
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  #game:has(#notice:not(:empty)) #tip {
+    display: none;
   }
 }
-@media (max-height: 500px) and (max-width: 720px) {
-  #commands.guard #tip {
+@media (max-width: 590px) and (max-height: 540px) {
+  #commands #tip {
     display: none;
   }
 }

@@ -117,8 +117,13 @@ globalThis.Tide = (() => {
     if (!p.climbing) {
       if (def.climb && p.tower) {
         p.route = p.route !== null ? null : (p.x === 0 ? p.face : Math.sign(p.x)) * ladder;
+        // A held thumb can remain down while auto-running to the ladder.
+        p.routeHold = Math.sign(def.dir);
         def.low = false;
-      } else if (def.dir || def.low) p.route = null;
+      } else if (p.route !== null) {
+        if (!def.dir) p.routeHold = 0;
+        if (def.low || (def.dir && Math.sign(def.dir) !== p.routeHold)) p.route = null;
+      }
       if (p.route !== null && Math.abs(p.x - p.route) < 0.12) {
         p.x = p.route;
         p.vel = 0;
@@ -133,7 +138,11 @@ globalThis.Tide = (() => {
       if (p.y === deck || p.y === 0) p.climbing = 0;
     } else {
       const dir = p.route !== null ? Math.sign(p.route - p.x) : def.dir;
-      p.vel += (dir * (p.low ? 1.38 : 3.85) - p.vel) * (1 - Math.exp(-dt * 16));
+      // Brake and reverse faster than acceleration, without changing top speed.
+      const speed = dir * (p.low ? 1.38 : 3.85);
+      const response = dir * p.vel < 0 ? 48 : Math.abs(speed) < Math.abs(p.vel) ? 40 : 24;
+      p.vel += (speed - p.vel) * (1 - Math.exp(-dt * response));
+      if (!dir && Math.abs(p.vel) < 0.035) p.vel = 0;
       if (Math.abs(p.vel) > 0.1) p.face = Math.sign(p.vel);
       p.walk += dt * Math.abs(p.vel) * 4.2;
       p.x = clamp(p.x + dt * p.vel, -edge, edge);

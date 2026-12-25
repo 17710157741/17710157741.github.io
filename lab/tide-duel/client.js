@@ -27,7 +27,7 @@
     acc = 0,
     lastTurn = -1,
     drag = null,
-    dirPointer = 0,
+    stickTouch = null,
     networkTick = 0,
     pending = false,
     toast,
@@ -48,7 +48,7 @@
   const text = (id, val) => {
     if ($(id).textContent !== String(val)) $(id).textContent = val;
   };
-  let profile = { cups: 0, cash: 0, mute: false, lens: false };
+  let profile = { fixed: true, travel: 1, cups: 0, cash: 0, mute: false, lens: false };
   const saveKey = "tide-duel-profile";
   try {
     const p = JSON.parse(localStorage.getItem(saveKey));
@@ -59,7 +59,14 @@
       Number.isSafeInteger(p.cups) &&
       p.cups >= 0
     )
-      profile = { cash: p.cash, cups: p.cups, mute: !!p.mute, lens: !!p.lens };
+      profile = {
+        fixed: p.fixed !== false,
+        travel: [0, 1, 2].includes(p.travel) ? p.travel : 1,
+        cash: p.cash,
+        cups: p.cups,
+        mute: !!p.mute,
+        lens: !!p.lens,
+      };
   } catch {}
   function account() {
     text("rank", Tide.rank(profile.cups).name + " · " + profile.cups + " 杯");
@@ -169,13 +176,13 @@
   }
   function release() {
     drag = null;
-    dirPointer = 0;
+    resetStick();
     held.clear();
     user.smoke = user.climb = user.fire = false;
     user.dir = 0;
     pending = false;
-    $("left").classList.remove("active");
-    $("right").classList.remove("active");
+    for (const el of document.querySelectorAll("#commands .pressed"))
+      el.classList.remove("pressed");
   }
   function home() {
     quiet();
@@ -198,7 +205,7 @@
   $("guide").onclick = () =>
     modal(
       "交战规则",
-      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。点右下角开火，左下角切换倍率。爆头一击致命，穿墙也有效。躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　按住左右键或横向拖动，点趴下切换姿势。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。点上楼或下楼（Q）自动跑向近处的梯子，途中移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。左右两侧都能开火，可一手瞄准、另一手射击。点倍率键变倍。爆头一击致命，穿墙也有效。躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　底部摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右侧放烟。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（Q）自动找梯子，按所在楼层上楼或下楼。再次上推或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
         (profile.lens ? "<p>已装备琥珀瞄准镜</p>" : btn("lens", "解锁琥珀瞄准镜　$ 300")) +
         primary("home", "明白了"),
     );
@@ -499,6 +506,8 @@
     }
     if (pending && g.t - lastFire > 1.3) pending = false;
   }
+  const stickMode = () => (profile.fixed ? "摇杆位置　固定" : "摇杆位置　跟手");
+  const stickRange = () => "摇杆行程　" + ["短", "标准", "长"][profile.travel];
   function pause() {
     if (mode !== "playing" || !g || g.outcome !== null) return;
     if (!$("modal").hidden) {
@@ -512,9 +521,13 @@
     modal(
       solo ? "对战暂停" : "退出房间？",
       "<p>" +
-        (solo ? "空格开火或趴下，Z 切换倍率" : "双方仍在对战，打开菜单不会暂停计时。") +
+        (solo ? "左右移动，上推换层，下推趴下或起身" : "双方仍在对战，打开菜单不会暂停计时。") +
         "</p>" +
         primary("resume", "继续对战") +
+        '<div class="stick-settings">' +
+        btn("stickMode", stickMode()) +
+        btn("stickRange", stickRange()) +
+        "</div>" +
         btn("mute", profile.mute ? "开启音效" : "关闭音效") +
         (solo ? btn("restart", "重新开始") : "") +
         btn("home", "退出对局", "link"),
@@ -623,6 +636,13 @@
       return quick();
     }
     if (id === "queue") return connect({ type: "queue" });
+    if (id === "stickMode" || id === "stickRange") {
+      if (id === "stickMode") profile.fixed = !profile.fixed;
+      else profile.travel = (profile.travel + 1) % 3;
+      e.target.closest("button").textContent = id === "stickMode" ? stickMode() : stickRange();
+      account();
+      return;
+    }
     if (id === "mute") {
       toggle();
       e.target.textContent = profile.mute ? "开启音效" : "关闭音效";
@@ -685,36 +705,111 @@
     user[name] = true;
     if (!solo) transmit();
   }
-  $("smoke").onclick = () => tool("smoke");
-  $("climb").onclick = () => tool("climb");
-  $("fire").onclick = fire;
-  $("low").onclick = crouch;
-  $("zoom").onclick = magnify;
-  for (const d of [-1, 1]) {
-    const el = $(d === -1 ? "left" : "right");
+  // Touch actions need to work even when another finger owns the primary pointer.
+  for (const [id, act] of Object.entries({
+    smoke: () => tool("smoke"),
+    zoom: magnify,
+    fire,
+    altFire: fire,
+  })) {
+    const el = $(id);
     el.onpointerdown = (e) => {
-      if (!hiding()) return;
+      if (e.button !== 0 || el.disabled || !canPlay()) return;
       e.preventDefault();
-      dirPointer = d;
       el.setPointerCapture(e.pointerId);
-      el.classList.add("active");
+      el.classList.add("pressed");
+      act();
     };
     el.onpointerup =
       el.onlostpointercapture =
       el.onpointercancel =
-        () => {
-          if (dirPointer === d) dirPointer = 0;
-          el.classList.remove("active");
-        };
+        () => el.classList.remove("pressed");
+    el.onclick = (e) => {
+      if (e.detail === 0) act();
+    };
+    el.oncontextmenu = (e) => e.preventDefault();
   }
-  const pad = $("pad");
+  const pad = $("pad"),
+    stick = $("stick"),
+    base = $("base"),
+    knob = $("knob");
+  function resetStick() {
+    stickTouch = null;
+    base.style.transform = "";
+    knob.style.transform = "";
+    stick.classList.remove("engaged", "moving-left", "moving-right", "moving-up", "moving-down");
+  }
+  function steer(e) {
+    const s = stickTouch;
+    let dx = e.clientX - s.x,
+      dy = e.clientY - s.y;
+    let length = Math.hypot(dx, dy);
+    if (!profile.fixed && length > s.range) {
+      const k = s.range / length;
+      dx *= k;
+      dy *= k;
+      s.x = e.clientX - dx;
+      s.y = e.clientY - dy;
+      length = s.range;
+    }
+    const ax = Math.abs(dx),
+      ay = Math.abs(dy);
+    const vertical = ay > ax * 1.52;
+    const power = clamp((ax - 5) / (s.range - 5), 0, 1);
+    // Keep an intentional diagonal run horizontal. A held gesture toggles only once.
+    if (length < s.range * 0.28) s.latched = false;
+    const trigger = vertical && ay >= s.range * 0.68;
+    const dir = vertical ? 0 : Math.sign(dx) * power;
+    s.dir = dir;
+    user.dir = dir;
+    if (trigger && !s.latched) {
+      s.latched = true;
+      if (dy > 0) crouch();
+      else tool("climb");
+    }
+    const k = length < 5 ? 0 : s.reach / Math.max(s.range, length);
+    base.style.transform = "translate(" + (s.x - s.homeX) + "px," + (s.y - s.homeY) + "px)";
+    knob.style.transform = "translate(" + dx * k + "px," + dy * k + "px)";
+    stick.classList.toggle("moving-left", dir < 0);
+    stick.classList.toggle("moving-right", dir > 0);
+    stick.classList.toggle("moving-up", trigger && dy < 0);
+    stick.classList.toggle("moving-down", trigger && dy > 0);
+  }
+  function beginStick(e) {
+    const rect = stick.getBoundingClientRect();
+    const homeX = rect.left + rect.width / 2,
+      homeY = rect.top + rect.height / 2;
+    const inside = Math.hypot(e.clientX - homeX, e.clientY - homeY) <= rect.width * 0.56;
+    if (!inside && profile.fixed) return;
+    const reach = rect.width * 0.325;
+    stickTouch = {
+      id: e.pointerId,
+      homeX,
+      homeY,
+      reach,
+      range: reach * [0.73, 1, 1.3][profile.travel],
+      x: inside ? homeX : e.clientX,
+      y: inside ? homeY : e.clientY,
+      dir: 0,
+      latched: false,
+    };
+    pad.setPointerCapture(e.pointerId);
+    stick.classList.add("engaged");
+    steer(e);
+    if (!solo) transmit();
+  }
   pad.onpointerdown = (e) => {
-    if (!canPlay() || drag || (!shootMode() && !hiding())) return;
+    if (!canPlay() || drag || stickTouch || (!shootMode() && !hiding())) return;
     if (e.button === 2) {
       magnify();
       return;
     }
+    if (e.button !== 0) return;
     e.preventDefault();
+    if (hiding()) {
+      beginStick(e);
+      return;
+    }
     pad.setPointerCapture(e.pointerId);
     drag = {
       id: e.pointerId,
@@ -723,10 +818,21 @@
       sx: e.clientX,
       sy: e.clientY,
       move: false,
-      dir: 0,
     };
   };
+  for (const name of ["low", "climb"]) {
+    const sector = $(name);
+    sector.onpointerdown = pad.onpointerdown;
+    sector.oncontextmenu = (e) => e.preventDefault();
+    sector.onclick = (e) => {
+      if (e.detail === 0) name === "low" ? crouch() : tool(name);
+    };
+  }
   pad.onpointermove = (e) => {
+    if (e.pointerId === stickTouch?.id) {
+      steer(e);
+      return;
+    }
     if (e.pointerId !== drag?.id) return;
     const x = e.clientX,
       y = e.clientY;
@@ -736,20 +842,29 @@
       drag.x = x;
       drag.y = y;
     }
-    if (hiding()) {
-      drag.dir = clamp((x - drag.sx) / 45, -1, 1);
-      if (Math.abs(drag.dir) === 1) drag.sx = x - 45 * drag.dir;
-    }
   };
-  pad.onpointerup = (e) => {
-    if (e.pointerId !== drag?.id) return;
-    if (!drag.move && shootMode()) aim(e.clientX - innerWidth * 0.5, e.clientY - innerHeight * 0.5);
-    drag = null;
-  };
-  pad.onlostpointercapture = pad.onpointercancel = (e) => {
-    if (e.pointerId === drag?.id) drag = null;
-  };
+  pad.onpointerup =
+    pad.onlostpointercapture =
+    pad.onpointercancel =
+      (e) => {
+        if (e.pointerId === stickTouch?.id) {
+          resetStick();
+          user.dir = 0;
+          if (!solo) transmit();
+        }
+        if (e.pointerId !== drag?.id) return;
+        if (e.type === "pointerup" && !drag.move && shootMode())
+          aim(e.clientX - innerWidth * 0.5, e.clientY - innerHeight * 0.5);
+        drag = null;
+      };
   pad.oncontextmenu = (e) => e.preventDefault();
+  window.addEventListener("resize", () => {
+    if (!stickTouch && !drag) return;
+    drag = null;
+    resetStick();
+    user.dir = 0;
+    if (!solo) transmit();
+  });
   window.addEventListener("keydown", (e) => {
     if (e.target.id === "code" && e.code === "Enter") {
       join(e.target.value.trim());
@@ -804,12 +919,12 @@
     const key = (a, b) => Number(held.has(a) || held.has(b));
     const dx = key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
       dy = key("KeyS", "ArrowDown") - key("KeyW", "ArrowUp");
-    user.dir = hiding() ? dirPointer || dx || drag?.dir || 0 : 0;
+    user.dir = hiding() ? (stickTouch?.dir ?? dx) : 0;
     if (shootMode() && (dx || dy)) aim(dx * dt * 365, dy * dt * 270);
   }
   function optic() {
-    const w = innerWidth,
-      h = innerHeight,
+    const w = pad.clientWidth,
+      h = pad.clientHeight,
       k = Math.min(2, devicePixelRatio),
       r = Math.min(w, h) * 0.476;
     if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) {
@@ -924,13 +1039,14 @@
     $("smoke").classList.toggle("burning", !!self.cloud);
     text("charges", self.cloud ? "烟幕 " + seconds + "s" : "烟雾 ×" + self.smokes);
     $("climb").hidden = !self.tower;
+    stick.classList.toggle("two-level", self.tower);
     $("climb").disabled = $("low").disabled = !!self.climbing;
     text(
       "floor",
       self.climbing ? "攀爬中" : self.route !== null ? "取消" : self.y ? "下楼" : "上楼",
     );
     $("climb").classList.toggle("moving", self.route !== null || !!self.climbing);
-    $("fire").classList.toggle("cool", pending || g.cd > 0);
+    for (const id of ["fire", "altFire"]) $(id).classList.toggle("cool", pending || g.cd > 0);
     text("zoom", zoom ? "5×" : "2×");
     $("low").classList.toggle("active", user.low);
     const poseLabel = $("low").querySelector("span"),
@@ -1001,11 +1117,11 @@
                 ? "重新上膛　·　剩 " + g.ammo + " 发"
                 : g.turn <= 2
                   ? "穿墙也能爆头　打墙脚可拆墙"
-                  : "拖动瞄准　点右下角开火"
+                  : "滑动瞄准　两侧均可开火"
           : hide
             ? self.tower
-              ? "双层哨站　·　点按自动换层"
-              : "开镜后可放烟　蓝罐补充"
+              ? "上推换层　下推切换姿势"
+              : "左右移动　下推趴下"
             : self.cloud
               ? "烟幕掩护中　小心穿烟射击"
               : self.climbing

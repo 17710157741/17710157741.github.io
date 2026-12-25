@@ -896,3 +896,96 @@ h2 {
     animation: none;
   }
 }
+
+.tools {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  margin-right: 10px;
+}
+.tools button {
+  min-height: 60px;
+  width: 72px;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+  border-radius: 13px;
+  letter-spacing: 0;
+  border-color: #a6e4db99;
+  color: #adebe5;
+  background: #0a252ce6;
+  padding: 2px;
+  box-shadow: 0 3px 12px #0003;
+}
+.tools #climb {
+  color: #ffdc92;
+  border-color: #ffd47991;
+}
+.tools button:disabled {
+  opacity: 0.68;
+}
+.tools #smoke.burning,
+.tools #climb.moving {
+  background: #ace7e4;
+  color: #142e38;
+  opacity: 1;
+}
+#commands.guard #tip {
+  bottom: calc(100% + 10px);
+  font-size: 12px;
+  max-width: 96%;
+  padding: 5px 9px;
+}
+.mapChoice {
+  color: var(--blue);
+}
+.mapChoice:after {
+  content: "⇄";
+  font: 700 19px Arial;
+}
+.mapChoice[aria-pressed="true"] {
+  border-color: var(--blue);
+}
+#pickup[data-kind="smoke"] {
+  color: #87f5ff;
+}
+@media (max-width: 445px) {
+  #def .steer,
+  .tools {
+    gap: 1.4vw;
+  }
+  .tools {
+    margin-right: 1.7vw;
+  }
+  .tools button {
+    width: 17vw;
+    font-size: clamp(11px, 3.3vw, 13px);
+    min-height: 15vw;
+  }
+  #def .steer button {
+    width: 17vw;
+    height: 17vw;
+  }
+  #def #low {
+    width: 18vw;
+    height: 18vw;
+    font-size: 12px;
+  }
+  #def #low svg {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (max-height: 500px) {
+  #commands.guard #tip {
+    bottom: 10px;
+    left: 40%;
+    max-width: 31%;
+    font-size: 11px;
+  }
+}
+@media (max-height: 500px) and (max-width: 720px) {
+  #commands.guard #tip {
+    display: none;
+  }
+}

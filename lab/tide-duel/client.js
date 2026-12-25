@@ -36,7 +36,8 @@
     lastFire = -1,
     lastRound = 0,
     difficulty = 1,
-    opening = 0;
+    opening = 0,
+    towerStart = false;
   const held = new Set();
   const canvas = $("scope"),
     ctx = canvas.getContext("2d");
@@ -139,9 +140,12 @@
     if (s.damage && g.players[s.side].hp === 0) play("groan", 0.98, s.hit === "fuel" ? 0.32 : 0.21);
     if (me === g.a && g.ammo && g.phase === "shoot") play("bolt", 0.52, 0.52);
   }
-  let layout;
+  let layout, layoutTower;
   function unpack(m) {
-    if (m.type === "start") layout = fresh().players.map((p) => p.walls);
+    if (m.type === "start" || m.game.players[0].tower !== layoutTower) {
+      layout = fresh(0, m.game.players[0].tower).players.map((p) => p.walls);
+      layoutTower = m.game.players[0].tower;
+    }
     m.game.players.forEach((p, i) => {
       p.walls = layout[i];
       for (const e of p.ruins) for (const id of e.list) p.walls[id].on = false;
@@ -167,7 +171,7 @@
     drag = null;
     dirPointer = 0;
     held.clear();
-    user.fire = false;
+    user.smoke = user.climb = user.fire = false;
     user.dir = 0;
     pending = false;
     $("left").classList.remove("active");
@@ -194,7 +198,7 @@
   $("guide").onclick = () =>
     modal(
       "交战规则",
-      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。点右下角开火，左下角切换倍率。爆头一击致命，穿墙也有效。躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　按住左右键或横向拖动，点趴下切换姿势。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。点右下角开火，左下角切换倍率。爆头一击致命，穿墙也有效。躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　按住左右键或横向拖动，点趴下切换姿势。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。点上楼或下楼（Q）自动跑向近处的梯子，途中移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
         (profile.lens ? "<p>已装备琥珀瞄准镜</p>" : btn("lens", "解锁琥珀瞄准镜　$ 300")) +
         primary("home", "明白了"),
     );
@@ -210,6 +214,7 @@
         back,
     );
   function quick() {
+    towerStart = false;
     const rank = Tide.rank(profile.cups);
     difficulty = rank.level;
     opening = Math.random() < 0.5 ? 0 : 1;
@@ -233,10 +238,12 @@
   }
   function chooseFirst(v) {
     matched = false;
+    towerStart = false;
     difficulty = v;
     modal(
       "选择开局",
-      "<p>每轮结束交换攻守，掩体不会复原。</p>" +
+      "<p>每轮交换攻守，掩体不会复原。</p>" +
+        btn("tower", "双层哨站　·　第 3 回合开启", "mapChoice") +
         primary("first", "先手 · 狙击") +
         btn("second", "后手 · 隐蔽") +
         back,
@@ -247,7 +254,7 @@
     me = 0;
     ai = input();
     brain = bot(1, difficulty);
-    begin(fresh(first));
+    begin(fresh(first, towerStart));
   }
   $("lan").onclick = () => {
     if (pub) {
@@ -453,7 +460,7 @@
         "pickup",
         o.k === "med" && !o.n
           ? "生命已满"
-          : { med: "生命", cash: "现金", cup: "奖杯" }[o.k] + " +" + o.n,
+          : { smoke: "烟雾弹", med: "生命", cash: "现金", cup: "奖杯" }[o.k] + " +" + o.n,
       );
       n.getAnimations().forEach((a) => a.cancel());
       n.animate(
@@ -589,6 +596,13 @@
   document.addEventListener("click", (e) => {
     const id = e.target.closest("[data-cmd]")?.dataset.cmd;
     if (!id) return;
+    if (id === "tower") {
+      towerStart = !towerStart;
+      const el = e.target.closest("button");
+      el.setAttribute("aria-pressed", towerStart);
+      el.textContent = towerStart ? "双层哨站　·　开局即开启" : "双层哨站　·　第 3 回合开启";
+      return;
+    }
     if (id === "lens") {
       if (profile.cash < 300) return note("现金不足，还差 $ " + (300 - profile.cash));
       profile.cash -= 300;
@@ -643,12 +657,12 @@
   function transmit() {
     if (!g || solo) return;
     send({ ...user, type: "input", turn: g.turn });
-    user.fire = false;
+    user.smoke = user.climb = user.fire = false;
   }
   function aim(dx, dy) {
     const unit = world.aimScale(zoom);
     user.x = clamp(user.x - dx / unit, -7.7, 7.7);
-    user.y = clamp(user.y - dy / unit, -0.35, 3.8);
+    user.y = clamp(user.y - dy / unit, -0.35, 4.65);
   }
   function fire() {
     if (!shootMode() || g.cd > 0 || pending || g.t - lastFire < 0.15) return;
@@ -658,13 +672,21 @@
     if (!solo) transmit();
   }
   function crouch() {
-    if (!hiding()) return;
+    if (!hiding() || g.players[me].climbing) return;
     user.low = !user.low;
     if (!solo) transmit();
   }
   function magnify() {
     if (shootMode()) zoom = !zoom;
   }
+  function tool(name) {
+    if (!hiding() || $(name).disabled || $(name).hidden) return;
+    if (name === "climb") user.low = false;
+    user[name] = true;
+    if (!solo) transmit();
+  }
+  $("smoke").onclick = () => tool("smoke");
+  $("climb").onclick = () => tool("climb");
   $("fire").onclick = fire;
   $("low").onclick = crouch;
   $("zoom").onclick = magnify;
@@ -748,6 +770,8 @@
         "KeyW",
         "KeyS",
         "KeyZ",
+        "KeyE",
+        "KeyQ",
         "ArrowLeft",
         "ArrowRight",
         "ArrowUp",
@@ -762,6 +786,8 @@
         else crouch();
       }
       if (e.code === "KeyZ") magnify();
+      if (e.code === "KeyQ") tool("climb");
+      if (e.code === "KeyE") tool("smoke");
     }
   });
   window.onkeyup = (e) => held.delete(e.code);
@@ -890,6 +916,20 @@
     $("scope").hidden = !(shoot && atk);
     $("attack").hidden = $("scope").hidden;
     $("def").hidden = atk || review;
+    const self = g.players[me],
+      cloud = g.players[1 - g.a].cloud,
+      seconds = cloud ? Math.max(0, Math.ceil(Tide.smokeTime - g.t + cloud.t)) : 0;
+    $("commands").classList.toggle("guard", !atk && !review);
+    $("smoke").disabled = !shoot || !self.smokes || !!self.cloud || !!self.climbing;
+    $("smoke").classList.toggle("burning", !!self.cloud);
+    text("charges", self.cloud ? "烟幕 " + seconds + "s" : "烟雾 ×" + self.smokes);
+    $("climb").hidden = !self.tower;
+    $("climb").disabled = $("low").disabled = !!self.climbing;
+    text(
+      "floor",
+      self.climbing ? "攀爬中" : self.route !== null ? "取消" : self.y ? "下楼" : "上楼",
+    );
+    $("climb").classList.toggle("moving", self.route !== null || !!self.climbing);
     $("fire").classList.toggle("cool", pending || g.cd > 0);
     text("zoom", zoom ? "5×" : "2×");
     $("low").classList.toggle("active", user.low);
@@ -952,15 +992,25 @@
           : "即将交换攻守"
         : atk
           ? hide
-            ? "烟雾散去后开镜　·　每轮三发"
-            : g.cd > 0
-              ? "重新上膛　·　剩 " + g.ammo + " 发"
-              : g.turn <= 2
-                ? "穿墙也能爆头　打墙脚可拆墙"
-                : "拖动瞄准　点右下角开火"
+            ? self.tower
+              ? "双层哨站　·　留意二楼"
+              : "烟雾散去后开镜　·　每轮三发"
+            : seconds
+              ? "烟幕 " + seconds + " 秒　·　可穿烟射击"
+              : g.cd > 0
+                ? "重新上膛　·　剩 " + g.ammo + " 发"
+                : g.turn <= 2
+                  ? "穿墙也能爆头　打墙脚可拆墙"
+                  : "拖动瞄准　点右下角开火"
           : hide
-            ? "跑过物资拾取　找掩体"
-            : "注意红线　及时躲避",
+            ? self.tower
+              ? "双层哨站　·　点按自动换层"
+              : "开镜后可放烟　蓝罐补充"
+            : self.cloud
+              ? "烟幕掩护中　小心穿烟射击"
+              : self.climbing
+                ? "攀爬中　注意红线"
+                : "注意红线　及时躲避",
     );
     text("notice", last && g.t - last.t < 1 && !review ? info : "");
   }

@@ -2,16 +2,19 @@
 globalThis.Tide = (() => {
   const clamp = (x, a, b) => Math.max(a, Math.min(x, b)),
     edge = 6.7,
+    deck = 2.38,
+    ladder = 2.94,
+    smokeTime = 4.5,
     other = (i) => 1 - i;
-  const input = () => ({ dir: 0, low: false, x: 0, y: 1, fire: false });
+  const input = () => ({ dir: 0, low: false, x: 0, y: 1, fire: false, smoke: false, climb: false });
   function coast(side) {
     const walls = [];
     function add(k, x, y, w, h) {
       walls.push({ k, x, y: y + h / 2, w, h, on: true });
     }
-    function bunker(x) {
+    function bunker(x, rows = 7) {
       // Alternating masonry courses. The half bricks at the edges retain the same footprint.
-      for (let row = 0; row < 7; row++) {
+      for (let row = 0; row < rows; row++) {
         const stagger = row % 2,
           step = 0.36;
         for (let j = 0; j < 6 + stagger; j++) {
@@ -33,7 +36,24 @@ globalThis.Tide = (() => {
     boxes(5.96);
     add("fuel", -1.56, 0, 0.58, 0.91);
     add("fuel", 4.92, 0, 0.56, 0.91);
+    const baseCount = walls.length;
+    bunker(-4.83, 6);
+    bunker(0, 4);
+    bunker(4.83, 6);
+    boxes(-2.04);
+    boxes(2.04);
+    for (const o of walls.slice(baseCount)) {
+      o.upper = true;
+      o.y += deck;
+      o.on = false;
+    }
     return {
+      y: 0,
+      tower: false,
+      route: null,
+      climbing: 0,
+      smokes: 0,
+      cloud: null,
       walls,
       ruins: [],
       loot: [],
@@ -53,20 +73,86 @@ globalThis.Tide = (() => {
   }
   function scatter(g) {
     const p = g.players[1 - g.a];
+    if (g.turn === 3 && !p.tower) enableTower(g);
+    p.smokes = 1;
+    p.cloud = null;
     const types = ["cash", "cup", "med", "cash", "cup", "med"];
     const shift = (g.turn - 1) % 3;
     p.loot = [-6.12, -4.24, -1.47, 1.66, 4.19, 6.18].map((x, i) => ({
       x,
+      y: p.tower && (i === 1 || i === 4 || i === 3) ? deck : 0,
       k: types[(i + shift) % 6],
       taken: false,
     }));
+    p.loot.push({
+      x: p.tower ? (g.a ? -2.95 : 2.95) : g.turn % 2 ? 2.95 : -2.95,
+      y: p.tower ? deck : 0,
+      k: "smoke",
+      taken: false,
+    });
     p.pickup = null;
+  }
+  function enableTower(g) {
+    for (const p of g.players) {
+      p.tower = true;
+      for (const w of p.walls) if (w.upper) w.on = true;
+    }
+  }
+  function obscured(p, t) {
+    const c = p.cloud;
+    return (
+      !!c &&
+      t - c.t >= 0.16 &&
+      t - c.t < smokeTime - 0.25 &&
+      Math.abs(c.x - p.x) < 2.06 &&
+      Math.abs(c.y - p.y) < 0.8
+    );
+  }
+  function move(g, p, def, dt) {
+    if (p.cloud && g.t - p.cloud.t >= smokeTime) p.cloud = null;
+    if (def.smoke && g.phase === "shoot" && !p.cloud && p.smokes > 0 && !p.climbing) {
+      p.smokes--;
+      p.cloud = { x: p.x, y: p.y, t: g.t };
+    }
+    if (!p.climbing) {
+      if (def.climb && p.tower) {
+        p.route = p.route !== null ? null : (p.x === 0 ? p.face : Math.sign(p.x)) * ladder;
+        def.low = false;
+      } else if (def.dir || def.low) p.route = null;
+      if (p.route !== null && Math.abs(p.x - p.route) < 0.12) {
+        p.x = p.route;
+        p.vel = 0;
+        p.route = null;
+        p.climbing = p.y ? -1 : 1;
+      }
+    }
+    p.low = def.low && !p.climbing && p.route === null;
+    if (p.climbing) {
+      p.y = clamp(p.y + (dt * p.climbing * deck) / 0.95, 0, deck);
+      p.walk += dt * 10;
+      if (p.y === deck || p.y === 0) p.climbing = 0;
+    } else {
+      const dir = p.route !== null ? Math.sign(p.route - p.x) : def.dir;
+      p.vel += (dir * (p.low ? 1.38 : 3.85) - p.vel) * (1 - Math.exp(-dt * 16));
+      if (Math.abs(p.vel) > 0.1) p.face = Math.sign(p.vel);
+      p.walk += dt * Math.abs(p.vel) * 4.2;
+      p.x = clamp(p.x + dt * p.vel, -edge, edge);
+    }
+    if (!p.climbing) collect(g, p);
   }
   function collect(g, p) {
     for (const o of p.loot) {
-      if (o.taken || Math.abs(o.x - p.x) > 0.46 || Math.abs(p.vel) < 0.06) continue;
+      if (
+        o.taken ||
+        o.y !== p.y ||
+        Math.abs(o.x - p.x) > 0.46 ||
+        (Math.abs(p.vel) < 0.06 && o.k !== "smoke")
+      )
+        continue;
       o.taken = true;
-      const n = o.k === "cash" ? 35 : o.k === "cup" ? 15 : Math.min(20, 100 - p.hp);
+      if (o.k === "smoke") p.smokes++;
+      const n =
+        o.k === "smoke" ? 1 : o.k === "cash" ? 35 : o.k === "cup" ? 15 : Math.min(20, 100 - p.hp);
       if (o.k === "cash") p.cash += n;
       if (o.k === "cup") p.cups += n;
       if (o.k === "med") {
@@ -97,7 +183,7 @@ globalThis.Tide = (() => {
       level: tier < 1 ? 0 : tier < 3 ? 1 : 2,
     };
   }
-  function fresh(first = 0) {
+  function fresh(first = 0, tower = false) {
     const g = {
       a: first,
       phase: "hide",
@@ -112,6 +198,7 @@ globalThis.Tide = (() => {
       last: null,
       outcome: null,
     };
+    if (tower) enableTower(g);
     scatter(g);
     return g;
   }
@@ -120,10 +207,10 @@ globalThis.Tide = (() => {
     const f = p.face,
       x = p.x,
       l = p.low ? 1 : 0,
-      s = Math.min(1, Math.abs(p.vel) / 3);
+      s = p.climbing ? 1 : Math.min(1, Math.abs(p.vel) / 3);
     const gait = Math.sin(p.walk),
       bob = Math.abs(gait) * s * 0.055;
-    const pt = (a, b, c = 0) => [x + a * f, b, c];
+    const pt = (a, b, c = 0) => [x + a * f, b + (p.y || 0), c];
     const hip = l ? pt(-0.1, 0.235) : pt(-0.075, 0.64 + bob);
     const chest = l ? pt(0.34, 0.26) : pt(0.09, 1.05 + bob);
     const head = l ? pt(0.68, 0.365) : pt(0.19, 1.365 + bob);
@@ -137,12 +224,24 @@ globalThis.Tide = (() => {
       const knee = l
         ? pt(-0.55, 0.14, j * 0.125)
         : pt(0.2 + j * 0.065 + stride * 0.42, 0.375 + bob + stride * 0.25, j * 0.145);
+      if (p.climbing) {
+        knee[0] = x + 0.25 * f;
+        knee[1] += stride * 0.46;
+        foot[0] = x + 0.13 * f;
+        foot[1] += 0.15 + stride * 0.44;
+      }
       legs.push([knee, foot]);
       const shoulder = l ? pt(0.36, 0.29, j * 0.18) : pt(0.08, 1.086 + bob, j * 0.19);
       const elbow = l ? pt(0.55, 0.093, j * 0.21) : pt(0.2 + j * 0.12, 0.794 + bob, j * 0.26);
       const hand = l
         ? pt(0.81 + j * 0.1, 0.18, j * 0.1)
         : pt(0.48 + j * 0.12, 1.04 + bob, j * 0.095);
+      if (p.climbing) {
+        elbow[0] = x + 0.37 * f;
+        elbow[1] = p.y + 1.23 - stride * 0.46;
+        hand[0] = x + 0.24 * f;
+        hand[1] = p.y + 1.49 - stride * 0.62;
+      }
       arms.push([shoulder, elbow, hand]);
     }
     return { head, hip, chest, legs, arms };
@@ -174,18 +273,21 @@ globalThis.Tide = (() => {
   }
   // Examine every horizontal joint. Sections with their centre of mass past
   // the remaining supports pivot off the edge as a connected piece.
-  function collapse(p, remove, slabs) {
-    for (const o of p.walls)
+  function collapse(p, remove, slabs, floor) {
+    const walls = p.walls.filter((w) => !!w.upper === !!floor);
+    for (const o of walls)
       if (
         o.on &&
         o.k === "wood" &&
-        o.y > 0.9 &&
-        !p.walls.some((b) => b.on && b.k === "wood" && b.y < 0.9 && Math.abs(o.x - b.x) < 0.94)
+        o.y > floor + 0.9 &&
+        !walls.some(
+          (b) => b.on && b.k === "wood" && b.y < floor + 0.9 && Math.abs(o.x - b.x) < 0.94,
+        )
       )
         remove(o);
     for (let row = 0; row < 7; row++) {
-      const cut = row * 0.26;
-      const remaining = new Set(p.walls.filter((o) => o.on && o.k === "stone" && o.y > cut));
+      const cut = floor + row * 0.26;
+      const remaining = new Set(walls.filter((o) => o.on && o.k === "stone" && o.y > cut));
       while (remaining.size) {
         const component = [remaining.values().next().value];
         remaining.delete(component[0]);
@@ -212,7 +314,7 @@ globalThis.Tide = (() => {
             lo = Math.min(lo, a.x - a.w / 2);
             hi = Math.max(hi, a.x + a.w / 2);
           } else
-            for (const b of p.walls) {
+            for (const b of walls) {
               if (!b.on || b.k !== "stone" || Math.abs(b.y - cut + 0.13) > 0.01) continue;
               const l = Math.max(a.x - a.w / 2, b.x - b.w / 2),
                 r = Math.min(a.x + a.w / 2, b.x + b.w / 2);
@@ -244,7 +346,7 @@ globalThis.Tide = (() => {
       trail = [];
       tracks.set(p, trail);
     }
-    trail.push([p.x, p.vel, p.walk, p.face, p.low]);
+    trail.push([p.x, p.vel, p.walk, p.face, p.low, p.y, p.climbing]);
     if (trail.length > 16) trail.shift();
   }
   const reel = { delay: 0.86, breach: 0.48, impact: 1.15, duration: 3.16 };
@@ -258,7 +360,15 @@ globalThis.Tide = (() => {
       a = track[i],
       b = track[Math.ceil(f)];
     const lerp = (k) => a[k] + (b[k] - a[k]) * (f - i);
-    const pose = { x: lerp(0), vel: lerp(1), walk: lerp(2), face: a[3], low: a[4] };
+    const pose = {
+      x: lerp(0),
+      vel: lerp(1),
+      walk: lerp(2),
+      face: a[3],
+      low: a[4],
+      y: lerp(5),
+      climbing: a[6],
+    };
     return {
       t,
       pose,
@@ -284,20 +394,22 @@ globalThis.Tide = (() => {
       hit = w.k;
       if (hit === "fuel") {
         for (const o of p.walls) if (Math.hypot(o.x - w.x, (o.y - w.y) * 0.86) < 1.7) destroy(o);
-        const d = Math.abs(p.x - w.x);
+        const d = Math.hypot(p.x - w.x, p.y);
         if (d < 2.35) damage = Math.round(46 - d * 13);
       } else if (hit === "wood") destroy(w);
       else {
         for (const [j, o] of p.walls.entries())
           if (
             o.k === "stone" &&
+            !!o.upper === !!w.upper &&
             (o === w ||
               Math.hypot(o.x - x, (o.y - y) * 1.12) <
-                (y < 0.49 ? 0.69 : 0.535) + 0.092 * Math.sin(j * 39 + g.id * 13))
+                (y - (w.upper ? deck : 0) < 0.49 ? 0.69 : 0.535) +
+                  0.092 * Math.sin(j * 39 + g.id * 13))
           )
             destroy(o);
       }
-      collapse(p, destroy, slabs);
+      collapse(p, destroy, slabs, w.upper ? deck : 0);
     }
     const contact = hit === "fuel" ? null : bodyHit(p, x, y);
     const through = contact && w ? w.k : null;
@@ -322,6 +434,7 @@ globalThis.Tide = (() => {
     g.phase = "review";
     g.left = g.last?.track ? reel.delay + reel.duration : 1.85;
     g.players[1 - g.a].vel = 0;
+    g.players[1 - g.a].route = null;
   }
   function step(g, one, two, dt) {
     if (g.outcome !== null) return;
@@ -347,7 +460,7 @@ globalThis.Tide = (() => {
           g.aim = [0, 1];
           g.last = null;
           for (const i of [one, two]) {
-            i.fire = false;
+            i.fire = i.smoke = i.climb = false;
             i.x = 0;
             i.y = 1;
             i.low = false;
@@ -356,12 +469,7 @@ globalThis.Tide = (() => {
         }
       }
     } else {
-      p.low = def.low;
-      p.vel += (def.dir * (p.low ? 1.38 : 3.85) - p.vel) * (1 - Math.exp(-dt * 16));
-      if (Math.abs(p.vel) > 0.1) p.face = Math.sign(p.vel);
-      p.walk += dt * Math.abs(p.vel) * 4.2;
-      p.x = clamp(p.x + dt * p.vel, -edge, edge);
-      collect(g, p);
+      move(g, p, def, dt);
       record(p);
       if (g.phase === "hide") {
         if (g.left <= 0) {
@@ -369,7 +477,7 @@ globalThis.Tide = (() => {
           g.left = 14;
         }
       } else {
-        g.aim = [clamp(atk.x, -7.7, 7.7), clamp(atk.y, -0.35, 3.8)];
+        g.aim = [clamp(atk.x, -7.7, 7.7), clamp(atk.y, -0.35, 4.65)];
         if (atk.fire && g.cd <= 0 && g.left > 0) shoot(g, ...g.aim);
         else if (g.left <= 0) {
           // A timeout ends play without replaying the previous successful shot.
@@ -378,7 +486,7 @@ globalThis.Tide = (() => {
         }
       }
     }
-    atk.fire = def.fire = false;
+    atk.smoke = def.smoke = atk.climb = def.climb = atk.fire = def.fire = false;
   }
   // The CPU only targets exposed body segments. Otherwise it investigates intact cover.
   function bot(role, level) {
@@ -389,7 +497,9 @@ globalThis.Tide = (() => {
       peek = false,
       tracked = false,
       lastShot = -1,
-      guess = 0;
+      guess = 0,
+      changeAt = 0,
+      cloudAt = 0;
     return (g, i, dt) => {
       if (g.phase === "review" || g.phase === "end") return;
       const p = g.players[1 - g.a];
@@ -399,11 +509,30 @@ globalThis.Tide = (() => {
         lastShot = -1;
         guess = 0;
         peek = false;
+        changeAt = g.t + (p.y || Math.random() < 0.73 ? 0.25 : 4.7);
+        cloudAt = g.t + 4.25 + Math.random() * 1.8;
       }
       if (role !== g.a) {
+        if (p.smokes && !p.cloud && g.t >= cloudAt && !p.climbing && g.phase === "shoot") {
+          i.smoke = true;
+          cloudAt = g.t + 6;
+          next = 0;
+        }
+        if (p.tower && (p.climbing || p.route !== null || g.t >= changeAt)) {
+          if (!p.climbing && p.route === null) {
+            i.climb = true;
+            changeAt = g.t + 6.6 + Math.random() * 3;
+          }
+          i.low = false;
+          i.dir = 0;
+          next = 0;
+          return;
+        }
         if (g.t >= next || (g.id !== lastShot && g.phase === "shoot")) {
           lastShot = g.id;
-          const options = p.walls.filter((w) => w.on && w.y < 0.46 && w.k !== "fuel");
+          const options = p.walls.filter(
+            (w) => w.on && w.y > p.y && w.y < p.y + 0.46 && w.k !== "fuel",
+          );
           const chosen = options[Math.floor(Math.random() * options.length)];
           target = chosen ? chosen.x : Math.random() * 12 - 6;
           if (g.phase === "shoot" && Math.random() < 0.54)
@@ -412,7 +541,9 @@ globalThis.Tide = (() => {
               -edge,
               edge,
             );
-          const aid = p.loot.find((o) => !o.taken && o.k === "med" && Math.abs(o.x - p.x) < 3);
+          const aid = p.loot.find(
+            (o) => !o.taken && o.y === p.y && o.k === "med" && Math.abs(o.x - p.x) < 3,
+          );
           if (p.hp < 85 && aid && Math.random() < 0.66) target = aid.x;
           peek = Math.random() < [0.14, 0.36, 0.5][level];
           next = g.t + 1.5 + Math.random() * 2.9;
@@ -426,14 +557,14 @@ globalThis.Tide = (() => {
         lastShot = g.id;
         due = g.t + [3.1, 2.52, 2.17][level] + Math.random() * 0.55;
         tracked = false;
-        const wall = p.walls.filter((w) => w.on && w.y < 1.1);
+        const wall = p.walls.filter((w) => w.on && (w.y < 1.1 || w.upper));
         const bases = wall.filter((w) => w.k === "fuel" || (w.k === "stone" && w.y < 0.3));
         const pool = bases.length && Math.random() < 0.48 ? bases : wall;
         const w = pool[Math.floor(Math.random() * pool.length)];
         target = w?.x ?? guess;
         peek = w?.y ?? 0.8;
       }
-      if (g.t < due - [0.65, 0.43, 0.28][level]) {
+      if (!obscured(p, g.t) && g.t < due - [0.65, 0.43, 0.28][level]) {
         const { head, hip, chest } = pose(p);
         const choices = [head, chest, hip].filter((pt) => !cover(p, pt[0], pt[1]));
         if (choices.length) {
@@ -456,6 +587,10 @@ globalThis.Tide = (() => {
   }
   return {
     fresh,
+    deck,
+    ladder,
+    smokeTime,
+    obscured,
     other,
     edge,
     clamp,

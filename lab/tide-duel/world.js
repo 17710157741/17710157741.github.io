@@ -491,7 +491,7 @@ function makeWorld(canvas) {
     const bricks = new T.InstancedMesh(
       geo("b", () => new T.BoxGeometry()),
       stone,
-      layout.length + 48,
+      layout.length + 80,
     );
     bricks.castShadow = bricks.receiveShadow = true;
     bricks.frustumCulled = false;
@@ -523,7 +523,56 @@ function makeWorld(canvas) {
       if (w.y < 0.46) shade(obj, 0, 0, 1.69, 1.56).position.y = -w.y + 0.018;
       return obj;
     });
-    return { base, props, bricks, layout };
+    // Coastal signal platform. Recess the climbing rails behind the running lane.
+    const tower = group(base),
+      steel = 0x304044,
+      rusty = 0x955335,
+      gold = 0xefaa39,
+      d = Tide.deck;
+    {
+      const z = -1.25;
+      for (const x of [-6.83, -3.65, 0, 3.65, 6.83]) {
+        box(tower, steel, x, 1.14, z, 0.125, 2.28, 0.15);
+        for (const y of [0.15, 1.95]) box(tower, rusty, x, y, z, 0.21, 0.32, 0.2);
+        for (const k of [-1, 1])
+          box(tower, steel, x + 0.28 * k, 1.96, z, 0.074, 0.79, 0.091).rotation.z = -k * 0.84;
+      }
+    }
+    for (const [x, w] of [
+      [-5.22, 3.86],
+      [0, 5.18],
+      [5.22, 3.86],
+    ]) {
+      box(tower, wood, x, d - 0.084, -0.18, w, 0.165, 2.7);
+      box(tower, steel, x, d - 0.099, -1.55, w, 0.22, 0.11);
+      box(tower, rusty, x, d - 0.08, 1.18, w, 0.16, 0.054);
+      for (let j = 0; j < w - 0.19; j += 0.32) {
+        box(tower, gold, x + j - w / 2 + 0.1, d - 0.091, -1.615, 0.127, 0.175, 0.012).rotation.z =
+          -0.42;
+        box(tower, 0xc0ad86, x + j - w / 2 + 0.1, d - 0.07, 1.22, 0.04, 0.14, 0.026);
+      }
+    }
+    for (const side of [-1, 1]) {
+      const x = side * Tide.ladder;
+      // The final rung extends to a landing in front of the ladder.
+      for (let j = 0; j < 7; j++)
+        box(tower, steel, x, d - 0.045, 0.075 + j * 0.17, 0.7, 0.089, 0.126);
+      box(tower, gold, x, d - 0.058, 1.15, 0.7, 0.119, 0.062);
+      for (const k of [-1, 1]) {
+        box(tower, gold, x + k * 0.337, 1.47, -0.39, 0.068, 2.94, 0.085);
+        for (const y of [0.14, 2.24, 2.86])
+          box(tower, steel, x + k * 0.337, y, -0.39, 0.085, 0.134, 0.101);
+      }
+      for (let j = 0; j < 9; j++)
+        box(tower, j % 2 ? 0xa78a51 : gold, x, 0.2 + j * 0.271, -0.4, 0.639, 0.054, 0.084);
+      for (const end of [6.16, 7.06]) {
+        box(tower, steel, side * end, d + 0.46, -1.14, 0.051, 0.98, 0.061);
+        box(tower, gold, side * end, d + 0.95, -1.14, 0.071, 0.11, 0.08);
+      }
+      for (const h of [0.42, 0.87]) box(tower, steel, 6.61 * side, d + h, -1.14, 0.94, 0.045, 0.06);
+    }
+    cluster(tower);
+    return { base, props, bricks, layout, tower };
   }
   const near = island(0, false),
     far = island(-36, true);
@@ -662,7 +711,7 @@ function makeWorld(canvas) {
     }));
     const shadow = shade(root, 0, 0, 1.62, 0.76);
     function update(p, raised = false, drop = 0) {
-      const a = Tide.pose(p),
+      const a = Tide.pose(p.y ? { ...p, y: 0 } : p),
         f = p.face;
       root.position.set(0, 0, 0);
       root.rotation.set(0, 0, 0);
@@ -678,6 +727,11 @@ function makeWorld(canvas) {
       gun.scale.x = f;
       gun.rotation.z = -f * (p.low ? 0.054 : 0.18);
       gun.rotation.y = 0;
+      shadow.visible = !p.climbing;
+      if (p.climbing) {
+        gun.position.set(p.x - f * 0.28, 0.98, 0);
+        gun.rotation.z = f * 1.35;
+      }
       if (drop) {
         // Fold the rifle across the chest and let the limbs settle in local space.
         const lean = drop * drop;
@@ -768,10 +822,11 @@ function makeWorld(canvas) {
   const part = new T.Object3D(),
     tint = new T.Color();
   function rebuild(isle, state, time) {
-    const { layout, bricks, props } = isle;
+    const { layout, bricks, props, tower } = isle;
+    tower.visible = !!state?.tower;
     const history = state?.ruins?.filter((e) => e.t <= time) || [];
     const newest = history.at(-1),
-      key = newest ? newest.id + "@" + newest.t : "pristine";
+      key = Number(tower.visible) + ":" + (newest ? newest.id + "@" + newest.t : "pristine");
     if (isle.settled === key) return;
     isle.settled = !newest || time - newest.t >= 1.8 ? key : null;
     const hits = [],
@@ -782,6 +837,10 @@ function makeWorld(canvas) {
     }
     let count = 0;
     layout.forEach((w, i) => {
+      if (w.upper && !tower.visible) {
+        if (props[i]) props[i].visible = false;
+        return;
+      }
       const ev = hits[i],
         block = w.k === "stone";
       if (!block) {
@@ -829,7 +888,8 @@ function makeWorld(canvas) {
             vy = -1.05 - c;
             vz = (c - 0.65) * 2.7;
           }
-          const floor = 0.044 + 0.11 * b,
+          const floor =
+              (w.upper && Math.abs(x) < 6.95 && z > -1.55 ? Tide.deck : 0) + 0.044 + 0.11 * b,
             fall = (vy + Math.sqrt(Math.max(0, vy * vy + 19.6 * (y - floor)))) / 9.8;
           const dt = Math.min(fall, age),
             after = clamp(age - fall, 0, 0.32),
@@ -861,10 +921,10 @@ function makeWorld(canvas) {
     roughness: 0.22,
     emissive: 0x8c4002,
   });
-  const lootModels = ["cash", "cup", "med", "cash", "cup", "med"].map((k) => {
+  const lootModels = ["cash", "cup", "med", "cash", "cup", "med", "smoke"].map((k) => {
     const stand = group(supplies),
       item = group(stand),
-      color = { cash: 0x52ff97, cup: 0xffd435, med: 0xff5030 }[k];
+      color = { cash: 0x52ff97, cup: 0xffd435, med: 0xff5030, smoke: 0x62e6ff }[k];
     const shine = new T.Sprite(
       new T.SpriteMaterial({
         map: smokeTex,
@@ -908,6 +968,13 @@ function makeWorld(canvas) {
           1.05,
           1,
         );
+    } else if (k === "smoke") {
+      cyl(item, 0x263e42, 0, -0.035, 0, 0.142, 0.4);
+      cyl(item, 0x53e6eb, 0, -0.028, 0, 0.146, 0.204);
+      for (const s of [-1, 1]) cyl(item, 0xd1dad0, 0, s * 0.164 - 0.035, 0, 0.147, 0.024);
+      cyl(item, 0x192f35, 0, 0.205, 0, 0.077, 0.105);
+      box(item, 0x93abb0, 0.069, 0.254, 0, 0.235, 0.039, 0.096);
+      box(item, 0x93abb0, 0.172, 0.12, 0, 0.041, 0.262, 0.064).rotation.z = 0.15;
     } else {
       box(item, 0xeaece1, 0, 0, 0, 0.48, 0.326, 0.208);
       box(item, 0x30291b, 0, 0.203, 0, 0.21, 0.076, 0.064);
@@ -925,7 +992,7 @@ function makeWorld(canvas) {
       const f = o?.taken && p.pickup?.x === o.x ? (time - p.pickup.t) / 0.37 : o?.taken ? 1 : 0;
       stand.visible = !!o && f < 1;
       if (!stand.visible) continue;
-      stand.position.set(o.x, 0.04, 0.5);
+      stand.position.set(o.x, o.y + 0.04, 0.5);
       shine.position.set(0, 0.41, -0.22);
       item.position.y = 0.43 + 0.067 * Math.sin(time * 3.7 + i) + f * 0.91;
       item.rotation.y = 0.56 * Math.sin(time * 2.7 + i) + f * 5;
@@ -952,6 +1019,37 @@ function makeWorld(canvas) {
       new T.SpriteMaterial({ map: haze, depthWrite: false, transparent: true }),
     );
     curtain.add(cloud);
+  }
+  const screenFog = group(),
+    vapour = map(128, 128, (ctx, w, h) =>
+      paintField(ctx, w, h, (x, y) => {
+        const n =
+          noise(x / 27, y / 27) * 0.62 + noise(x / 10, y / 10) * 0.27 + noise(x / 4, y / 4) * 0.11;
+        const a = clamp((1 - Math.hypot(x - 64, y - 64) / 63) * 1.48 + n * 0.55 - 0.28, 0, 1);
+        return [155 + n * 83, 171 + n * 74, 176 + n * 73, Math.round(a * a * 255)];
+      }),
+    );
+  for (let i = 0; i < 32; i++)
+    screenFog.add(
+      new T.Sprite(new T.SpriteMaterial({ map: vapour, transparent: true, depthWrite: false })),
+    );
+  function smoke(p, time, scope, show) {
+    const c = p?.cloud;
+    screenFog.visible = !!(show && c && time - c.t < Tide.smokeTime);
+    if (!screenFog.visible) return;
+    const t = time - c.t,
+      size = clamp(0.19 + 4 * t, 0, 1),
+      fade = clamp((Tide.smokeTime - t) * 2.65, 0, 1);
+    screenFog.position.set(scope ? -c.x : c.x, c.y, scope ? -34.15 : -1.73);
+    screenFog.children.forEach((v, i) => {
+      const r = val(i, 42),
+        u = (val(i, 61) + t * 0.19) % 1;
+      const x = ((i % 8) - 3.5) * 0.51 + Math.sin(t * 1.37 + i) * 0.16;
+      v.position.set(x * size, (0.15 + 1.53 * u) * size, (r - 0.5) * 0.57);
+      v.material.opacity = fade * (scope ? 0.94 : 0.43) * (0.52 + 0.48 * Math.sin(pi * u));
+      v.material.rotation = i + t * (r - 0.5) * 0.42;
+      v.scale.setScalar(size * (1.9 + r * 0.91 + u * 0.36));
+    });
   }
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tracer = rod(
@@ -1023,7 +1121,7 @@ function makeWorld(canvas) {
     const prone = p.low;
     const followX = prone ? p.x + 0.25 * p.face : p.x - 0.56 * p.face * Math.sin(fall);
     const focusX = mix(last.x, followX, release);
-    const focusY = mix(Math.max(0.26, last.y), prone ? 0.26 : 0.48, release);
+    const focusY = mix(Math.max(0.26, last.y), p.y + (prone ? 0.26 : 0.48), release);
     const angle = p.face * (reduceMotion ? 0.53 : 1.04 - 0.78 * progress);
     const dist =
       (reduceMotion ? 3.25 : 2.33 - 0.56 * clamp(t / 1.2, 0, 1) + release * 1.65) *
@@ -1131,8 +1229,9 @@ function makeWorld(canvas) {
         v.material.opacity = (sniper ? 0.96 : 0.61) * f * (0.65 + 0.35 * Math.sin(pi * u));
       });
     }
+    smoke(p, g?.t, scope, !review && !hide);
     hero.root.visible = !scope && !rep;
-    defender.root.visible = !over;
+    defender.root.visible = !over && !(scope && !review && (p.concealed || Tide.obscured(p, g.t)));
     const stand = { x: 0, walk: 0, vel: 0, face: 1, low: false };
     if (hero.root.visible) {
       hero.update(stand, menu);
@@ -1181,6 +1280,7 @@ function makeWorld(canvas) {
         }
       }
     }
+    if (defender.root.visible) defender.root.position.y += (rep?.pose || p).y;
     near.base.visible = defence;
     far.base.visible = true;
     firingPoint.visible = over;
@@ -1214,7 +1314,7 @@ function makeWorld(canvas) {
         const f = u * u * (3 - 2 * u);
         const z = 31.75 * f;
         const tx = -mix(last.x, p.x, f),
-          ty = mix(last.y, p.low ? 0.46 : 0.93, f);
+          ty = mix(last.y, p.y + (p.low ? 0.46 : 0.93), f);
         camera.fov = mix(camera.fov, close ? 50 : 34, f * f * f * f);
         camera.position.set(tx, ty + 0.61 * f, -z);
         camera.lookAt(tx, ty, -36);
@@ -1224,11 +1324,12 @@ function makeWorld(canvas) {
         camera.lookAt(-last.x, Math.max(0.8, last.y), -36);
       }
     } else {
-      const dist = clamp(3.76 / aspect, 4.05, 9.3);
+      const dist = clamp(3.76 / aspect, p.tower ? 6.65 : 4.05, 9.3);
       camera.fov = close ? 50 : 47;
       const focus = p.x * 0.91;
-      camera.position.set(focus, 2.1 + dist * 0.09, dist);
-      camera.lookAt(focus * 0.98, 1.43, -0.11);
+      const lift = p.tower ? 0.4 + p.y * 0.34 : 0;
+      camera.position.set(focus, 2.1 + dist * 0.09 + lift, dist);
+      camera.lookAt(focus * 0.98, 1.43 + lift, -0.11);
     }
     if (rep) bulletCam(rep, p, last, fall);
     if (!rep && !reduceMotion && last?.list.length && age < 0.52) {

@@ -1096,6 +1096,9 @@ h2 {
 #base #climb:before {
   transform: rotate(-135deg);
 }
+#stick #base #low.landing {
+  color: var(--gold);
+}
 #base #low.active,
 #base #climb.moving {
   color: #ffdc81;

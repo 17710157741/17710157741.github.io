@@ -98,6 +98,17 @@ globalThis.Tide = (() => {
       for (const w of p.walls) if (w.upper) w.on = true;
     }
   }
+  // The HUD, keyboard and touch stick resolve the same action for each direction.
+  function verticalActions(p, low = p.low) {
+    const upstairs = p.y === deck;
+    const atLanding = p.tower && upstairs && Math.abs(Math.abs(p.x) - ladder) <= 0.85;
+    const descending = p.climbing < 0 || (upstairs && p.route != null);
+    if (p.climbing) return { up: descending ? "" : "攀爬中", down: descending ? "攀爬中" : "" };
+    return {
+      up: p.tower && !upstairs ? (p.route != null ? "取消" : "上楼") : low ? "起身" : "",
+      down: descending ? "取消" : atLanding ? "下楼" : low ? "起身" : "趴下",
+    };
+  }
   function obscured(p, t) {
     const c = p.cloud;
     return (
@@ -600,6 +611,7 @@ globalThis.Tide = (() => {
     ladder,
     smokeTime,
     obscured,
+    verticalActions,
     other,
     edge,
     clamp,

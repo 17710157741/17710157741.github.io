@@ -205,7 +205,7 @@
   $("guide").onclick = () =>
     modal(
       "交战规则",
-      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。左右两侧都能开火，可一手瞄准、另一手射击。点倍率键变倍。爆头一击致命，穿墙也有效。躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　底部摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右侧放烟。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（Q）自动找梯子，按所在楼层上楼或下楼。再次上推或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。左右两侧都能开火，可一手瞄准、另一手射击。点倍率键变倍。爆头一击致命，穿墙也有效。躯干、四肢各扣 45、28 点，穿过砖墙或木箱后各扣 30、19 点。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>防守</b>　底部摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右侧放烟。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到现金、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（W 或 ↑）自动找梯子上楼。二楼靠近梯口时，下推（S 或 ↓）优先下楼，离开梯口则切换趴下或起身。自动走向梯子时，再推同一方向或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
         (profile.lens ? "<p>已装备琥珀瞄准镜</p>" : btn("lens", "解锁琥珀瞄准镜　$ 300")) +
         primary("home", "明白了"),
     );
@@ -521,7 +521,9 @@
     modal(
       solo ? "对战暂停" : "退出房间？",
       "<p>" +
-        (solo ? "左右移动，上推换层，下推趴下或起身" : "双方仍在对战，打开菜单不会暂停计时。") +
+        (solo
+          ? "W / ↑ 上楼，S / ↓ 在二楼梯口下楼，其他位置切换趴下或起身。"
+          : "双方仍在对战，打开菜单不会暂停计时。") +
         "</p>" +
         primary("resume", "继续对战") +
         '<div class="stick-settings">' +
@@ -700,10 +702,23 @@
     if (shootMode()) zoom = !zoom;
   }
   function tool(name) {
-    if (!hiding() || $(name).disabled || $(name).hidden) return;
-    if (name === "climb") user.low = false;
+    if (!hiding()) return;
+    if (name === "climb") {
+      if (!g.players[me].tower || g.players[me].climbing) return;
+      user.low = false;
+    } else if ($(name).disabled || $(name).hidden) return;
     user[name] = true;
     if (!solo) transmit();
+  }
+  function vertical(down) {
+    if (!hiding()) return;
+    const p = g.players[me];
+    if (p.climbing) return;
+    const actions = Tide.verticalActions(p, user.low);
+    const action = down ? actions.down : actions.up;
+    if (!action) return;
+    if (action === "趴下" || action === "起身") crouch();
+    else tool("climb");
   }
   // Touch actions need to work even when another finger owns the primary pointer.
   for (const [id, act] of Object.entries({
@@ -754,18 +769,17 @@
     }
     const ax = Math.abs(dx),
       ay = Math.abs(dy);
-    const vertical = ay > ax * 1.52;
+    const isVertical = ay > ax * 1.52;
     const power = clamp((ax - 5) / (s.range - 5), 0, 1);
     // Keep an intentional diagonal run horizontal. A held gesture toggles only once.
     if (length < s.range * 0.28) s.latched = false;
-    const trigger = vertical && ay >= s.range * 0.68;
-    const dir = vertical ? 0 : Math.sign(dx) * power;
+    const trigger = isVertical && ay >= s.range * 0.68;
+    const dir = isVertical ? 0 : Math.sign(dx) * power;
     s.dir = dir;
     user.dir = dir;
     if (trigger && !s.latched) {
       s.latched = true;
-      if (dy > 0) crouch();
-      else tool("climb");
+      vertical(dy > 0);
     }
     const k = length < 5 ? 0 : s.reach / Math.max(s.range, length);
     base.style.transform = "translate(" + (s.x - s.homeX) + "px," + (s.y - s.homeY) + "px)";
@@ -825,7 +839,7 @@
     sector.onpointerdown = pad.onpointerdown;
     sector.oncontextmenu = (e) => e.preventDefault();
     sector.onclick = (e) => {
-      if (e.detail === 0) name === "low" ? crouch() : tool(name);
+      if (e.detail === 0) vertical(name === "low");
     };
   }
   pad.onpointermove = (e) => {
@@ -901,6 +915,8 @@
         else crouch();
       }
       if (e.code === "KeyZ") magnify();
+      if (e.code === "KeyW" || e.code === "ArrowUp") vertical(false);
+      if (e.code === "KeyS" || e.code === "ArrowDown") vertical(true);
       if (e.code === "KeyQ") tool("climb");
       if (e.code === "KeyE") tool("smoke");
     }
@@ -1038,19 +1054,21 @@
     $("smoke").disabled = !shoot || !self.smokes || !!self.cloud || !!self.climbing;
     $("smoke").classList.toggle("burning", !!self.cloud);
     text("charges", self.cloud ? "烟幕 " + seconds + "s" : "烟雾 ×" + self.smokes);
-    $("climb").hidden = !self.tower;
-    stick.classList.toggle("two-level", self.tower);
+    const actions = Tide.verticalActions(self, user.low);
+    $("climb").hidden = !actions.up;
+    stick.classList.toggle("two-level", !!actions.up);
     $("climb").disabled = $("low").disabled = !!self.climbing;
-    text(
-      "floor",
-      self.climbing ? "攀爬中" : self.route !== null ? "取消" : self.y ? "下楼" : "上楼",
+    text("floor", actions.up);
+    $("climb").classList.toggle("moving", actions.up === "取消" || self.climbing > 0);
+    $("low").classList.toggle(
+      "landing",
+      actions.down === "下楼" || actions.down === "取消" || self.climbing < 0,
     );
-    $("climb").classList.toggle("moving", self.route !== null || !!self.climbing);
     for (const id of ["fire", "altFire"]) $(id).classList.toggle("cool", pending || g.cd > 0);
     text("zoom", zoom ? "5×" : "2×");
     $("low").classList.toggle("active", user.low);
     const poseLabel = $("low").querySelector("span"),
-      poseName = user.low ? "起身" : "趴下";
+      poseName = actions.down;
     if (poseLabel.textContent !== poseName) poseLabel.textContent = poseName;
     if (shoot && atk) optic();
     const last = g.last,
@@ -1118,15 +1136,19 @@
                 : g.turn <= 2
                   ? "穿墙也能爆头　打墙脚可拆墙"
                   : "滑动瞄准　两侧均可开火"
-          : hide
-            ? self.tower
-              ? "上推换层　下推切换姿势"
-              : "左右移动　下推趴下"
-            : self.cloud
-              ? "烟幕掩护中　小心穿烟射击"
-              : self.climbing
-                ? "攀爬中　注意红线"
-                : "注意红线　及时躲避",
+          : actions.down === "下楼"
+            ? "梯口　↓ 下楼"
+            : hide
+              ? self.tower
+                ? self.y === Tide.deck
+                  ? "到梯口下推可下楼"
+                  : "上推上楼　下推切换姿势"
+                : "左右移动　下推趴下"
+              : self.cloud
+                ? "烟幕掩护中　小心穿烟射击"
+                : self.climbing
+                  ? "攀爬中　注意红线"
+                  : "注意红线　及时躲避",
     );
     text("notice", last && g.t - last.t < 1 && !review ? info : "");
   }

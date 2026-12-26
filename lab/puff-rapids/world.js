@@ -587,10 +587,156 @@ const World = (() => {
   poop(payload);
   bake(payload);
   missile.visible = false;
+  const magenta = 0xd71f6c,
+    plum = 0x6a225e,
+    cyan = 0x00ddeb;
+  function tooth(g, start, end, size = 0.19) {
+    rod(g, ivory, start, end, size, 0.04, 8);
+  }
+  function machinery(g, m, o) {
+    const fixed = group(g);
+    if (o.kind === "P") {
+      for (const side of [-1, 1]) {
+        const x = side * 5.86;
+        tube(fixed, orange, x, 3.8, 0, 0.32, 7.6);
+        for (let i = 0; i < 4; i++) tube(fixed, dark, x, 1.3 + i * 1.65, 0, 0.36, 0.25);
+        ball(fixed, lemon, x, 7.55, 0, 0.44);
+        box(fixed, blue, x, 0.37, 0, 1.08, 0.75, 2.52);
+      }
+      box(fixed, orange, 0, 7.42, 0, 11.8, 0.61, 0.8);
+      for (let j = -5; j <= 5; j++)
+        box(fixed, dark, j, 7.42, 0.43, 0.39, 0.61, 0.08).rotation.z = 0.39;
+      const x = o.x * 1.55;
+      tube(fixed, blue, x, 6.99, 0, 0.75, 1.18);
+      tube(fixed, lemon, x, 6.44, 0, 0.84, 0.21);
+      box(fixed, 0xcb275b, x, 0.028, 0, 6.56, 0.04, 2.13);
+      for (let j = -3; j <= 3; j++)
+        box(fixed, orange, x + j, 0.062, 0, 0.31, 0.03, 2).rotation.y = 0.34;
+      box(m, plum, 0, 1.25, 0, 6.55, 1.09, 2.32);
+      box(m, magenta, 0, 1.39, 0, 6.66, 0.68, 2.4);
+      box(m, cyan, 0, 0.79, 0, 6.72, 0.18, 2.43);
+      for (let j = -4; j <= 4; j++) {
+        ball(m, lemon, j * 0.72, 1.42, 1.22, 0.094);
+        for (let z of [-0.66, 0.66]) tooth(m, [j * 0.72, 0.74, z], [j * 0.72, 0.02, z], 0.314);
+      }
+      bake(fixed);
+      const piston = tube(g, 0xb0cddd, x, 0, 0, 0.38, 1);
+      const lamp = group(g, x, 7.36, 0.55);
+      box(lamp, dark, 0, 0, 0, 2.12, 0.87, 0.27);
+      const leds = [-1, 0, 1].map((j) => ball(lamp, mint, j * 0.61, 0, 0.155, 0.235, 0.235, 0.13));
+      return (a) => {
+        m.position.y = a.bottom;
+        piston.scale.y = Math.max(0.12, 6.65 - (a.bottom + 1.79));
+        piston.position.y = 6.65 - piston.scale.y * 0.5;
+        const material = mat(a.warning ? lemon : a.bottom < 2.1 ? red : mint);
+        for (const led of leds) led.material = material;
+      };
+    }
+    if (o.kind === "X") {
+      const y = Rapids.wheel.y;
+      for (const side of [-1, 1]) {
+        rod(fixed, blue, [side * 5.96, 0, -0.96], [side * 5.96, y, -0.96], 0.22);
+        rod(fixed, orange, [side * 5.96, y, -0.96], [0, y, -0.96], 0.22);
+        ball(fixed, lemon, side * 5.96, y, -0.96, 0.32);
+      }
+      bake(fixed);
+      for (let j = 0; j < 4; j++) {
+        const arm = group(m);
+        arm.rotation.z = (j * Math.PI) / 2;
+        box(arm, plum, 2.37, 0, 0, 4, 0.72, 0.72);
+        box(arm, magenta, 2.37, 0, 0.26, 4, 0.64, 0.39);
+        box(arm, lemon, 4.27, 0, 0, 0.32, 0.82, 0.92);
+        for (let i = 0; i < 5; i++) {
+          const x = 1 + i * 0.66;
+          for (let side of [-1, 1]) tooth(arm, [x, side * 0.34, 0], [x, side * 0.77, 0], 0.17);
+          ball(arm, ivory, x, 0, 0.45, 0.095);
+        }
+      }
+      for (const [z, r, color] of [
+        [0.06, 0.94, dark],
+        [0.52, 0.79, lemon],
+        [0.64, 0.52, orange],
+        [0.82, 0.31, ivory],
+      ])
+        rod(m, color, [0, 0, z - 0.28], [0, 0, z], r, 1, 16);
+      m.position.y = y;
+      return (a) => (m.rotation.z = a.angle);
+    }
+    if (o.kind === "R") {
+      const half = 5.86;
+      rod(m, plum, [-half, 0, 0], [half, 0, 0], 0.71, 1, 18);
+      for (let j = -6; j <= 6; j++) {
+        const x = j * 0.83;
+        rod(m, j % 2 ? magenta : red, [x - 0.375, 0, 0], [x + 0.375, 0, 0], 0.75, 1, 16);
+        for (let i = 0; i < 6; i++) {
+          const a = (i * Math.PI) / 3,
+            at = (r) => [x, r * Math.sin(a), r * Math.cos(a)];
+          tooth(m, at(0.72), at(1.19), 0.239);
+        }
+      }
+      for (let side of [-1, 1]) {
+        const x = side * 5.62;
+        box(fixed, dark, x, 0.61, 0, 0.58, 1.96, 1.68);
+        ball(fixed, lemon, x, 1.62, 0, 0.36);
+      }
+      bake(fixed);
+      m.position.y = 0.69;
+      return (a) => (m.rotation.x = a.angle);
+    }
+    if (o.kind === "H") {
+      for (let side of [-1, 1]) {
+        const point = (z) => river(level, o.d - z) - river(level, o.d) + 5.49 * side;
+        for (let j = -5; j <= 5; j++) {
+          const x = point(j);
+          box(m, magenta, x, 0.5, j, 0.92, 0.89, 1.17);
+          box(m, plum, x, 0.13, j, 1.01, 0.22, 1.15);
+          tooth(m, [x - side * 0.43, 0.56, j], [x - side * 1.06, 0.56, j], 0.24);
+          tooth(m, [x, 0.94, j], [x, 1.36, j], 0.2);
+        }
+      }
+    }
+    if (o.kind === "K") {
+      const green = 0x5cae20,
+        lime = 0x9add30;
+      const jaw = group(g);
+      // The snout points downriver and lunges across one side of the channel.
+      ball(m, green, 0, -0.02, -0.75, 1, 0.62, 1.52);
+      ball(m, 0xebe371, 0, 0.04, 0.48, 0.96, 0.27, 1.13);
+      ball(m, 0xcc3f48, 0, 0.23, 0.56, 0.82, 0.14, 0.95);
+      ball(jaw, green, 0, 0.11, 0.44, 0.98, 0.44, 1.24);
+      ball(jaw, lime, 0, 0.32, 0.63, 0.94, 0.33, 1);
+      for (let side of [-1, 1]) {
+        ball(jaw, green, 0.48 * side, 0.61, -0.12, 0.41, 0.42, 0.46);
+        ball(jaw, ivory, 0.48 * side, 0.72, 0.123, 0.272, 0.31, 0.286);
+        ball(jaw, dark, 0.46 * side, 0.7, 0.38, 0.119, 0.172, 0.07);
+        ball(jaw, 0x26502d, 0.34 * side, 0.52, 1.29, 0.108, 0.073, 0.088);
+        for (let j = 0; j < 4; j++) {
+          const x = side * (0.78 - j * 0.05),
+            z = 0.22 + j * 0.34;
+          tooth(m, [x, 0.2, z], [x, 0.55, z], 0.127);
+          tooth(jaw, [x, -0.06, z + 0.1], [x, -0.41, z + 0.1], 0.13);
+        }
+      }
+      for (let i = -1; i <= 1; i++)
+        tooth(jaw, [i * 0.38, 0.01, 1.48], [i * 0.38, -0.38, 1.5], 0.146);
+      bake(jaw);
+      const target = ring(g, lemon, 1.55 * o.x, 0.1, 0, 1.45, 0.09);
+      return (a, t) => {
+        target.visible = a.warning;
+        target.scale.setScalar(1.36 + 0.19 * Math.sin(t * 16));
+        m.position.y = 0.07 + a.bite * 0.34;
+        m.rotation.y = -o.x * 0.85;
+        jaw.position.copy(m.position);
+        jaw.position.y += 0.36;
+        jaw.rotation.set(-a.jaw * 0.74, m.rotation.y, 0, "YXZ");
+      };
+    }
+  }
   function prop(o) {
     const g = group(root, river(level, o.d), 0, -o.d),
       m = group(g);
     const k = o.kind;
+    const animate = "PXKRH".includes(k) ? machinery(g, m, o) : null;
     if (k === "t") {
       ball(m, 0xff8822, 0, 0, 0, 0.79, 0.85, 0.66, 18);
       ring(m, lemon, 0, 0, 0.48, 0.64, 0.095).rotation.x = 0;
@@ -691,14 +837,20 @@ const World = (() => {
     }
     if (k === "o") bumper(m);
     if (k === ">") {
-      m.rotation.x = 0.215;
-      box(m, orange, 0, 0.28, 0, 3.8, 0.29, 3.8);
-      box(m, lemon, 0, 0.425, 0, 3.55, 0.085, 3.74);
-      for (let i = 0; i < 3; i++)
-        for (let side of [-1, 1])
-          box(m, ivory, side * 0.611, 0.485, -1.23 + i * 1.13, 1.56, 0.075, 0.32).rotation.y =
-            -side * 0.53;
-      for (let side of [-1, 1]) box(m, red, side * 1.822, 0.452, 0, 0.158, 0.22, 3.74);
+      const { start, lip, rise } = Rapids.ramp;
+      const length = Math.hypot(lip - start, rise);
+      m.rotation.x = Math.atan2(rise, lip - start);
+      m.position.y = rise / 2 - 0.09;
+      m.position.z = -(lip + start) / 2;
+      box(m, orange, 0, -0.09, 0, 4.22, 0.37, length);
+      box(m, lemon, 0, 0.127, 0, 4.04, 0.08, length);
+      for (let side of [-1, 1]) {
+        for (let i = -1; i <= 1; i++)
+          box(m, ivory, side * 0.68, 0.191, i * 1.14, 1.63, 0.068, 0.36).rotation.y = -side * 0.52;
+        box(m, red, side * 2, 0.18, 0, 0.2, 0.24, length);
+        for (let j = 0; j < 4; j++)
+          box(m, ivory, side * 2, 0.31, j * 0.91 - 1.42, 0.213, 0.047, 0.39);
+      }
     }
     if (k === "s") {
       for (let side of [-1, 1]) {
@@ -729,21 +881,23 @@ const World = (() => {
       }
     }
     if (k === "p") {
-      const support = group(g);
-      for (let j of [-1, 1]) {
-        tube(support, blue, 5.73 * j, 2.9, 0, 0.182, 5.9);
-        ball(support, orange, 5.73 * j, 5.83, 0, 0.31);
+      if (!o.floating) {
+        const support = group(g);
+        for (let j of [-1, 1]) {
+          tube(support, blue, 5.73 * j, 2.9, 0, 0.182, 5.9);
+          ball(support, orange, 5.73 * j, 5.83, 0, 0.31);
+        }
+        box(support, lemon, 0, 5.77, 0, 11.5, 0.32, 0.38);
+        bake(support);
       }
-      box(support, lemon, 0, 5.77, 0, 11.5, 0.32, 0.38);
-      bake(support);
       ball(m, red, 0, 0, 0, 1.14, 1.18, 1.14, 16);
       ring(m, ivory, 0, 0, 0, 1.087, 0.097);
       for (let j of [-1, 1])
         box(m, dark, j * 0.315, 0.418, 0.995, 0.42, 0.12, 0.19).rotation.z = j * 0.42;
     }
     if (k !== "!") bake(m);
-    const cord = k === "p" ? tube(g, blue, 0, 0, 0, 0.099, 1) : null;
-    return { g, m, cord };
+    const cord = k === "p" && !o.floating ? tube(g, blue, 0, 0, 0, 0.099, 1) : null;
+    return { g, m, cord, animate };
   }
   const clouds = group();
   for (let i = 0; i < 18; i++) {
@@ -909,12 +1063,13 @@ const World = (() => {
     } else {
       camera.fov =
         clamp(54 + (1 - aspect) * 38, 49, 78) + (s.boost > 0 ? 5 * s.boost : 0) + strength * 8;
-      const r = tall ? 9.8 : 8.2;
+      const lift = clamp(s.y / 5.46, 0, 1);
+      const r = (tall ? 9.8 : 8.2) + lift * 1.3;
       const px = x * 0.94 + base * 0.06;
       const lineX = river(level, d - r * Math.cos(look));
       const camX = clamp(px - Math.sin(look) * r, lineX - 5, lineX + 5);
-      camera.position.set(camX, (tall ? 6.65 : 5.54) + s.y * 0.36, -d + r * Math.cos(look));
-      const angle = tall ? 0.327 : 0.399;
+      camera.position.set(camX, (tall ? 6.65 : 5.54) + s.y * 0.83, -d + r * Math.cos(look));
+      const angle = (tall ? 0.327 : 0.399) + lift * 0.038;
       camera.lookAt(px, camera.position.y - r * Math.tan(angle), -d);
     }
     camera.updateProjectionMatrix();
@@ -939,15 +1094,25 @@ const World = (() => {
     water.material.uniforms.clock.value = t;
     for (let i = 0; i < s.objects.length; i++) {
       const o = s.objects[i],
-        { g, m, cord } = items[i];
+        { g, m, cord, animate } = items[i];
       g.visible =
         o.d - d < 58 &&
-        o.d - d > (o.kind === "island" ? -16 : o.kind === "current" ? -9 : home ? -10 : -2.4) &&
-        (!o.used || ["!", ">", "island", "a", "g"].includes(o.kind));
+        o.d - d >
+          (o.kind === "island"
+            ? -16
+            : o.kind === "current" || o.kind === "H"
+              ? -9
+              : home
+                ? -10
+                : s.airborne
+                  ? -7
+                  : -2.4) &&
+        (!o.used || ["!", ">", "island", "a", "g", "R", "H", "K", "X", "P"].includes(o.kind));
       if (!g.visible) continue;
       const a = obstacle(o, home ? t : s.time, s.index);
       m.position.x = a.x;
-      if (o.kind === "g") {
+      if (animate) animate(a, t);
+      else if (o.kind === "g") {
         m.position.y = 0.23;
         m.scale.y = a.height || (a.warning ? 0.19 + 0.08 * Math.sin(t * 21) : 0.014);
       } else if (o.kind === "v") m.rotation.y = t * 2.7;
@@ -956,7 +1121,7 @@ const World = (() => {
         m.position.y = 1.55 + 0.16 * Math.sin(3 * t + o.id);
         m.rotation.z = 0.14 * Math.sin(t * 2);
       } else if (o.kind === "b") {
-        m.position.y = 1 + 0.13 * Math.sin(t * 3 + o.id);
+        m.position.y = (o.air || 0) + 1 + 0.13 * Math.sin(t * 3 + o.id);
         m.rotation.y = t * 1.9 + o.id;
       } else if (o.kind === "m") {
         m.position.y = 0.07 + 0.085 * Math.sin(3 * t + o.id);
@@ -964,6 +1129,10 @@ const World = (() => {
         m.rotation.z = 0.05 * Math.cos(4 * t + o.id);
       } else if (o.kind === "w") m.rotation.y = a.angle;
       else if (o.kind === "p") {
+        if (o.floating) {
+          m.position.y = 1.1;
+          continue;
+        }
         m.position.y = 5.76 - Math.sqrt(4.62 ** 2 - a.x ** 2);
         cord.position.copy(m.position).lerp(v(0, 5.76, 0), 0.5);
         cord.rotation.z = Math.asin(a.x / 4.62);
@@ -977,7 +1146,9 @@ const World = (() => {
     boat.rotation.z = home ? 0.045 * Math.sin(t * 2.13) : -s.steer * 0.19 + 0.028 * Math.sin(t * 6);
     boat.rotation.x = home
       ? 0.027 * Math.cos(t * 2)
-      : 0.072 * speed + s.vy * 0.031 + (s.thrust ? 0.036 * Math.sin(t * 22) : 0);
+      : 0.072 * speed +
+        (s.rampAt !== null ? 0.29 : clamp(s.vy * 0.023, -0.34, 0.31)) +
+        (s.thrust ? 0.036 * Math.sin(t * 22) : 0);
     if (s.eddy) boat.rotation.y += s.eddy * 0.67 * Math.sin(14 * t);
     if (s.push) boat.rotation.z += s.push * 0.13;
     if (s.hit > 0) boat.rotation.z += 0.34 * Math.sin(16 * s.hit) * Math.pow(s.hit / 1.38, 4);
@@ -994,7 +1165,7 @@ const World = (() => {
     wakeMat.opacity = 0.46 + 0.14 * Math.sin(t * 17);
     shadow.position.set(x, 0.04, -d);
     shadow.scale.set(1.18, 0.012, 1.16);
-    shadowMat.opacity = 0.32 - s.y * 0.088;
+    shadowMat.opacity = 0.32 - Math.min(s.y, 5.46) * 0.032;
     if (home !== menu || Math.abs(lastD - s.d) > 5) {
       for (const f of effects) {
         f.p.visible = false;

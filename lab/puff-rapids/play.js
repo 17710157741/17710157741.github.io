@@ -42,7 +42,7 @@
   const clips = ["puff", "super", "splat", "splash", "pop"];
   // Start loading at the menu so the first gesture can also be the first blast.
   const bytes = clips.map((n) =>
-    fetch(window.embedded?.[n] || n + ".wav?v=030")
+    fetch(window.embedded?.[n] || n + ".wav?v=040")
       .then((r) => (r.ok ? r.arrayBuffer() : null))
       .catch(() => null),
   );
@@ -273,7 +273,7 @@
   $("guide").onclick = () =>
     dialog(
       "漂流指南",
-      '<div class="guide"><p><b>按住放屁</b>　向后喷气，泳圈向前冲。左右拖动转向，轻点可短喷。</p><p><b>松手回气</b>　滑行回气。绿豆能补气，黄色跳台可以飞越障碍。</p><p><b>超级屁</b>　前进和吃豆都能蓄能，攒满后向上划或点右下角按钮，连续喷射 2.5 秒。</p><p><b>小心便便</b>　撞上会糊屏，影响零碰撞评分。红色障碍扣一颗心，绿色补给门回血并存下进度。</p><p><b>第 4 关起</b>　每关有 3 个时钟气球，每个减 2 秒。蓝色冲浪带加速，分流岛两侧都能走。横向白箭头会推着你走，逆向拖动可抵消。</p><p><b>水上机关</b>　红圈水柱冒泡后会喷发，避开或等它落下。紫色漩涡会拖慢泳圈，超级屁能冲破吸力。</p><p>电脑用空格喷气，A / D 转向，Shift 放超级屁，Esc 暂停。</p></div>',
+      '<div class="guide"><p><b>按住放屁</b>　向后喷气，泳圈向前冲。左右拖动转向，轻点可短喷。</p><p><b>松手回气</b>　滑行回气。绿豆能补气，黄色跳台可以飞越障碍。</p><p><b>超级屁</b>　前进和吃豆都能蓄能，攒满后向上划或点右下角按钮，连续喷射 2.5 秒。</p><p><b>小心便便</b>　撞上会糊屏，影响零碰撞评分。红色障碍扣一颗心，绿色补给门回血并存下进度。</p><p><b>第 4 关起</b>　每关有 3 个时钟气球，每个减 2 秒。蓝色冲浪带加速，分流岛两侧都能走。横向白箭头会推着你走，逆向拖动可抵消。</p><p><b>水上机关</b>　红圈水柱冒泡后会喷发，避开或等它落下。紫色漩涡会拖慢泳圈，超级屁能冲破吸力。</p><p><b>飞越刺辊</b>　对准黄台，起飞后松手也能飞过刺辊。空中拖动可瞄准下一座跳台。</p><p><b>第 7 关起</b>　双侧刺栏走中间。压机黄灯预警，红灯从旁边过。风车要看刺臂方向，鳄鱼张嘴后会扑向水道。</p><p>电脑用空格喷气，A / D 转向，Shift 放超级屁，Esc 暂停。</p></div>',
       [
         [
           "知道了",
@@ -478,25 +478,41 @@
     text($("score"), String(s.beans));
     Array.from($("hp").children).forEach((el, i) => el.classList.toggle("gone", i >= s.hp));
     $("flash").style.opacity = clamp((s.hit - 1.04) * 2.8, 0, 1);
+    const ahead = s.objects.find(
+      (o) => !o.used && o.d > s.d && o.d - s.d < 24 && ["P", "X", "H", "K", "R"].includes(o.kind),
+    );
+    let warning = "";
+    if (ahead && !s.airborne && s.rampAt === null) {
+      const a = Rapids.obstacle(ahead, s.time, index);
+      if (ahead.kind === "P" && (a.warning || a.bottom < 2.1))
+        warning = ahead.x > 0 ? "← 左侧避开刺板" : "右侧避开刺板 →";
+      if (ahead.kind === "K" && (a.warning || a.bite > 0.1))
+        warning = ahead.x > 0 ? "鳄鱼突袭！往左躲" : "鳄鱼突袭！往右躲";
+      if (ahead.kind === "H") warning = "两岸有刺　走中间";
+      if (ahead.kind === "X") warning = "注意旋转刺臂";
+      if (ahead.kind === "R") warning = "对准黄台飞过刺辊";
+    }
     text(
       $("hint"),
       !started
         ? s.l.tip || "按住放屁推进　左右拖动转向"
-        : s.lock
-          ? "气用光啦，松手回气"
-          : until > s.time
-            ? msg
-            : s.push
-              ? s.push > 0
-                ? "横流向右　→"
-                : "←　横流向左"
-              : s.time < 3.6
-                ? "吃绿豆补气，攒能量放超级屁"
-                : ready
-                  ? "上划或点闪电释放超级屁"
-                  : s.fuel < 20
-                    ? "松手回气"
-                    : "",
+        : warning
+          ? warning
+          : s.lock
+            ? "气用光啦，松手回气"
+            : until > s.time
+              ? msg
+              : s.push
+                ? s.push > 0
+                  ? "横流向右　→"
+                  : "←　横流向左"
+                : s.time < 3.6
+                  ? "吃绿豆补气，攒能量放超级屁"
+                  : ready
+                    ? "上划或点闪电释放超级屁"
+                    : s.fuel < 20
+                      ? "松手回气"
+                      : "",
     );
   }
   function step(dt) {
@@ -540,7 +556,7 @@
         World.splash(s);
       }
       if (event === "jump") {
-        hint("起飞！");
+        hint("起飞！空中可转向", 0.78);
         sound("pop", 1.45);
       }
       if (event === "bean") sound("pop", 1.26);

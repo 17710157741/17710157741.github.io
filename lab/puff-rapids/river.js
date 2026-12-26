@@ -55,6 +55,17 @@ const Rapids = (() => {
   }
   const slope = (l, d) => (river(l, d + 0.1) - river(l, d - 0.1)) * 5;
   const banks = 5.9;
+  // Configuration shared by the raised ramp, the moving hazards and the renderer.
+  const ramp = {
+    start: -2.1,
+    lip: 1.55,
+    rise: 1.38,
+    velocity: 16.9,
+    gravity: 35,
+    speed: 17.2,
+    longSpeed: 26.4,
+  };
+  const wheel = { y: 4.22, reach: 4.43 };
   function build(index) {
     const l = levels[index],
       objects = [];
@@ -73,6 +84,9 @@ const Rapids = (() => {
           add("t", d + 19, x * 3.48);
           add("b", d + 5, -x * 3.48);
           add("a", d + 15, -x * 3.48);
+        } else if (kind === "B") {
+          add(">", d, x * 1.95);
+          add("R", d + 9);
         } else if (kind === "J") {
           add(">", d, x * 1.95);
           add("o", d + 8, x * 1.7);
@@ -130,6 +144,20 @@ const Rapids = (() => {
             : 0;
       add("b", d - step * 0.46, x);
     }
+    // The three original courses have much wider spacing (up to 23.3 m
+    // to the next hazard). Their ramps carry the rider through the full set.
+    for (const jump of objects.filter((o) => o.kind === ">")) {
+      jump.long = true;
+      for (const o of objects) {
+        const dist = o.d - jump.d;
+        if (dist < 5 || dist > 26) continue;
+        if (o.kind === "p") o.floating = true;
+        if (o.kind === "b") {
+          const t = (dist - ramp.lip) / ramp.longSpeed;
+          o.air = ramp.rise + ramp.velocity * t - 0.5 * ramp.gravity * t * t;
+        }
+      }
+    }
     return objects.sort((a, b) => a.d - b.d);
   }
   function fresh(index) {
@@ -152,6 +180,9 @@ const Rapids = (() => {
       hp: 3,
       hit: 0,
       boost: 0,
+      rampAt: null,
+      airborne: false,
+      longJump: false,
       energy: 0,
       turbo: 0,
       dirt: 0,
@@ -174,6 +205,24 @@ const Rapids = (() => {
   }
   function obstacle(o, time, index) {
     const phase = o.id * 1.42 + time * levels[index].tempo;
+    if (o.kind === "X") return { x: 0, angle: phase * 0.94 };
+    if (o.kind === "R") return { x: o.x, angle: -phase * 2.15 };
+    if (o.kind === "P") {
+      const u = (time + o.id * 0.73) % 4.4;
+      const press = clamp(Math.min((u - 2.27) / 0.32, (4.4 - u) / 0.86), 0, 1);
+      const bottom = 4.35 - 4.23 * press * press;
+      return { x: o.x * 1.55, bottom, warning: u >= 1.43 && u < 2.55 };
+    }
+    if (o.kind === "K") {
+      const u = (time + o.id * 0.49) % 3.8;
+      const bite = clamp(Math.min((u - 1.6) / 0.43, (3.25 - u) / 0.84), 0, 1);
+      return {
+        x: o.x * (4.4 - bite * 2.85),
+        bite,
+        jaw: clamp(Math.min((u - 0.8) * 2.1, (2.21 - u) * 6), 0, 1),
+        warning: u > 0.88 && u < 1.6,
+      };
+    }
     if (o.kind === "g") {
       const elapsed = (time + o.id * 0.83) % 3.6;
       return {
@@ -190,14 +239,42 @@ const Rapids = (() => {
   function collide(o, s) {
     const dx = s.x - river(s.l, o.d),
       z = s.d - o.d;
-    const { x, angle } = obstacle(o, s.time, s.index);
-    if (o.kind === "g")
-      return obstacle(o, s.time, s.index).height > 0.26 && Math.hypot(dx - x, z) < 1.9;
-    if (o.kind === "m") return Math.hypot(dx - x, z) < 2.17;
-    if (o.kind === "o") return Math.hypot(dx - x, z) < 1.86;
-    if (o.kind === "p") return Math.hypot(dx - x, z) < 1.82;
-    if (o.kind === "s") return Math.abs(dx - x) > 1.59 && Math.abs(z) < 1.14;
-    if (o.kind === "w") {
+    const { x, angle, bottom, height, bite } = obstacle(o, s.time, s.index);
+    if (o.kind === "P")
+      return (
+        Math.abs(dx - x) < 4.03 && Math.abs(z) < 1.86 && s.y + 2.01 > bottom && s.y < bottom + 1.86
+      );
+    if (o.kind === "X") {
+      if (Math.abs(z) > 1.21) return false;
+      // Distance between each swept arm and the ring / rider in the wheel plane.
+      for (let j = 0; j < 4; j++) {
+        const a = angle + (j * Math.PI) / 2,
+          c = Math.cos(a),
+          b = Math.sin(a);
+        for (const h of [0.46, 1.35]) {
+          const y = s.y + h - wheel.y,
+            along = clamp(dx * c + y * b, 0, wheel.reach);
+          if (Math.hypot(dx - along * c, y - along * b) < (h < 1 ? 1.31 : 1.05)) return true;
+        }
+      }
+      return false;
+    }
+    if (o.kind === "R")
+      return Math.abs(dx - x) < (o.half || 5.88) + 0.7 && Math.abs(z) < 1.62 && s.y < 1.91;
+    if (o.kind === "H")
+      return Math.abs(z) < 5.85 && Math.abs(s.x - river(s.l, s.d)) > 3.78 && s.y < 1.23;
+    if (o.kind === "K")
+      return bite > 0.16 && Math.abs(z) < 1.61 && Math.abs(dx - x) < 1.94 && s.y < 1.32;
+    if (o.kind === "g") return height > 0.26 && s.y < height * 3.4 && Math.hypot(dx - x, z) < 1.9;
+    if (o.kind === "m") return s.y < 2.65 && Math.hypot(dx - x, z) < 2.17;
+    if (o.kind === "o") return s.y < 1.62 && Math.hypot(dx - x, z) < 1.86;
+    if (o.kind === "p")
+      return (
+        s.y < (o.floating ? 2.3 : 5.76 - Math.sqrt(4.62 ** 2 - x * x) + 1.16) &&
+        Math.hypot(dx - x, z) < 1.82
+      );
+    if (o.kind === "s") return s.y < 1.58 && Math.abs(dx - x) > 1.59 && Math.abs(z) < 1.14;
+    if (o.kind === "w" && s.y < 1.55) {
       const a = Math.cos(angle),
         b = Math.sin(angle);
       const pos = clamp(dx * a + z * b, -3.04, 3.04);
@@ -246,13 +323,19 @@ const Rapids = (() => {
     // Quadratic drag, steerable axial recoil and a weak guiding current.
     const flow = slope(s.l, s.d);
     const side = drive * Math.sin(angle) + 12 * s.steer * Math.min(1, s.v / 5);
-    if (superOn) {
+    if (superOn || s.airborne || s.rampAt !== null) {
       // Follow the bend at high speed while retaining lateral control.
       const target = slope(s.l, s.d + s.v * 0.14) * s.v + s.steer * 12;
       s.dx += (target - s.dx) * (1 - Math.exp(-dt * 7));
     } else s.dx += (side + (flow * s.v - s.dx) * 1.3 - s.dx * 1.13) * dt;
-    s.v += (drive * Math.cos(angle) - 0.135 * s.v * s.v - 0.22 * s.v) * dt;
-    s.v = clamp(s.v, 0, superOn ? 21 : s.boost ? 20 : Math.max(14, s.v - 9 * dt));
+    if (s.airborne || s.rampAt !== null) {
+      // The launch belt supplies momentum even if the player releases the screen.
+      // No water drag in flight. Limit range so the next ramp can still be caught.
+      s.v = s.airborne && s.longJump ? ramp.longSpeed : superOn ? 18.5 : ramp.speed;
+    } else {
+      s.v += (drive * Math.cos(angle) - 0.135 * s.v * s.v - 0.22 * s.v) * dt;
+      s.v = clamp(s.v, 0, superOn ? 21 : s.boost ? 20 : Math.max(14, s.v - 9 * dt));
+    }
     s.push = 0;
     if (s.y < 0.3 && s.l.sections) {
       for (const o of s.objects) {
@@ -284,17 +367,30 @@ const Rapids = (() => {
       s.x = river(s.l, s.d) + (banks - 1.08) * side;
       const impact = (s.dx - flow * s.v) * side;
       if (impact > 2.6) {
-        s.v *= 0.76;
+        if (!s.airborne) s.v *= 0.76;
         s.events.push("bank");
       }
       s.dx = flow * s.v - side * Math.max(1.25, impact * 0.44);
     }
-    if (s.y > 0 || s.vy > 0) {
-      s.vy -= 22 * dt;
-      s.y += s.vy * dt;
+    if (s.rampAt !== null) {
+      const offset = s.d - s.rampAt;
+      s.y = ramp.rise * clamp((offset - ramp.start) / (ramp.lip - ramp.start), 0, 1);
+      if (offset >= ramp.lip) {
+        s.airborne = true;
+        s.rampAt = null;
+        s.vy = ramp.velocity;
+        s.boost = 1.04;
+        s.events.push("jump");
+      }
+    } else if (s.y > 0 || s.vy > 0) {
+      const gravity = s.airborne ? ramp.gravity : 22;
+      s.y += (s.vy - gravity * dt * 0.5) * dt;
+      s.vy -= gravity * dt;
       if (s.y <= 0) {
-        s.y = 0;
-        s.vy = 0;
+        s.y = s.vy = 0;
+        if (s.longJump) s.v = Math.min(s.v, superOn ? 21 : 17.2);
+        s.airborne = false;
+        s.longJump = false;
         s.events.push("land");
       }
     }
@@ -315,7 +411,7 @@ const Rapids = (() => {
         }
         continue;
       }
-      if (o.used || o.d < s.d - 5 || o.d > s.d + 5) continue;
+      if (o.used || o.d < s.d - 6 || o.d > s.d + 5) continue;
       const dx = s.x - river(s.l, o.d) - o.x,
         dz = s.d - o.d;
       if (o.kind === "!" && dz >= 0) {
@@ -335,21 +431,32 @@ const Rapids = (() => {
         s.riding = 0.81;
         s.fuel = Math.min(100, s.fuel + 16);
         s.events.push("surf");
-      } else if (o.kind === "b" && Math.hypot(dx, dz) < 1.57 && s.y < 1.6) {
+      } else if (
+        o.kind === "b" &&
+        Math.hypot(dx, dz) < 1.57 &&
+        (o.air ? Math.abs(s.y - o.air) < 1.65 : s.y < 1.6)
+      ) {
         s.beans++;
         charge(s, 18);
         s.fuel = Math.min(100, s.fuel + 27);
         o.used = true;
         s.events.push("bean");
-      } else if (o.kind === ">" && Math.abs(dx) < 2.13 && Math.abs(dz) < 1.28 && s.y < 0.3) {
-        s.boost = 1.05;
-        s.v = Math.max(s.v, 19);
-        s.vy = 9.8;
+      } else if (
+        o.kind === ">" &&
+        Math.abs(dx) < 2.18 &&
+        dz >= ramp.start &&
+        dz <= ramp.lip &&
+        !s.airborne &&
+        s.y < 0.3 &&
+        s.rampAt === null
+      ) {
+        s.rampAt = o.d;
+        s.longJump = !!o.long;
         s.fuel = 100;
+        s.v = Math.max(s.v, ramp.speed);
         o.used = true;
-        s.events.push("jump");
       } else if (o.kind === "m") {
-        if (s.y < 1.6 && collide(o, s)) {
+        if (collide(o, s)) {
           o.used = true;
           s.dirt = dirtDuration;
           s.stainSide = dx > 0 ? -1 : 1;
@@ -357,8 +464,12 @@ const Rapids = (() => {
           s.splashes++;
           s.events.push("mess");
         }
-      } else if (s.hit === 0 && s.y < 1.08 && collide(o, s)) {
+      } else if (s.hit === 0 && collide(o, s)) {
         s.riding = 0;
+        s.airborne = false;
+        s.longJump = false;
+        s.rampAt = null;
+        s.boost = 0;
         s.hp--;
         s.hits++;
         s.hit = 1.38;
@@ -398,6 +509,8 @@ const Rapids = (() => {
   return {
     levels,
     regions,
+    ramp,
+    wheel,
     elapsedTime,
     river,
     slope,

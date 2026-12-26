@@ -603,3 +603,189 @@ h1 em {
     padding: 4px 10px;
   }
 }
+
+body[data-region="1"] {
+  background: linear-gradient(160deg, #5284eb, #9afcfe 38%, #e0f6ff 49%, #148fe6);
+}
+body[data-region="2"] {
+  background: linear-gradient(#fb7469, #ffe58b 42%, #00a4ac);
+}
+body[data-region="3"] {
+  background: radial-gradient(ellipse at 60% 48%, #9883fb, #432984 49%, #171c58);
+}
+body[data-region="4"] {
+  background: linear-gradient(#772863, #ff935e 38%, #ffd17f 50%, #127899);
+}
+.links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+.links button {
+  padding: 4px 11px;
+  font-size: clamp(13px, 3.8vw, 16px);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+#atlas {
+  border-radius: 16px;
+  background: #043660d9;
+  border: 1px solid #ffffff99;
+  color: #ffdf53;
+}
+#mission {
+  position: absolute;
+  top: calc(var(--top) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #fff4af;
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: #08254cd6;
+  font-size: 12px;
+  pointer-events: none;
+}
+#hint {
+  max-width: 94%;
+  text-align: center;
+  white-space: normal;
+  width: max-content;
+}
+#card.atlas {
+  position: relative;
+  width: min(94vw, 440px);
+  max-height: 88%;
+  padding: 0 12px 14px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.atlas header {
+  position: sticky;
+  top: 0;
+  background: #113f71;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+  padding: 10px 0 9px;
+  border-bottom: 1px solid #87d9ff55;
+}
+.atlas header b {
+  font-size: clamp(16px, 5vw, 22px);
+}
+.atlas header span {
+  font-size: clamp(11px, 3.5vw, 14px);
+  color: var(--gold);
+}
+.atlas header button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 25px;
+  background: #08274c;
+}
+.area0 {
+  --h: #99ed62;
+}
+.area1 {
+  --h: #74e9ff;
+}
+.area2 {
+  --h: #ffc455;
+}
+.area3 {
+  --h: #f2a4ff;
+}
+.area4 {
+  --h: #ff9263;
+}
+.area h3 {
+  margin: 13px 5px 6px;
+  font-size: 14px;
+  color: var(--h);
+  text-align: left;
+  letter-spacing: 0.15em;
+}
+.route {
+  display: grid;
+  grid-template-columns: 32px 1.3fr 1fr 1fr;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 5px;
+  background: #081d4180;
+  border: 1.5px solid transparent;
+  border-radius: 14px;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: clamp(14px, 4vw, 16px);
+}
+.route.selected {
+  border-color: var(--gold);
+  background: #23548f;
+}
+.route:hover {
+  background: #1b5083;
+}
+.route em {
+  font-size: 15px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  background: var(--h);
+  color: #08294b;
+  border-radius: 11px;
+}
+.route .rank {
+  color: #ffdc43;
+  text-align: right;
+  white-space: nowrap;
+}
+.route small {
+  font-size: 11px;
+  display: block;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.route svg {
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke: var(--h);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-height: 570px) {
+  #mission {
+    top: calc(var(--top) + 49px);
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+  #game:has(#mission:not([hidden])) #hint.upper {
+    top: calc(var(--top) + 76px);
+  }
+}
+@media (min-height: 571px) {
+  #game:has(#mission:not([hidden])) #hint.upper {
+    top: calc(var(--top) + 95px);
+  }
+}
+@media (max-width: 350px) {
+  .route {
+    padding: 7px;
+    gap: 4px;
+    grid-template-columns: 30px 1.45fr 1fr 1fr;
+  }
+}
+#mission.fork {
+  color: #fff;
+  background: #082d55ee;
+  border: 1.5px solid #ffdc39;
+  font-size: clamp(13px, 3.8vw, 16px);
+  letter-spacing: 0.04em;
+}

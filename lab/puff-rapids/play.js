@@ -42,7 +42,7 @@
   const clips = ["puff", "super", "splat", "splash", "pop"];
   // Start loading at the menu so the first gesture can also be the first blast.
   const bytes = clips.map((n) =>
-    fetch(window.embedded?.[n] || n + ".wav?v=020")
+    fetch(window.embedded?.[n] || n + ".wav?v=030")
       .then((r) => (r.ok ? r.arrayBuffer() : null))
       .catch(() => null),
   );
@@ -108,7 +108,8 @@
     if (el.textContent !== val) el.textContent = val;
   }
   function time(t) {
-    return Math.floor(t / 60) + ":" + (t % 60).toFixed(2).padStart(5, "0");
+    const centis = Math.round(t * 100);
+    return Math.floor(centis / 6000) + ":" + ((centis % 6000) / 100).toFixed(2).padStart(5, "0");
   }
   function clear() {
     keys.clear();
@@ -125,12 +126,13 @@
     $("home").hidden = false;
     $("game").hidden = $("modal").hidden = true;
     const r = records[index];
-    text($("level"), "0" + (index + 1) + "　" + s.l.name);
+    text($("atlas"), "全部水道 · " + levels.length);
+    text($("level"), String(index + 1).padStart(2, "0") + "　" + s.l.name);
     text(
       $("best"),
       r
         ? "★".repeat(r.stars) + "　最佳 " + time(r.best)
-        : s.l.len + " 米　·　" + ["轻松", "进阶", "挑战"][index],
+        : s.l.len + " 米　·　" + (["轻松", "进阶", "挑战"][index] || Rapids.regions[s.l.region]),
     );
   }
   function hint(str, duration = 1.1) {
@@ -147,15 +149,21 @@
     $("home").hidden = $("modal").hidden = true;
     $("game").hidden = false;
     $("hp").innerHTML = icon("heart").repeat(3);
-    s.objects
-      .filter((o) => o.kind === "!")
-      .forEach(
-        (o, i) => ($("progress").querySelectorAll("i")[i].style.left = (o.d / s.l.len) * 100 + "%"),
-      );
+    $("progress")
+      .querySelectorAll("i")
+      .forEach((i) => i.remove());
+    for (const o of s.objects)
+      if (o.kind === "!") {
+        const mark = document.createElement("i");
+        mark.style.left = (o.d / s.l.len) * 100 + "%";
+        $("progress").append(mark);
+      }
+    $("mission").hidden = !s.l.sections;
     paint();
     sound("pop");
   }
   function dialog(title, content, items) {
+    $("card").classList.remove("atlas");
     $("modal").hidden = false;
     $("card").innerHTML =
       "<h2>" +
@@ -178,7 +186,8 @@
         r = records[index];
       records[index] = {
         stars: Math.max(n, r?.stars || 0),
-        best: Math.min(r?.best || Infinity, s.time),
+        best: Math.min(r?.best || Infinity, Rapids.elapsedTime(s)),
+        clocks: Math.max(s.clocks, r?.clocks || 0),
       };
       save();
       dialog(
@@ -189,7 +198,8 @@
           "</div><p>" +
           s.l.name +
           "　" +
-          time(s.time) +
+          time(Rapids.elapsedTime(s)) +
+          (s.l.sections ? "<br>时钟气球 " + s.clocks + "/3　已减 " + 2 * s.clocks + " 秒" : "") +
           "<br>吃豆 " +
           s.beans +
           "　碰撞 " +
@@ -204,9 +214,9 @@
           " 秒内完成各得一星</small>",
         [
           [
-            index === 2 ? "再游椰风浅湾" : "下一条水道",
+            index === levels.length - 1 ? "再游椰风浅湾" : "下一条水道",
             () => {
-              index = (index + 1) % 3;
+              index = (index + 1) % levels.length;
               save();
               start();
             },
@@ -250,7 +260,9 @@
         s.l.name +
         " · " +
         Math.floor(s.d) +
-        " 米</p><p>按住放屁，左右拖动转向<br>吃豆蓄能，满能量上划放超级屁</p>",
+        " 米</p>" +
+        (s.l.tip ? "<small>" + s.l.tip + "</small>" : "") +
+        "<p>按住放屁，左右拖动转向<br>吃豆蓄能，满能量上划放超级屁</p>",
       [
         ["继续漂流", resume],
         ["重新开始", () => start()],
@@ -261,7 +273,7 @@
   $("guide").onclick = () =>
     dialog(
       "漂流指南",
-      '<div class="guide"><p><b>按住放屁</b>　向后喷气，泳圈向前冲。左右拖动转向，轻点可短喷。</p><p><b>松手回气</b>　滑行回气。绿豆能补气，黄色跳台可以飞越障碍。</p><p><b>超级屁</b>　前进和吃豆都能蓄能，攒满后向上划或点右下角按钮，连续喷射 2.5 秒。</p><p><b>小心便便</b>　撞上会糊屏，影响零碰撞评分。红色障碍扣一颗心，绿色补给门回血并存下进度。</p><p>电脑用空格喷气，A / D 转向，Shift 放超级屁，Esc 暂停。</p></div>',
+      '<div class="guide"><p><b>按住放屁</b>　向后喷气，泳圈向前冲。左右拖动转向，轻点可短喷。</p><p><b>松手回气</b>　滑行回气。绿豆能补气，黄色跳台可以飞越障碍。</p><p><b>超级屁</b>　前进和吃豆都能蓄能，攒满后向上划或点右下角按钮，连续喷射 2.5 秒。</p><p><b>小心便便</b>　撞上会糊屏，影响零碰撞评分。红色障碍扣一颗心，绿色补给门回血并存下进度。</p><p><b>第 4 关起</b>　每关有 3 个时钟气球，每个减 2 秒。蓝色冲浪带加速，分流岛两侧都能走。横向白箭头会推着你走，逆向拖动可抵消。</p><p><b>水上机关</b>　红圈水柱冒泡后会喷发，避开或等它落下。紫色漩涡会拖慢泳圈，超级屁能冲破吸力。</p><p>电脑用空格喷气，A / D 转向，Shift 放超级屁，Esc 暂停。</p></div>',
       [
         [
           "知道了",
@@ -271,6 +283,71 @@
         ],
       ],
     );
+  function courseMap() {
+    const total = levels.reduce((n, _, i) => n + (records[i]?.stars || 0), 0);
+    const clocks = levels.reduce((n, _, i) => n + (records[i]?.clocks || 0), 0);
+    const card = $("card");
+    dialog("水道地图", "", []);
+    card.classList.add("atlas");
+    card.innerHTML =
+      "<header><b>水道地图</b><span>★ " +
+      total +
+      "/" +
+      levels.length * 3 +
+      "　时钟 " +
+      clocks +
+      "/" +
+      levels.filter((l) => l.sections).length * 3 +
+      '</span><button aria-label="关闭地图">×</button></header>';
+    card.querySelector("button").onclick = () => {
+      $("modal").hidden = true;
+    };
+    Rapids.regions.forEach((name, region) => {
+      const section = document.createElement("div");
+      section.className = "area area" + region;
+      section.innerHTML = "<h3>" + name + "</h3>";
+      levels.forEach((l, i) => {
+        if (l.region !== region) return;
+        const row = document.createElement("button"),
+          r = records[i],
+          n = r?.stars || 0;
+        row.className = "route" + (index === i ? " selected" : "");
+        const points = Array.from(
+          { length: 64 },
+          (_, k) =>
+            (k * 1.1).toFixed(1) + "," + (15 + 1.23 * Rapids.river(l, (k * l.len) / 63)).toFixed(1),
+        ).join(" ");
+        row.innerHTML =
+          "<em>" +
+          String(i + 1).padStart(2, "0") +
+          "</em><span>" +
+          l.name +
+          "<small>" +
+          l.len +
+          " m · " +
+          l.par +
+          ' 秒</small></span><svg viewBox="-3 0 76 30"><polyline points="' +
+          points +
+          '"/></svg><span class="rank">' +
+          "★".repeat(n) +
+          "☆".repeat(3 - n) +
+          "<small>" +
+          (l.sections ? "时钟 " + (r?.clocks || 0) + "/3" : r ? time(r.best) : "未通关") +
+          "</small></span>";
+        row.onclick = () => {
+          home(i);
+          sound("pop");
+        };
+        section.append(row);
+      });
+      card.append(section);
+    });
+    card.scrollTop = Math.max(
+      0,
+      card.querySelector(".selected").offsetTop - card.clientHeight * 0.46,
+    );
+  }
+  $("atlas").onclick = courseMap;
   $("prev").onclick = () => home(index - 1);
   $("next").onclick = () => home(index + 1);
   $("start").onclick = () => start();
@@ -337,7 +414,8 @@
   window.onkeydown = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === "Escape" && !e.repeat) {
-      if (mode === "pause") resume();
+      if (mode === "home" && !$("modal").hidden) $("modal").hidden = true;
+      else if (mode === "pause") resume();
       else pause();
       return;
     }
@@ -384,25 +462,41 @@
     $("fill").style.width = s.fuel + "%";
     $("fill").style.background = s.lock || s.fuel < 20 ? "#ff9251" : "";
     text($("power"), s.lock ? "回气中" : Math.round(s.fuel) + "%");
-    text($("clock"), time(s.time));
+    text($("clock"), time(Rapids.elapsedTime(s)));
+    if (s.l.sections) {
+      const fork = s.objects.find((o) => o.kind === "island" && o.d - s.d < 43 && o.d - s.d > 12);
+      $("mission").classList.toggle("fork", !!fork);
+      text(
+        $("mission"),
+        fork
+          ? fork.dir < 0
+            ? "← 抢时钟　┃　冲浪加速 →"
+            : "← 冲浪加速　┃　抢时钟 →"
+          : s.l.name + "　·　时钟 " + s.clocks + "/3　·　目标 " + s.l.par + " 秒",
+      );
+    }
     text($("score"), String(s.beans));
     Array.from($("hp").children).forEach((el, i) => el.classList.toggle("gone", i >= s.hp));
     $("flash").style.opacity = clamp((s.hit - 1.04) * 2.8, 0, 1);
     text(
       $("hint"),
       !started
-        ? "按住放屁推进　左右拖动转向"
+        ? s.l.tip || "按住放屁推进　左右拖动转向"
         : s.lock
           ? "气用光啦，松手回气"
           : until > s.time
             ? msg
-            : s.time < 3.6
-              ? "吃绿豆补气，攒能量放超级屁"
-              : ready
-                ? "上划或点闪电释放超级屁"
-                : s.fuel < 20
-                  ? "松手回气"
-                  : "",
+            : s.push
+              ? s.push > 0
+                ? "横流向右　→"
+                : "←　横流向左"
+              : s.time < 3.6
+                ? "吃绿豆补气，攒能量放超级屁"
+                : ready
+                  ? "上划或点闪电释放超级屁"
+                  : s.fuel < 20
+                    ? "松手回气"
+                    : "",
     );
   }
   function step(dt) {
@@ -421,6 +515,18 @@
     }
     tapped -= dt;
     for (const event of s.events) {
+      if (event === "clock") {
+        sound("pop", 1.82, 0.76);
+        hint("时钟气球　−2 秒", 1);
+      }
+      if (event === "surf") {
+        sound("splash", 1.3, 0.55);
+        hint("冲浪加速！", 0.85);
+      }
+      if (event === "eddy") {
+        sound("splash", 0.65, 0.5);
+        hint("卷入漩涡！", 0.84);
+      }
       if (event === "charged") {
         sound("pop", 1.58, 0.67);
         hint("蓄满啦！上划或点闪电", 1.2);

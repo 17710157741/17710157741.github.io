@@ -331,9 +331,71 @@ const World = (() => {
       ball(g, lemon, x, y + 0.82, z + 0.093, 0.166, 0.166, 0.166, 7);
     }
   }
+  // Each region has its own skyline, shoreline and river palette.
+  const biomes = [
+    null,
+    [0x68bbdf, 0xeaffff, 0x679fd2, 0xecfcff, 0xd4efff, 0x188cbe, 0x65eaff],
+    [0xd26837, 0xffac20, 0xa54436, 0xff7629, 0xffdb9e, 0x148797, 0x74edba],
+    [0x52519a, 0x7667d9, 0x303076, 0xdb59fc, 0x8687e5, 0x1440ac, 0x22efe3],
+    [0x5d4460, 0x302336, 0x59344b, 0xff6023, 0xffb572, 0x0e657c, 0x58dad0],
+  ];
+  function landmark(g, x, y, z, area, side) {
+    const h = 1.6 + rand() * 2.2;
+    if (area === 1) {
+      tube(g, 0x195d70, x, y + h * 0.33, z, 0.18, h * 0.75);
+      for (let j = 0; j < 3; j++) {
+        tube(g, 0x278aaa, x, y + h * (0.38 + j * 0.22), z, h * (0.36 - j * 0.055), h * 0.51, 0, 8);
+        tube(g, 0xe9fbff, x, y + h * (0.46 + j * 0.22), z, h * (0.31 - j * 0.05), h * 0.43, 0, 8);
+      }
+    } else if (area === 2) {
+      tube(g, 0x72393b, x, y + h * 0.37, z, 0.22, h * 0.88);
+      for (let i = 0; i < 5; i++)
+        ball(
+          g,
+          [0xf54822, 0xff7814, 0xffbf22][i % 3],
+          x + Math.cos(i * 2) * 0.86,
+          y + h * 0.81 + i * 0.27,
+          z + Math.sin(i * 2) * 0.82,
+          1.34,
+          0.9,
+          1.32,
+          8,
+        );
+      const ox = x - side * 1.52;
+      rod(g, dark, [x, y + h * 0.69, z], [ox, y + h * 0.69, z], 0.05);
+      ball(g, red, ox, y + h * 0.69 - 0.56, z, 0.42, 0.57, 0.42);
+      for (const dy of [-1.06, -0.1]) tube(g, lemon, ox, y + h * 0.69 + dy, z, 0.29, 0.12);
+      tube(g, red, ox, y + h * 0.69 - 1.3, z, 0.06, 0.42);
+    } else if (area === 3) {
+      const col = rand() < 0.52 ? 0xff47b7 : 0x32efed;
+      tube(g, 0xe6c6ff, x, y + h * 0.41, z, 0.35, h * 0.88, 0.72, 10);
+      ball(g, col, x, y + h * 0.84, z, 1.58, 0.85, 1.58);
+      ring(g, 0xfef1ff, x, y + h * 0.8, z, 1.5, 0.087);
+      for (let a = 0; a < 6; a++)
+        ball(
+          g,
+          ivory,
+          x + Math.sin(a * 1.05) * 1.24,
+          y + h * 0.84 + 0.49,
+          z + Math.cos(a * 1.05) * 1.24,
+          0.21,
+          0.16,
+          0.21,
+          7,
+        );
+    } else {
+      for (let j = -1; j < 2; j++) {
+        const a = h * (0.55 + rand() * 0.65);
+        tube(g, 0x412b46, x, y + a * 0.5, z + j * 0.96, 0.79, a, 0.8, 6);
+        tube(g, 0xff5616, x, y + a, z + j * 0.96, 0.64, 0.19, 1, 6);
+        ball(g, lemon, x, y + a + 0.55 + rand(), z + j * 0.96, 0.12, 0.19, 0.12, 6);
+      }
+    }
+  }
   function terrain(start, end, index) {
     const g = group(root),
-      ground = [0xffb464, 0xff8877, 0x70ccab][index];
+      palette = biomes[level.region],
+      ground = palette?.[0] ?? [0xffb464, 0xff8877, 0x70ccab][index];
     for (let s of [-1, 1]) {
       for (let d = start; d < end; d += 2) {
         const point = (d, a) => [river(level, d) + s * a, -d];
@@ -345,21 +407,44 @@ const World = (() => {
         const ridge = group(g, (x1 + x2) / 2, 0.05, z);
         ridge.rotation.y = angle;
         box(ridge, ground, s * 4.85, -0.59, 0, 10.28, 1.72, len + 1.6);
-        box(ridge, 0xffdf8f, s * 0.43, 0.21, 0, 1.37, 0.56, len + 0.38);
+        box(ridge, palette?.[1] ?? 0xffdf8f, s * 0.43, 0.21, 0, 1.37, 0.56, len + 0.38);
         rod(g, d % 4 ? ivory : 0xff593f, [x1, 0.45, z1], [x2, 0.45, z2], 0.247, 1, 10);
         if (d % 4 === 0) {
           const h = 1.2 + rand() * 2.75;
           tube(g, ground, x + s * 5, h * 0.25, z, 3.54, h, 1, 8);
-          tube(g, index === 1 ? 0xffc241 : 0x83d830, x + s * 5, h * 0.75, z, 3.69, 0.49, 0.96, 8);
-          if (rand() < 0.64)
-            palm(g, x + s * 3, h * 0.75, z, 0.63 + rand() * 0.63, -s * (0.47 + rand() * 1.4));
-          bush(g, x + s * 1.4, 0.51, z);
+          tube(
+            g,
+            palette?.[1] ?? (index === 1 ? 0xffc241 : 0x83d830),
+            x + s * 5,
+            h * 0.75,
+            z,
+            3.69,
+            0.49,
+            0.96,
+            8,
+          );
+          if (palette) landmark(g, x + s * 3, h * 0.75, z, level.region, s);
+          else {
+            if (rand() < 0.64)
+              palm(g, x + s * 3, h * 0.75, z, 0.63 + rand() * 0.63, -s * (0.47 + rand() * 1.4));
+            bush(g, x + s * 1.4, 0.51, z);
+          }
           const hill = 2.6 + rand() * 6.4;
-          tube(g, index === 2 ? 0x289e90 : 0xff9461, x + s * 12, hill * 0.38, z, 5, hill, 0.77, 9);
-          ball(g, 0x34bf6b, x + s * 12, hill * 0.87, z, 4.14, 1.2, 4.14, 9);
-          if (rand() < 0.52) bush(g, x + s * 0.95, 0.48, z - 1.6);
+          tube(
+            g,
+            palette?.[2] ?? (index === 2 ? 0x289e90 : 0xff9461),
+            x + s * 12,
+            hill * 0.38,
+            z,
+            5,
+            hill,
+            0.77,
+            9,
+          );
+          ball(g, palette?.[3] ?? 0x34bf6b, x + s * 12, hill * 0.87, z, 4.14, 1.2, 4.14, 9);
+          if (!palette && rand() < 0.52) bush(g, x + s * 0.95, 0.48, z - 1.6);
         } else if (rand() < 0.43) {
-          ball(g, 0xffe6ac, x + s * 0.88, 0.58, z, 0.63, 0.49, 0.46, 7);
+          ball(g, palette?.[1] ?? 0xffe6ac, x + s * 0.88, 0.58, z, 0.63, 0.49, 0.46, 7);
         }
       }
     }
@@ -386,20 +471,26 @@ const World = (() => {
     geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     geo.setIndex(indices);
     geo.userData.baked = true;
+    const palette = biomes[level.region];
+    const rgb = (hex) => new T.Color(hex).convertLinearToSRGB();
     const shader = new T.ShaderMaterial({
-      uniforms: { clock: { value: 0 }, tint: { value: level.seed === 699 ? 1 : 0 } },
+      uniforms: {
+        clock: { value: 0 },
+        deep: { value: rgb(palette?.[5] ?? (level.seed === 699 ? 0x05b0c2 : 0x04a3e6)) },
+        shallow: { value: rgb(palette?.[6] ?? 0x2eebe3) },
+        haze: { value: rgb(palette?.[4] ?? 0xcaf0fa) },
+      },
       vertexShader: `varying vec2 p;varying float dist; void main(){p=uv;vec4 a=modelViewMatrix*vec4(position,1.);dist=-a.z;gl_Position=projectionMatrix*a;}`,
       fragmentShader: `
- uniform float clock;uniform float tint;varying vec2 p;varying float dist;
+ uniform float clock;uniform vec3 deep,shallow,haze;varying vec2 p;varying float dist;
  void main(){
  float x=p.x,y=p.y,t=clock;
  float f=sin(y*4.1+t*1.4+sin(x*2.65-y*.74))+sin(x*3.6+.7*t+sin(y*3.2))+sin(7.*y+t+sin(2.6*x));
  float k=abs(x)+.066*f;
- vec3 deep=mix(vec3(.015,.64,.90),vec3(.02,.69,.76),tint);
- vec3 col=mix(deep,vec3(.18,.92,.89),smoothstep(.2,6.1,k)*.89+.08*sin(.63*y+1.9*x+t)+.042*f);
+ vec3 col=mix(deep,shallow,smoothstep(.2,6.1,k)*.89+.08*sin(.63*y+1.9*x+t)+.042*f);
  col+=.115*(1.-smoothstep(.02,.16,abs(f-.3)))*smoothstep(.1,.76,sin(.73*y-1.2*x+t));
  col=mix(col,vec3(.86,1.,1.),smoothstep(2.39,2.8,f)*.92+smoothstep(5.62,5.83,k)*.9);
- gl_FragColor=vec4(mix(col,vec3(.79,.94,.98),smoothstep(18.,68.,dist)),1.);
+ gl_FragColor=vec4(mix(col,haze,smoothstep(18.,68.,dist)),1.);
  }`,
     });
     water = mesh(root, geo, shader, 0, 0, 0);
@@ -500,6 +591,91 @@ const World = (() => {
     const g = group(root, river(level, o.d), 0, -o.d),
       m = group(g);
     const k = o.kind;
+    if (k === "t") {
+      ball(m, 0xff8822, 0, 0, 0, 0.79, 0.85, 0.66, 18);
+      ring(m, lemon, 0, 0, 0.48, 0.64, 0.095).rotation.x = 0;
+      ball(m, ivory, 0, 0, 0.53, 0.6, 0.6, 0.17, 16);
+      box(m, dark, 0, 0.16, 0.71, 0.084, 0.37, 0.05);
+      box(m, dark, 0.124, -0.072, 0.705, 0.34, 0.075, 0.05).rotation.z = -0.49;
+      ball(m, red, 0, 0, 0.74, 0.075);
+      tube(m, 0xf5472b, 0, -0.89, 0, 0.14, 0.23, 0.22);
+      tube(m, ivory, 0, -1.26, 0, 0.025, 0.59);
+      ball(m, 0xffffff, -0.33, 0.6, 0.35, 0.12, 0.075, 0.07);
+    } else if (k === "a") {
+      box(m, 0x005987, 0, 0.07, 0, 3.35, 0.17, 4.7);
+      box(m, 0x00d6ee, 0, 0.18, 0, 3.09, 0.08, 4.52);
+      for (const side of [-1, 1]) {
+        box(m, mint, side * 1.53, 0.225, 0, 0.14, 0.11, 4.5);
+        for (let i = -1; i <= 1; i++)
+          box(m, ivory, side * 0.59, 0.25, i * 1.23, 1.52, 0.07, 0.39).rotation.y = -side * 0.55;
+      }
+    } else if (k === "current") {
+      for (let j = -5; j <= 5; j += 2) {
+        const x = river(level, o.d + j) - river(level, o.d);
+        for (let i = -2; i <= 2; i++)
+          for (const side of [-1, 1]) {
+            box(m, 0x147fc1, x + i * 2, 0.035, -j + side * 0.4, 0.26, 0.046, 1.14).rotation.y =
+              -o.dir * side * 0.73;
+            box(m, ivory, x + i * 2, 0.07, -j + side * 0.4, 0.2, 0.04, 1.08).rotation.y =
+              -o.dir * side * 0.73;
+          }
+      }
+    } else if (k === "v") {
+      tube(m, 0x5c31b9, 0, 0.022, 0, 2.52, 0.06, 1, 32);
+      tube(m, 0x331269, 0, 0.06, 0, 1.35, 0.04, 1, 28);
+      for (let i = 0; i < 34; i++) {
+        const a = i * 0.34,
+          r = 0.35 + 0.064 * i;
+        box(
+          m,
+          i % 3 ? 0xf6cfff : 0xcb7dff,
+          r * Math.sin(a),
+          0.112,
+          r * Math.cos(a),
+          r * 0.37,
+          0.07,
+          0.145,
+        ).rotation.y = a - 0.14;
+      }
+      ring(m, 0x8841f8, 0, 0.05, 0, 2.53, 0.125);
+    } else if (k === "g") {
+      const base = group(g, o.x);
+      tube(base, 0x102e5d, 0, 0.06, 0, 1.08, 0.17);
+      ring(base, red, 0, 0.22, 0, 1.06, 0.16);
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        box(base, lemon, 1.07 * Math.sin(a), 0.36, 1.07 * Math.cos(a), 0.3, 0.09, 0.21).rotation.y =
+          a;
+      }
+      bake(base);
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4,
+          h = 2.1 + 0.77 * Math.sin(3 * i);
+        const x = 0.65 * Math.sin(a),
+          z = 0.65 * Math.cos(a);
+        tube(m, 0x82e8ff, x, h / 2, z, 0.24, h, 0.55, 7);
+        ball(m, ivory, x, h, z, 0.24, 0.31, 0.24, 7);
+        ball(m, 0x9befff, x * 1.25, h + 0.6, z * 1.25, 0.13, 0.16, 0.13, 7);
+      }
+      tube(m, 0x21c1ff, 0, 1.6, 0, 0.66, 3.2, 0.69);
+      ball(m, 0xebffff, 0, 3.19, 0, 0.54, 0.32, 0.54);
+    } else if (k === "island") {
+      const at = (z) => river(level, o.d - z) - river(level, o.d);
+      for (let i = -11; i <= 11; i++) {
+        tube(m, 0xad6d43, at(i), 0.18, i, 1.16, 0.62, 0.97, 10);
+        tube(m, 0x75cd3a, at(i), 0.55, i, 1.14, 0.2, 1, 10);
+        if (i % 4 === 0) {
+          ball(m, 0x259764, at(i), 0.69, i, 0.78, 0.57, 0.72, 8);
+          ball(m, 0x9eee2c, at(i) + 0.33, 0.88, i, 0.47, 0.42, 0.49, 8);
+        }
+      }
+      tube(m, blue, at(11), 1.26, 11, 0.12, 1.87);
+      box(m, 0x09365c, at(11), 2.04, 11, 2.32, 1.05, 0.23);
+      for (const side of [-1, 1])
+        for (const k of [-1, 1])
+          box(m, lemon, at(11) + side * 0.65, 2.04 + k * 0.16, 11.15, 0.62, 0.14, 0.09).rotation.z =
+            -side * k * 0.62;
+    }
     if (k === "!") arch(m, false);
     if (k === "b") {
       // Two overlapping lobes form a glossy, curved gas bean.
@@ -591,7 +767,15 @@ const World = (() => {
     seed = level.seed;
     parts = [];
     document.body.dataset.level = s.index;
-    scene.fog = new T.Fog([0xb4e9fb, 0xffe6d4, 0xc0ebe5][s.index], 15, 64);
+    document.body.dataset.region = level.region;
+    clouds.children[0].material.color.setHex(
+      [0xffffff, 0xf6ffff, 0xffedc9, 0x7761bc, 0xffb889][level.region],
+    );
+    scene.fog = new T.Fog(
+      biomes[level.region]?.[4] ?? [0xb4e9fb, 0xffe6d4, 0xc0ebe5][s.index],
+      15,
+      64,
+    );
     makeWater();
     for (let i = -20; i < level.len + 36; i += 20) terrain(i, i + 20, s.index);
     items = s.objects.map(prop);
@@ -758,12 +942,20 @@ const World = (() => {
         { g, m, cord } = items[i];
       g.visible =
         o.d - d < 58 &&
-        o.d - d > (home ? -10 : -2.4) &&
-        (!o.used || o.kind === "!" || o.kind === ">");
+        o.d - d > (o.kind === "island" ? -16 : o.kind === "current" ? -9 : home ? -10 : -2.4) &&
+        (!o.used || ["!", ">", "island", "a", "g"].includes(o.kind));
       if (!g.visible) continue;
       const a = obstacle(o, home ? t : s.time, s.index);
       m.position.x = a.x;
-      if (o.kind === "b") {
+      if (o.kind === "g") {
+        m.position.y = 0.23;
+        m.scale.y = a.height || (a.warning ? 0.19 + 0.08 * Math.sin(t * 21) : 0.014);
+      } else if (o.kind === "v") m.rotation.y = t * 2.7;
+      else if (o.kind === "current") m.position.x = (((t * 1.65) % 1) - 0.5) * 0.8 * o.dir;
+      else if (o.kind === "t") {
+        m.position.y = 1.55 + 0.16 * Math.sin(3 * t + o.id);
+        m.rotation.z = 0.14 * Math.sin(t * 2);
+      } else if (o.kind === "b") {
         m.position.y = 1 + 0.13 * Math.sin(t * 3 + o.id);
         m.rotation.y = t * 1.9 + o.id;
       } else if (o.kind === "m") {
@@ -786,6 +978,8 @@ const World = (() => {
     boat.rotation.x = home
       ? 0.027 * Math.cos(t * 2)
       : 0.072 * speed + s.vy * 0.031 + (s.thrust ? 0.036 * Math.sin(t * 22) : 0);
+    if (s.eddy) boat.rotation.y += s.eddy * 0.67 * Math.sin(14 * t);
+    if (s.push) boat.rotation.z += s.push * 0.13;
     if (s.hit > 0) boat.rotation.z += 0.34 * Math.sin(16 * s.hit) * Math.pow(s.hit / 1.38, 4);
     boat.visible = true;
     body.rotation.x = home ? 0 : -0.07 * speed - (s.thrust ? 0.16 : 0);

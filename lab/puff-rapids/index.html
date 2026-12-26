@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#4bd0fb" />
     <title>喷射战士 · Jet Corgi</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css?v=020" />
+    <link rel="stylesheet" href="style.css?v=030" />
   </head>
   <body>
     <canvas id="scene"></canvas>
@@ -105,7 +105,7 @@
         <button id="start" class="go">
           <svg><use href="#play" /></svg>开始漂流
         </button>
-        <button id="guide" class="minor">怎么玩？</button>
+        <div class="links"><button id="atlas" class="minor">全部水道</button><button id="guide" class="minor">怎么玩？</button></div>
       </div>
     </div>
     <div id="game" hidden>
@@ -120,9 +120,10 @@
         </div>
         <div id="progress">
           <div id="done"></div>
-          <i></i><i></i>
+          
         </div>
       </div>
+      <div id="mission" hidden></div>
       <button id="stop" class="round" aria-label="暂停">
         <svg><use href="#pause" /></svg>
       </button>
@@ -153,9 +154,10 @@
     <aside id="modal" hidden><section id="card"></section></aside>
     <div id="error" hidden>浏览器无法启动 3D 画面，请开启硬件加速或换用支持 WebGL 的浏览器。</div>
     <script src="three.js"></script>
-    <script src="river.js?v=020"></script>
-    <script src="world.js?v=020"></script>
-    <script src="effects.js?v=020"></script>
-    <script src="play.js?v=020"></script>
+    <script src="courses.js?v=030"></script>
+    <script src="river.js?v=030"></script>
+    <script src="world.js?v=030"></script>
+    <script src="effects.js?v=030"></script>
+    <script src="play.js?v=030"></script>
   </body>
 </html>

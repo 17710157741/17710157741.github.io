@@ -366,85 +366,88 @@ function road() {
     depth = H * 0.57,
     b = 188 * roadWidth;
   const scale = (d) => 1 / (1 + d * 0.64);
-  const pt = (lane, d) => [200 + lane * b * scale(d), h + depth * scale(d)];
-  const far = min(16, finishAt - s.time + 2.6);
-  const z0 = scale(far),
-    start = h + depth * z0;
-  const stone = art.floor;
-  // Project narrow rows of the stone texture. The repeat is tied to world time.
-  poly(c, [pt(-1.06, far), pt(1.06, far), pt(1.06, -0.6), pt(-1.06, -0.6)], "#10223d");
-  if (stone.naturalWidth) {
-    const step = 1.12;
-    for (let y = start; y < H; y += step) {
-      const z = (y - h) / depth;
-      const d = (1 / z - 1) / 0.64;
-      const v = 1 - (((s.time + d + 2) / 1.44) % 1);
-      const dh = (1 / z - 1 / (z + step / depth)) / 0.64 / 1.44;
-      let sw = b * z * 1.065;
-      c.drawImage(
-        stone,
-        0,
-        v * stone.height,
-        stone.width,
-        max(1, min(1 - v, dh) * stone.height),
-        200 - sw,
-        y,
-        2 * sw,
-        step + 0.74,
-      );
+  const view = realm?.("run", s.gem.id, s.time, s);
+  const pt = view?.pos || ((lane, d) => [200 + lane * b * scale(d), h + depth * scale(d)]);
+  if (!view) {
+    const far = min(16, finishAt - s.time + 2.6);
+    const z0 = scale(far),
+      start = h + depth * z0;
+    const stone = art.floor;
+    // Project narrow rows of the stone texture. The repeat is tied to world time.
+    poly(c, [pt(-1.06, far), pt(1.06, far), pt(1.06, -0.6), pt(-1.06, -0.6)], "#10223d");
+    if (stone.naturalWidth) {
+      const step = 1.12;
+      for (let y = start; y < H; y += step) {
+        const z = (y - h) / depth;
+        const d = (1 / z - 1) / 0.64;
+        const v = 1 - (((s.time + d + 2) / 1.44) % 1);
+        const dh = (1 / z - 1 / (z + step / depth)) / 0.64 / 1.44;
+        let sw = b * z * 1.065;
+        c.drawImage(
+          stone,
+          0,
+          v * stone.height,
+          stone.width,
+          max(1, min(1 - v, dh) * stone.height),
+          200 - sw,
+          y,
+          2 * sw,
+          step + 0.74,
+        );
+      }
     }
-  }
-  const fog = c.createLinearGradient(0, start, 0, h + depth * 0.56);
-  fog.addColorStop(0, tint(s.gem.id, 80, 0.92));
-  fog.addColorStop(1, "#4ba5ff00");
-  poly(c, [pt(-1.06, far), pt(1.06, far), pt(1.06, -0.6), pt(-1.06, -0.6)], fog);
-  for (let side of lanes) {
-    poly(
-      c,
-      [pt(side * 1.06, far), pt(side * 1.06, -0.6), pt(side * 1.09, -0.6), pt(side * 1.09, far)],
-      "#0b2031",
-    );
-    for (let j = 12; j >= 0; j--) {
-      let d = j * 1.28 - (s.time % 1.28);
-      if (d < -0.48 || d > far) continue;
-      let [x, y] = pt(side * 1.075, d),
-        z = scale(d);
-      c.save();
-      c.translate(x, y);
-      c.scale(z, z);
-      const trim = c.createLinearGradient(-9, 0, 9, 0);
-      ["#6b361e", "#ffd379", "#fff5ac", "#875224", "#ffd58a"].forEach((col, i) =>
-        trim.addColorStop(i / 4, col),
-      );
+    const fog = c.createLinearGradient(0, start, 0, h + depth * 0.56);
+    fog.addColorStop(0, tint(s.gem.id, 80, 0.92));
+    fog.addColorStop(1, "#4ba5ff00");
+    poly(c, [pt(-1.06, far), pt(1.06, far), pt(1.06, -0.6), pt(-1.06, -0.6)], fog);
+    for (let side of lanes) {
       poly(
         c,
-        [
-          [-14, 0],
-          [-8, -13],
-          [-6, -35],
-          [0, -51],
-          [6, -35],
-          [8, -13],
-          [14, 0],
-        ],
-        trim,
-        "#502f16",
+        [pt(side * 1.06, far), pt(side * 1.06, -0.6), pt(side * 1.09, -0.6), pt(side * 1.09, far)],
+        "#0b2031",
       );
-      poly(
-        c,
-        [
-          [-9, -34],
-          [0, -71],
-          [9, -34],
-          [0, -23],
-        ],
-        tint(s.gem.id, 72),
-        trim,
-        3,
-      );
-      glow(c, 0, -49, 55, tint(s.gem.id, 60, 0.75));
-      star(c, 0, -50, 20);
-      c.restore();
+      for (let j = 12; j >= 0; j--) {
+        let d = j * 1.28 - (s.time % 1.28);
+        if (d < -0.48 || d > far) continue;
+        let [x, y] = pt(side * 1.075, d),
+          z = scale(d);
+        c.save();
+        c.translate(x, y);
+        c.scale(z, z);
+        const trim = c.createLinearGradient(-9, 0, 9, 0);
+        ["#6b361e", "#ffd379", "#fff5ac", "#875224", "#ffd58a"].forEach((col, i) =>
+          trim.addColorStop(i / 4, col),
+        );
+        poly(
+          c,
+          [
+            [-14, 0],
+            [-8, -13],
+            [-6, -35],
+            [0, -51],
+            [6, -35],
+            [8, -13],
+            [14, 0],
+          ],
+          trim,
+          "#502f16",
+        );
+        poly(
+          c,
+          [
+            [-9, -34],
+            [0, -71],
+            [9, -34],
+            [0, -23],
+          ],
+          tint(s.gem.id, 72),
+          trim,
+          3,
+        );
+        glow(c, 0, -49, 55, tint(s.gem.id, 60, 0.75));
+        star(c, 0, -50, 20);
+        c.restore();
+      }
     }
   }
   const end = finishAt - s.time,
@@ -480,6 +483,11 @@ function road() {
     const pull = s.magnet === a.wave ? pow(clamp(1 - d / 0.78), 2) : 0;
     let [x, y] = pt((a.side + (s.x - a.side) * pull) * 0.5, d),
       z = scale(d) * (wide ? 1.32 : 1);
+    if (view) {
+      glow(c, x, y - 24 * z, z * 46, a.guard ? "#41c3ffa6" : "#ffb52194");
+      star(c, x + z * 4, y - z * 37, z * (5 + sin(7 * s.time + i) * 4), "#fffadd");
+      continue;
+    }
     if (a.spike) spikes(pt(-a.side * 0.5, d)[0], y, z);
     if (a.guard) {
       shieldIcon(x, y - 23 * z, z);
@@ -547,26 +555,25 @@ function road() {
   c.scale(1, 0.27);
   glow(c, 0, 0, 84, "#030920");
   c.restore();
-  const beam = c.createLinearGradient(x, y - 12, x, H);
-  beam.addColorStop(0, tint(s.gem.id, 74, 0.46));
-  beam.addColorStop(1, tint(s.gem.id, 55, 0));
-  for (let i = -2; i <= 2; i++) {
-    let l = x + 14 * i;
-    poly(
-      c,
-      [
-        [l - 6, y - 30],
-        [l + 6, y - 30],
-        [l + 21 * i + 3, H],
-        [l + 21 * i - 4, H],
-      ],
-      beam,
-    );
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  for (let i = -1; i <= 1; i++) {
+    const a = x + i * 15;
+    const beam = c.createLinearGradient(a, y - 24, a, H);
+    beam.addColorStop(0, tint(s.gem.id, 74, 0.45));
+    beam.addColorStop(1, tint(s.gem.id, 47, 0));
+    c.beginPath();
+    c.moveTo(a - 8, y - 32);
+    c.quadraticCurveTo(a + i * 23, y + 8, x + i * 40 + (s.x - s.target) * 105, H);
+    c.quadraticCurveTo(a + i * 23 + 7, y + 6, a + 8, y - 32);
+    c.fillStyle = beam;
+    c.fill();
   }
-  for (let i = 0; i < 36; i++) {
-    const k = (i * 0.217 + s.time * 1.9) % 1;
-    star(c, x + sin(7 * i) * k * 76, y + k * (H - y), 3 * (1 - k));
+  for (let i = 0; i < 27; i++) {
+    const k = (i * 0.217 + s.time * 1.6) % 1;
+    star(c, x + sin(7 * i) * k * 65, y + k * (H - y), 3 * (1 - k));
   }
+  c.restore();
   glow(c, x, y - 46, 105, tint(s.gem.id, 64, 0.78));
   const rad = (39 + 2 * s.gem.ct + clamp((s.flash - s.time) * 4) * 8) * (wide ? 1.19 : 1);
   if (s.shield || s.magnet >= 0) {
@@ -624,28 +631,36 @@ function portal(x, y, z, sign, txt, delta, end, active = true) {
             ? ["#64ffe1", "#007668"]
             : ["#ff857e", "#a41850"];
   const w = (end ? 192 : 96) * roadWidth,
-    height = (end ? 0.46 : 0.37) * H;
-  const field = c.createLinearGradient(0, 0, 0, -height);
-  field.addColorStop(0, light + "dc");
-  field.addColorStop(0.21, solid + "51");
-  field.addColorStop(0.55, solid + "ed");
-  field.addColorStop(0.95, "#07193b");
-  c.beginPath();
-  c.moveTo(-w * 0.86, 0);
-  c.lineTo(-w * 0.86, -height * 0.55);
-  c.quadraticCurveTo(-w * 0.82, -height * 0.75, 0, -height * 0.93);
-  c.quadraticCurveTo(w * 0.82, -height * 0.75, w * 0.86, -height * 0.55);
-  c.lineTo(w * 0.86, 0);
-  c.closePath();
-  c.fillStyle = field;
-  c.fill();
-  for (let j = 0; j < 21; j++) {
-    let u = (race.time * 0.74 + j * 0.247) % 1;
-    star(c, w * 0.74 * sin(j * 8.75), -height * 0.47 * u, 3.8 * (1 - u), light);
+    height = realm
+      ? clamp(0.373 * H, (3.8 * 188 * roadWidth) / 3.6, (6.35 * 188 * roadWidth) / 3.6) *
+        (end ? 1.25 : 1)
+      : (end ? 0.46 : 0.37) * H;
+  if (!realm) {
+    const field = c.createLinearGradient(0, 0, 0, -height);
+    field.addColorStop(0, light + "dc");
+    field.addColorStop(0.21, solid + "51");
+    field.addColorStop(0.55, solid + "ed");
+    field.addColorStop(0.95, "#07193b");
+    c.beginPath();
+    c.moveTo(-w * 0.86, 0);
+    c.lineTo(-w * 0.86, -height * 0.55);
+    c.quadraticCurveTo(-w * 0.82, -height * 0.75, 0, -height * 0.93);
+    c.quadraticCurveTo(w * 0.82, -height * 0.75, w * 0.86, -height * 0.55);
+    c.lineTo(w * 0.86, 0);
+    c.closePath();
+    c.fillStyle = field;
+    c.fill();
+    for (let j = 0; j < 21; j++) {
+      let u = (race.time * 0.74 + j * 0.247) % 1;
+      star(c, w * 0.74 * sin(j * 8.75), -height * 0.47 * u, 3.8 * (1 - u), light);
+    }
+    c.fillStyle = light;
+    c.fillRect(-w * 0.85, -3, w * 1.7, 4);
+    if (art.arch.naturalWidth) c.drawImage(art.arch, -w, -height, 2 * w, height);
+  } else if (active) {
+    glow(c, 0, -height * 0.82, w * 0.44, light + "88");
+    star(c, 0, -height * 0.944, 8 + sin(race.time * 5) * 3);
   }
-  c.fillStyle = light;
-  c.fillRect(-w * 0.85, -3, w * 1.7, 4);
-  if (art.arch.naturalWidth) c.drawImage(art.arch, -w, -height, 2 * w, height);
   if (active) {
     c.textAlign = "center";
     c.shadowColor = "#00142b";

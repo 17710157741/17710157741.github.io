@@ -6,17 +6,18 @@
     <title>宝石跑酷 · 游戏实验室</title>
     <meta name="theme-color" content="#061322" />
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css?v=4" />
+    <link rel="stylesheet" href="style.css?v=5" />
   </head>
   <body>
     <main id="stage">
+      <canvas id="realm" aria-hidden="true"></canvas>
       <canvas id="scene" aria-label="宝石跑道"></canvas>
       <section id="home">
         <div class="bar">
           <a href="/#lab">‹　游戏实验室</a><button id="shelf">藏品册 <span></span></button>
         </div>
         <header>
-          <small>✦　 G E M　 R U N　 ✦</small>
+          <small>GEM RUN</small>
           <h1>宝石跑酷</h1>
         </header>
         <div id="pick">
@@ -98,10 +99,11 @@
       </dialog>
     </main>
     <script src="three.js"></script>
-    <script src="jewel.js?v=4"></script>
-    <script src="settings.js?v=4"></script>
-    <script src="inspect.js?v=4"></script>
-    <script src="run.js?v=4"></script>
-    <script src="app.js?v=4"></script>
+    <script src="jewel.js?v=5"></script>
+    <script src="settings.js?v=5"></script>
+    <script src="inspect.js?v=5"></script>
+    <script src="realm.js?v=5"></script>
+    <script src="run.js?v=5"></script>
+    <script src="app.js?v=5"></script>
   </body>
 </html>

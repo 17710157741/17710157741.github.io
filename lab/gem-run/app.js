@@ -1,15 +1,19 @@
 const $ = (id) => document.getElementById(id);
 const canvas = $("scene"),
   c = canvas.getContext("2d");
+const realm = createRealm($("realm"));
+$("stage").classList.toggle("spatial", !!realm);
+$("stage").classList.toggle("fallback", !realm);
 const palm = new Image();
-palm.src = "palm.webp";
+if (!realm) palm.src = "palm.webp";
 let W, left, wide, roadWidth, finalGrade, finalTitle;
 const art = {};
-for (const name of ["arch", "floor", "studio", "vista"]) {
-  const img = new Image();
-  img.src = name + ".webp";
-  art[name] = img;
-}
+if (!realm)
+  for (const name of ["arch", "floor"]) {
+    const img = new Image();
+    img.src = name + ".webp";
+    art[name] = img;
+  }
 let H,
   mode = "home",
   id = 0,
@@ -58,8 +62,8 @@ function resize() {
   W = (H * rect.width) / rect.height;
   left = (400 - W) / 2;
   wide = W >= 735;
-  roadWidth = min(1.82, W / 416);
-  let scale = min(2.8, (rect.width * devicePixelRatio) / W, 2200 / W);
+  roadWidth = min(realm ? 1.39 : 1.82, W / 416);
+  let scale = min(2.8, (rect.width * Math.max(1.35, devicePixelRatio)) / W, 2400 / W);
   canvas.width = Math.round(W * scale);
   canvas.height = Math.round(H * scale);
   c.setTransform(scale, 0, 0, scale, -left * scale, 0);
@@ -90,7 +94,9 @@ function statHTML(g) {
       (v, i) =>
         '<div class="stat ' +
         (v === 100 ? "full" : "") +
-        '">' +
+        '" style="--pct:' +
+        v +
+        '%">' +
         attrs[i] +
         "<strong>" +
         v +
@@ -112,7 +118,7 @@ function home() {
   spin = 0;
   const b = best(id);
   $("course").textContent = courseLabel(id) + "　" + stars(b);
-  $("start").textContent = "开始第 " + (id + 1) + " 关　»";
+  $("start").textContent = "开始第 " + (id + 1) + " 关";
   $("tip").textContent =
     id >= 6 && !b
       ? (id >= 12 ? "三道加工门，" : "") + "多次通关累计品质，三项满分即完美"
@@ -241,6 +247,10 @@ function book(which) {
   }
   if (mode !== "collection") returnTo = mode === "result" && !fromBook ? "result" : "home";
   show("collection");
+  if (realm) {
+    c.clearRect(left, 0, W, H);
+    realm("collection", id, now);
+  }
   tab = which;
   const catalog = which === "studio";
   $("starGuide").hidden = which === "all";
@@ -305,6 +315,7 @@ function book(which) {
         btn = document.createElement("button");
       btn.className = !g.no ? "empty" : grade(g) === "完美" ? "perfect" : "";
       const pic = new Image();
+      btn.style.setProperty("--stone-light", tint(g.id, 59, g.no ? 0.23 : 0.12));
       pic.alt = "";
       pic.src = preview(g);
       const label = document.createElement("span");
@@ -401,6 +412,7 @@ $("replay").onclick = () => {
 };
 function resultScene() {
   const age = now - acquired;
+  realm?.("result", current.id, now);
   reveal(age);
   const x = wide ? left + W * 0.27 : 200,
     y = wide ? H * 0.455 : H * 0.348,
@@ -448,7 +460,7 @@ function resultScene() {
 async function poster() {
   const g = current;
   try {
-    await palm.decode();
+    if (!realm && !g.design) await palm.decode();
   } catch {
     $("info").textContent = "场景加载失败，请刷新重试";
     return;
@@ -475,6 +487,19 @@ async function poster() {
       band ? -0.25 : 0.34,
       now,
     );
+  } else if (realm) {
+    p.save();
+    p.beginPath();
+    p.rect(20, 103, 360, 301);
+    p.clip();
+    glow(p, 200, 220, 180, tint(g.id, 51, 0.36));
+    atelier.render(p, g, 200, 211, 85, spin, 0, now, 5);
+    const fade = p.createLinearGradient(0, 317, 0, 404);
+    fade.addColorStop(0, "#06122200");
+    fade.addColorStop(1, "#061222");
+    p.fillStyle = fade;
+    p.fillRect(20, 317, 360, 87);
+    p.restore();
   } else palmScene(p, g, 230, spin - 0.3 + sin(now * 0.79) * 0.33, now, 73 + g.ct * 2);
   p.strokeStyle = "#cfae68";
   p.lineWidth = 0.8;
@@ -511,58 +536,49 @@ async function poster() {
   $("poster").showModal();
 }
 function intro() {
+  realm?.("home", id, now);
   const v = c.createLinearGradient(0, 0, 0, H);
   v.addColorStop(0, "#0010268a");
-  v.addColorStop(0.28, "#031c3891");
-  v.addColorStop(0.48, "#04133626");
+  v.addColorStop(0.24, "#03132981");
+  v.addColorStop(0.32, "#0413380a");
+  v.addColorStop(0.49, "#04133602");
+  v.addColorStop(0.58, "#04133619");
+  v.addColorStop(0.68, "#030e22cb");
   v.addColorStop(0.79, "#041326ea");
   v.addColorStop(1, "#031328fc");
   c.fillStyle = v;
   c.fillRect(left, 0, W, H);
   c.save();
+  if (wide && realm) {
+    const shade = c.createLinearGradient(left, 0, left + W * 0.59, 0);
+    shade.addColorStop(0, "#020e25c4");
+    shade.addColorStop(0.59, "#03122e94");
+    shade.addColorStop(1, "#020e2500");
+    c.fillStyle = shade;
+    c.fillRect(left, 0, W * 0.59, H);
+  }
   c.translate(wide ? left + W * 0.708 : 200, H * (wide ? 0.485 : 0.455));
   const radius = wide ? min(W * 0.165, 171) : min(133, H * 0.15);
   c.scale(radius / 130, radius / 130);
-  glow(c, 0, 0, 186, "#02112d");
-  glow(c, 0, 0, 135, tint(id, 47, 0.88));
-  for (let i = 0; i < 3; i++) {
-    c.strokeStyle = ["#ffe9bfa6", "#ffe9bf61", "#ffeead6e"][i];
-    c.lineWidth = i === 0 ? 1.3 : 0.7;
-    c.beginPath();
-    c.arc(0, 0, [116, 120, 134][i], 0, TAU);
-    c.stroke();
-  }
-  c.save();
-  c.rotate(now * 0.085);
-  for (let i = 0; i < 72; i++) {
-    c.rotate(TAU / 72);
-    c.fillStyle = "#ffe2a69e";
-    c.fillRect(-0.65, 122, 1.3, i % 3 ? 3 : 8);
-    if (!(i % 9)) {
-      poly(
-        c,
-        [
-          [0, 108],
-          [7, 124],
-          [0, 143],
-          [-7, 124],
-        ],
-        "#102c49",
-        "#ffd883",
-        1.2,
-      );
-      star(c, 0, 124, 7);
+  glow(c, 0, 0, 129, "#031329dc");
+  glow(c, 0, 0, 128, tint(id, 47, 0.48));
+  if (!realm) {
+    c.strokeStyle = "#ffe19c9c";
+    c.lineWidth = 0.95;
+    for (const rr of [117, 126]) {
+      c.beginPath();
+      c.arc(0, 0, rr, 0, TAU);
+      c.stroke();
     }
   }
-  c.restore();
   jewel(
     c,
     id >= 12 ? best(id) || bestGem(id) : bestGem(id),
     0,
-    4 * sin(now * 1.6),
-    88,
+    4 * sin(now * 1.6) + (formOf(id) === "项圈" ? 23 : formOf(id) === "戒指" ? -16 : 0),
+    id >= 12 ? 74 : 94,
     -0.36 + sin(now * 0.72) * 0.53,
-    0.39 + 0.24 * cos(now * 0.87),
+    (formOf(id) === "戒指" ? -0.24 : 0.27) + 0.16 * cos(now * 0.87),
     now,
   );
   c.restore();
@@ -573,10 +589,13 @@ function intro() {
   }
 }
 function frame(ms) {
-  const dt = clamp((ms - last) / 1000, 0, 0.065);
+  const dt = clamp((ms - last) / 1000, 0, 0.14);
   last = ms;
   if (mode !== "stop") now += dt;
-  if (mode === "run") step(dt);
+  if (mode === "run") {
+    const ticks = Math.ceil(dt * 60);
+    for (let n = 0; n < ticks && mode === "run"; n++) step(dt / ticks);
+  }
   if (mode !== "stop" && mode !== "collection") {
     c.clearRect(left, 0, W, H);
     if (mode === "home") intro();

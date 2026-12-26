@@ -10,6 +10,9 @@ const atelier = (() => {
     antialias: true,
     premultipliedAlpha: true,
   });
+  const info = gl?.getExtension("WEBGL_debug_renderer_info");
+  const software =
+    info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
   const renderer = gl
     ? new T.WebGLRenderer({ canvas: surface, context: gl, alpha: true, antialias: true })
     : null;
@@ -193,7 +196,7 @@ const atelier = (() => {
       [1.64, -2.66, -0.72],
       [1.22, -1.96, -0.82],
       [0.58, -1.24, -0.88],
-      [0.15, -0.76, -0.85],
+      [0.12, -0.52, -0.85],
     ],
     null,
     [
@@ -276,8 +279,8 @@ const atelier = (() => {
     [
       [0.12, -1.59, -0.84],
       [-0.54, -1.84, -0.43],
-      [-0.66, -1.74, 0.06],
-      [-0.15, -1.56, 0.23],
+      [-0.66, -1.62, 0.06],
+      [-0.16, -1.41, 0.23],
     ],
     [
       [0.12, -1.59, -0.84],
@@ -290,9 +293,9 @@ const atelier = (() => {
   finger(
     [
       [0.07, -1.23, -0.88],
-      [-0.84, -1.4, -0.54],
-      [-0.94, -1.26, 0.08],
-      [-0.31, -1.14, 0.36],
+      [-0.78, -1.16, -0.59],
+      [-0.93, -1.04, 0.073],
+      [-0.25, -0.98, 0.39],
     ],
     [
       [0.07, -1.23, -0.88],
@@ -306,9 +309,9 @@ const atelier = (() => {
   finger(
     [
       [0.16, -0.87, -0.95],
-      [-0.82, -0.93, -0.7],
-      [-1.07, -0.82, -0.09],
-      [-0.48, -0.77, 0.25],
+      [-0.81, -0.68, -0.67],
+      [-1.015, -0.46, -0.12],
+      [-0.44, -0.59, 0.19],
     ],
     [
       [0.16, -0.87, -0.95],
@@ -321,9 +324,9 @@ const atelier = (() => {
   finger(
     [
       [0.63, -0.69, -0.88],
-      [-0.16, 0.33, -0.95],
-      [-0.9, 0.45, -0.52],
-      [-0.63, 0.19, 0.09],
+      [-0.1, -0.11, -0.86],
+      [-0.77, 0.35, -0.51],
+      [-0.48, 0.31, 0.11],
     ],
     [
       [0.63, -0.69, -0.88],
@@ -339,7 +342,7 @@ const atelier = (() => {
       [1.46, -1.49, -0.8],
       [1.35, -0.84, 0.13],
       [1.02, -0.47, 0.43],
-      [0.48, -0.28, 0.25],
+      [0.39, -0.22, 0.32],
     ],
     [
       [1.46, -1.49, -0.8],
@@ -355,54 +358,81 @@ const atelier = (() => {
       purity: { value: 1 },
       facets: { value: 12 },
       variation: { value: 0 },
+      span: { value: new T.Vector2() },
     },
     side: T.DoubleSide,
     vertexShader: `
-    varying vec3 pos,N,V;
+    varying mat3 room;
+    varying vec3 pos, N, V;
     void main(){
-      pos=position;N=normal;V=vec3(modelViewMatrix[0].z,modelViewMatrix[1].z,modelViewMatrix[2].z);
+      room=mat3(modelViewMatrix);pos=position;N=normal;V=vec3(modelViewMatrix[0].z,modelViewMatrix[1].z,modelViewMatrix[2].z);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
     fragmentShader: `
-    varying vec3 pos,N,V;
+    varying mat3 room;
+    varying vec3 pos, N, V;
     uniform vec3 pigment;
     uniform float purity,facets,variation;
-    float band(float a,float b,float x){return smoothstep(a,a+.025,x)*(1.-smoothstep(b,b+.025,x));}
-    float studio(vec3 v){
-      float top=band(.43,.88,v.y)*band(-.75,.26,v.x);
-      float side=band(.58,.68,v.x)+band(-.89,-.75,v.x);
-      return .06+1.25*top+side*.88+.32*pow(.5+.5*v.y,4.)+1.1*pow(max(0.,dot(v,normalize(vec3(-.5,-.4,-.8)))),34.);
+    uniform vec2 span;
+    // Reflections of the two soft boxes, rim strip, windows and dark flags in the atelier.
+    float soft(float d,float w){return 1.-smoothstep(w*.72,w,abs(d));}
+    vec3 studio(vec3 v){
+      float a=dot(v.xy,vec2(.80,.60)),b=dot(v.xy,vec2(-.60,.80));
+      float key=soft(b-.56,.23)*soft(a+.21,.58);
+      float rim=soft(a-.75,.095)*soft(b,.54)+soft(a+.83,.055)*soft(b+.1,.44);
+      float sky=smoothstep(-.5,.85,v.y);
+      float tiles=soft(sin(9.*v.x+2.*v.z),.56)*soft(v.y+.52,.16);
+      return vec3(.08,.14,.23)*(.35+sky)+vec3(1.,.98,.93)*key*1.65+
+      vec3(.63,.91,1.)*rim*2.7+vec3(1.,.76,.49)*tiles*1.26+
+      vec3(.25,.58,1.)*pow(max(0.,v.z),9.)*.8;
     }
     void main(){
       vec3 eye=normalize(V),n=normalize(N);
       if(dot(n,eye)<0.)n=-n;
-      vec3 ray=refract(-eye,n,.51);
+
+      vec3 ray=refract(-eye,n,.535);
       vec3 hit=pos;
-      float power=.0;
-      // Approximate successive bounces off faceted pavilion and crown.
-      for(int i=0;i<3;i++){
-        vec3 probe=hit+ray*max(.15,.83-length(hit.xy)*.5);
-        float slice=6.2831853/facets;
-        float a=floor(atan(probe.y,probe.x)/slice+.5)*slice;
-        vec3 plane=normalize(vec3(cos(a),sin(a),ray.z<0.?-1.10:1.55));
-        float d=max(.06,(.63-dot(hit,plane))/max(.12,dot(ray,plane)));
-        hit+=ray*min(d,1.4);
-        ray=reflect(ray,plane);
-        power+=studio(ray)*(.70-float(i)*.15);
+      vec3 light=vec3(0.);
+      float slice=6.2831853/facets;
+      float path=0.;
+      // Follow reflection through the pavilion. Recompute the azimuth after each bounce.
+      for(int i=0;i<4;i++){
+        bool lower=ray.z<0.;
+        vec2 probe=(hit.xy+ray.xy*(.84-.5*length(hit.xy)))/span;
+        float offset=lower?0.:.5;
+        float az=(floor(atan(probe.y,probe.x)/slice+.5-offset)+offset)*slice;
+        vec2 radial=vec2(cos(az),sin(az));
+        vec3 plane=vec3(radial/span,lower?-1.24:1.55);
+        float d=(.98-dot(hit,plane))/max(.12,dot(ray,plane));
+        if(!lower&&ray.z>.05&&hit.z+ray.z*d>.37){
+          plane=vec3(0.,0.,1.);d=(.37-hit.z)/ray.z;
+        }
+        hit+=ray*clamp(d,.015,1.58);
+        path+=clamp(d,.015,1.58);
+        ray=reflect(ray,normalize(plane));
+        vec3 sampleDir=normalize(room*(ray+.24*hit));
+        light+=studio(sampleDir)*(.65-.114*float(i));
       }
-      vec3 refl=reflect(-eye,n);
-      float flash=studio(refl);
-      float edge=pow(1.-abs(dot(eye,n)),3.);
+      vec3 reflected=normalize(room*reflect(-eye,n));
+      vec3 window=studio(normalize(reflected+room*pos*.37/length(room[0])));
+      float slope=1.-clamp(dot(n,eye),0.,1.);
+      float edge=pow(slope,2.4);
+      float value=dot(light,vec3(.26,.59,.15));
+      vec3 pigment2=mix(pigment.brg,pigment.gbr,smoothstep(-.9,.9,pos.x));
+      vec3 body=mix(pigment,pigment2,.009+.036*smoothstep(.15,1.,value));
+      vec3 color=body*(.16+.63*light+.44*value)*exp(-.09*path);
+      color+=sqrt(body)*max(0.,value-.49)*.47;
+      color+=vec3(.67,.87,1.)*pow(max(0.,value-.97),2.)*.74;
       float frost=1.-purity;
-      float vein=smoothstep(.954,1.,sin(pos.x*39.+sin(pos.y*17.+variation)*3.+pos.y*14.))*frost;
-      vec3 base=mix(pigment*pigment,pigment,min(power,1.));
-      float shading=clamp(.65+.25*pos.x-.33*pos.y,.23,1.);
-      vec3 rgb=base*(.21+power*1.18)*shading+base.brg*.035;
-      rgb+=pow(max(0.,power-.5),1.45)*.55*sqrt(pigment);
-      rgb+=pow(max(0.,power-1.04),2.)*1.25;
-      rgb=mix(rgb,vec3(.24,.28,.35),frost*.56+vein*.6);
-      rgb+=vec3(.88,.96,1.)*(flash*(.10+edge*.65)+pow(flash*.69,5.)*.46+edge*.17);
-      gl_FragColor=vec4(clamp(rgb,0.,1.),1.);
+      float vein=smoothstep(.96,1.,sin(pos.x*39.+sin(pos.y*17.+variation)*3.+pos.y*14.));
+      color=mix(color,vec3(.18,.24,.34)+body*.22,frost*(.36+vein*.23));
+      color+=window*(.047+.42*edge)+edge*vec3(.21,.32,.4);
+      // A sharp highlight crossing the table; highlight rolloff retains the stone's hue.
+      vec3 point=normalize(room*pos);
+      float sheen=dot(normalize(reflected+.28*point),normalize(vec3(-.44,.55,.72)));
+      color+=pow(max(0.,sheen),60.)*.73;
+      color=1.-exp(-color*1.56);
+      gl_FragColor=vec4(pow(clamp(color,0.,1.),vec3(.94)),1.);
     }`,
   });
   const stone = new T.Mesh(new T.BufferGeometry(), material);
@@ -459,10 +489,11 @@ const atelier = (() => {
     const u = material.uniforms;
     u.pigment.value.setHSL(
       hue / 360,
-      (id === 11 ? 0.34 : 0.95) * (0.2 + 0.008 * g.q[1]),
-      id === 11 ? 0.71 : 0.48,
+      (id === 11 ? 0.33 : 0.98) * (0.61 + 0.0039 * g.q[1]),
+      id === 11 ? 0.71 : id === 1 || id === 13 ? 0.455 : 0.521,
     );
     u.purity.value = g.q[0] / 100;
+    u.span.value.set(w, h);
     u.facets.value = n;
     u.variation.value = g.seed;
     bounce.color.copy(u.pigment.value);
@@ -570,7 +601,11 @@ const atelier = (() => {
     cut(g);
     mount?.(g);
     const held = age !== undefined;
-    const resolution = held ? min(1280, max(800, Math.round(r * 9))) : r <= 70 ? 256 : 512;
+    const resolution = held
+      ? min(software ? 896 : 1536, max(768, Math.round(r * 11)))
+      : r <= 70
+        ? 256
+        : 540;
     if (renderer && surface.width !== resolution) renderer.setSize(resolution, resolution, false);
     const extent = held ? 4.7 : g.design?.length ? 1.99 : 1.32;
     if (camera.right !== extent) {

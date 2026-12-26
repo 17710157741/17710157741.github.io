@@ -23,15 +23,7 @@ body {
   user-select: none;
   overscroll-behavior: none;
 }
-body:before {
-  content: "";
-  position: fixed;
-  inset: -40px;
-  background:
-    linear-gradient(#010b1cbc, #010814de),
-    url(cave.webp) center 38%/cover;
-  filter: blur(19px);
-}
+
 #stage {
   position: relative;
   width: 100%;
@@ -40,7 +32,7 @@ body:before {
   height: 100%;
   overflow: hidden;
   container-type: size;
-  background: #081729 url(cave.webp) center/100% 100%;
+  background: #081729;
   box-shadow: 0 0 90px #000b;
 }
 canvas,
@@ -437,12 +429,15 @@ body::before {
   background-size: cover;
   background-position: center top;
 }
-#stage.wide {
+#stage.fallback {
+  background-image: url(cave.webp);
+}
+#stage.fallback.wide {
   background-image: url(vista.webp);
   background-position: 50% 12%;
 }
-#stage[data-page="result"],
-#stage[data-page="collection"] {
+#stage.fallback[data-page="result"],
+#stage.fallback[data-page="collection"] {
   background-image:
     linear-gradient(#04122b44, #04112915 36%, #030f1ad9 68%, #030e1b 92%), url(studio.webp);
   background-position: center;
@@ -1066,4 +1061,293 @@ h1 {
 #grid:not(.courses) .empty img {
   filter: none;
   opacity: 0.86;
+}
+#stage.spatial {
+  background: #040d1a;
+}
+#stage.spatial:before {
+  display: none;
+}
+#realm {
+  pointer-events: none;
+}
+#stage.spatial:is([data-page="result"], [data-page="collection"]) #realm {
+  filter: blur(4px) brightness(0.63);
+  transform: scale(1.04);
+}
+#stage.spatial[data-page="collection"] #realm {
+  filter: blur(8px) brightness(0.29);
+}
+#stage.spatial[data-page="home"] #realm {
+  filter: saturate(1.08);
+}
+
+/* Brass edging and enamel inlays follow the geometry of the gallery. */
+:root {
+  --gold: #ffdf9c;
+  --foil: linear-gradient(112deg, #9b6031, #ffedb4 21%, #c68b45 40%, #fee9ae 73%, #af713d);
+}
+button,
+a,
+.bar a,
+.bar button {
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-weight: 500;
+  letter-spacing: 0.045em;
+}
+#home header small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  font-family: Georgia, serif;
+  letter-spacing: 0.46em;
+  font-size: min(3cqw, 1.9cqh);
+  text-indent: 0.46em;
+  color: #ffe9b7;
+}
+#home header small:before,
+#home header small:after {
+  content: "";
+  width: min(14cqw, 8cqh);
+  height: 7px;
+  background: linear-gradient(90deg, transparent, #f1c074);
+  clip-path: polygon(0 41%, 85% 41%, 92% 0, 100% 50%, 92% 100%, 85% 59%, 0 59%);
+}
+#home header small:after {
+  transform: rotate(180deg);
+}
+#home h1 {
+  font-family: "STSong", "Songti SC", "SimSun", serif;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  font-size: min(15.3cqw, 9.3cqh);
+  background: linear-gradient(172deg, #ffdf94 18%, #fff5d5 44%, #ffda8b 61%, #e09a47 78%, #fff3b7);
+  background-clip: text;
+  filter: drop-shadow(0 2px #6b411f) drop-shadow(0 3px 12px #070d22);
+}
+.wide #home h1 {
+  font-size: min(8.7cqw, 11.4cqh);
+}
+#home .bar :is(a, button),
+#collection .bar button,
+#result .bar button,
+#pause,
+.actions button:not(.gold) {
+  border: 1px solid #dcb56988;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #153148e8, #071425f0);
+  color: #ffebbe;
+  box-shadow:
+    inset 0 0 0 2px #071322,
+    inset 0 0 0 3px #a0b9cb24,
+    0 4px 12px #020a1659;
+}
+#pick button {
+  background: linear-gradient(150deg, #21445c, #030b1a);
+  box-shadow:
+    inset 0 0 0 3px #071421,
+    inset 0 0 0 4px #f4c57245,
+    0 2px 6px #0006;
+  color: #ffdfa3;
+  border-color: #e9ba73;
+}
+#course {
+  letter-spacing: 0.12em;
+  color: #ffdf9a;
+}
+#home #name,
+#result #prize,
+#collection h2 {
+  color: #fff3d4;
+  text-shadow:
+    0 2px 6px #000b,
+    0 0 24px #ffc1665e;
+}
+#home #type {
+  color: #c3dfec;
+}
+#dots {
+  gap: min(1.75cqw, 0.94cqh);
+  align-items: center;
+}
+#dots i {
+  width: min(1.25cqw, 0.67cqh);
+  height: min(1.25cqw, 0.67cqh);
+  background: #829fb69c;
+}
+#dots i:nth-child(6n + 1):not(:first-child) {
+  margin-left: min(1.7cqw, 1cqh);
+}
+#dots .on {
+  background: #ffdf90;
+  box-shadow: 0 0 8px #ffcd80;
+}
+button.gold,
+#result .actions .gold {
+  position: relative;
+  border-radius: 5px;
+  border: 1px solid #ffe3a2;
+  color: #422411;
+  text-shadow: 0 1px 0 #fff2c58f;
+  background:
+    linear-gradient(112deg, #ffdf9200 22%, #fff8e053 42%, #e5af5400 56%),
+    linear-gradient(0deg, #cf8836, #edb761 17%, #ffe4a3 85%, #ffefbf);
+  box-shadow:
+    inset 0 0 0 2px #ffd17a,
+    inset 0 0 0 3px #a66829,
+    inset 0 0 0 4px #ffefbf,
+    0 3px 0 #76451e,
+    0 10px 24px #0005;
+  font-weight: 750;
+}
+#start {
+  font-size: min(5.2cqw, 3cqh);
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  width: min(78%, 43cqh);
+}
+#start:after,
+#start:before {
+  content: "";
+  position: absolute;
+  inset: auto 7%;
+  width: 1.55em;
+  height: 0.7em;
+  background: #8e5828;
+  clip-path: polygon(0 48%, 26% 43%, 40% 14%, 55% 43%, 96% 50%, 55% 57%, 40% 86%, 26% 57%, 0 52%);
+}
+#start:after {
+  left: auto;
+  transform: rotate(180deg);
+}
+#start:before {
+  right: auto;
+}
+#stats .stat {
+  position: relative;
+  background: linear-gradient(#193349ee, #081a2cee);
+  border-color: #9bbfcb63;
+  border-radius: 4px;
+  padding: 0.92cqh 0 1.1cqh;
+  overflow: hidden;
+  font-weight: 600;
+  --tone: #77e9f4;
+}
+#stats .stat:nth-child(2) {
+  --tone: #edaff5;
+}
+#stats .stat:nth-child(3) {
+  --tone: #ffde9a;
+}
+#stats .stat:after {
+  content: "";
+  position: absolute;
+  inset: auto 6% 0;
+  height: max(2px, 0.34cqh);
+  background: linear-gradient(to right, var(--tone) var(--pct), #54728a52 var(--pct));
+  box-shadow: 0 0 6px #94cbf328;
+}
+#stats .stat strong {
+  font-family: Georgia, serif;
+  color: var(--tone);
+}
+#stats .stat.full {
+  --tone: #ffdf90;
+}
+.progress {
+  height: 0.44cqh;
+  background: #071427c9;
+}
+#tutorial {
+  letter-spacing: 0.04em;
+  font-weight: 500;
+  color: #fff4d9;
+  text-shadow:
+    0 1px 3px #000,
+    0 2px 7px #000;
+}
+#run {
+  background: linear-gradient(#030a17e0, transparent 23%, transparent 84%, #03101dda);
+}
+#result .details .score {
+  border-bottom-color: #b08a4926;
+}
+#result .score i {
+  height: 0.54cqh;
+}
+#result .score em:after {
+  height: 0.85cqh;
+  width: 0.85cqh;
+}
+#result .score strong {
+  font-variant-numeric: tabular-nums;
+}
+#result .details #rank {
+  color: #ffe2a2;
+  font-weight: 600;
+  text-shadow: 0 0 14px #f5bb5166;
+}
+#result #info {
+  letter-spacing: 0.02em;
+}
+#collection .tabs {
+  gap: 0;
+  border-bottom: 1px solid #edc97945;
+}
+#collection .tabs button {
+  border: 0;
+  border-radius: 0;
+  color: #a0bfcb;
+  background: none;
+  font-weight: 600;
+}
+#collection .tabs .active {
+  color: #ffe6aa;
+  background: linear-gradient(transparent, #f4c26721);
+  box-shadow: inset 0 -2px #f0c06b;
+}
+#grid button:not(.challenge) {
+  background:
+    radial-gradient(ellipse at 50% 40%, var(--stone-light, #34577466), transparent 65%),
+    linear-gradient(160deg, #142c40, #081425 86%);
+  border-color: #88a7bf50;
+}
+#grid button.perfect {
+  border-color: #ffda8e91;
+  box-shadow:
+    inset 0 0 0 2px #0e1c2a,
+    inset 0 0 0 3px #c79c512e;
+}
+#grid button img {
+  filter: drop-shadow(0 3px 4px #0006);
+}
+#grid.courses article button.challenge {
+  background: linear-gradient(#203547, #11263a);
+  color: #ffe5af;
+}
+#grid.courses .empty img {
+  filter: saturate(0.6);
+  opacity: 0.65;
+}
+#grid .empty span {
+  color: #bdcfda;
+}
+#collection #storage {
+  color: #a7bac8;
+}
+#workshop {
+  border-radius: 4px;
+  background-color: #0a1c30;
+}
+#stage.spatial[data-page="result"] #realm {
+  filter: blur(4px) brightness(0.53);
+}
+@media (max-height: 500px) {
+  .wide #start {
+    font-size: 3.35cqh;
+  }
+  .wide #home header small {
+    font-size: 2.52cqh;
+  }
 }

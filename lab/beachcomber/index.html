@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>赶海模拟器 · 金贝湾</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="beach">
+      <canvas id="sea"></canvas>
+      <canvas id="play" aria-label="左右拖动探索海滩，选择工具，点击贝壳、沙洞或螃蟹"></canvas>
+      <div id="skyline"></div>
+      <header>
+        <div class="brand">
+          <svg
+            viewBox="0 0 52 46"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          >
+            <path
+              d="M12 25A14 14 0 0 1 40 25 M4 28 Q9 23 16 28T28 28T40 28T50 28 M8 35 Q13 31 19 35T32 35T45 35 M16 41 Q21 38 26 41T37 41M26 2V6M10 8L13 11M42 8L39 11M2 19L6 20M50 19L46 20"
+            />
+          </svg>
+          <div>
+            赶海模拟器<small>金贝湾　 /　<span id="tide">潮水渐退</span></small>
+          </div>
+        </div>
+        <nav>
+          <button id="sound" aria-label="海浪声" title="海浪声"></button
+          ><button id="sun" aria-label="日落与白昼" title="日落与白昼"></button
+          ><button id="help" aria-label="玩法说明">?</button
+          ><button id="book">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20" /></svg
+            >图鉴<span id="count"></span>
+          </button>
+        </nav>
+      </header>
+      <button id="rest" aria-label="隐藏界面看海" title="隐藏界面看海">
+        <svg viewBox="0 0 24 24"><path d="M3 9V4H9M15 4H21V9M3 15V20H9M15 20H21V15" /></svg>
+      </button>
+      <div id="haul" role="status"></div>
+      <div id="tip">轻点贝壳拾取　·　左右滑动逛海滩</div>
+      <footer>
+        <div id="tools">
+          <button data-tool="0" class="selected">
+            <svg viewBox="0 0 32 32">
+              <path
+                d="M14 28C11 27 9 25 7 21L3 15Q2 12 5 12L10 17V7Q10 3 14 5V16V4Q16 1 18 4V15V6Q21 3 22 7V16V10Q25 7 26 11V21Q26 26 22 28Z"
+              /></svg
+            >拾取
+          </button>
+          <button data-tool="1">
+            <svg viewBox="0 0 32 32">
+              <path
+                d="M19 7L24 2L30 8L25 13L20 12ZM21 11L13 19M11 16L16 21L14 25Q9 30 3 29Q2 21 7 18ZM13 19L8 24"
+              /></svg
+            >挖沙
+          </button>
+          <button data-tool="2">
+            <svg viewBox="0 0 32 32">
+              <path
+                d="M5 26L12 19L22 4Q26 0 29 5L17 23L13 29L10 27M26 7L15 21L9 25M4 23L7 26M11 26L14 29"
+              /></svg
+            >夹蟹
+          </button>
+        </div>
+        <button id="bucket">
+          <svg viewBox="0 0 42 46" fill="none">
+            <path d="M5 14Q20 4 37 14L33 38Q21 44 9 38Z" fill="#c54829" />
+            <path d="M9 15L13 37Q22 40 30 37L34 16Z" fill="#ef7243" />
+            <ellipse
+              cx="21"
+              cy="14"
+              rx="17"
+              ry="5"
+              fill="#8c351c"
+              stroke="#ffa468"
+              stroke-width="3"
+            />
+            <path d="M6 17C3 -2 39 -5 36 17" stroke="#506260" stroke-width="2.2" />
+            <path d="M14 22L15 30" stroke="#ffc28a" stroke-width="3" /></svg
+          ><span id="total">0</span>
+        </button>
+      </footer>
+      <div id="loading">正在抵达金贝湾…</div>
+    </main>
+    <dialog id="panel">
+      <div class="bar">
+        <h2></h2>
+        <button id="close" aria-label="关闭">×</button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <script src="sea.js"></script>
+    <script src="treasures.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

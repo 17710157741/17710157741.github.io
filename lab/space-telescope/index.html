@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>太空望远镜模拟器 · 深空观测</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="deck">
+      <canvas id="sky" aria-label="拖动星空，将金色目标移入准星，滚轮或双指缩放"></canvas>
+      <div id="glass"></div>
+      <header>
+        <div class="brand">
+          <svg
+            width="44"
+            height="44"
+            viewBox="0 0 48 48"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <circle cx="23" cy="24" r="15" />
+            <ellipse cx="23" cy="24" rx="25" ry="7" transform="rotate(-37 23 24)" />
+            <path
+              fill="currentColor"
+              stroke="none"
+              d="M37 1 Q38 10 46 10 Q38 11 37 19 Q36 11 28 10 Q36 10 37 1"
+            />
+          </svg>
+          <div>太空望远镜模拟器<small>DEEP SPACE OBSERVATORY</small></div>
+        </div>
+        <nav>
+          <button id="map" data-icon="star">星图</button
+          ><button id="log" data-icon="book"><span>观测日志</span><em id="count"></em></button
+          ><button id="help" aria-label="观测指南" data-icon="help"></button
+          ><button id="full" aria-label="全屏" data-icon="full"></button>
+        </nav>
+      </header>
+      <section id="mission">
+        <small id="number"></small>
+        <h1 id="name"></h1>
+        <div id="info"></div>
+        <p id="question"></p>
+      </section>
+      <button id="spectrum" hidden></button>
+      <div id="zoom">
+        <button id="up" aria-label="放大" data-icon="plus"></button><output id="mag"></output
+        ><button id="down" aria-label="缩小" data-icon="minus"></button
+        ><button id="aim" data-icon="aim" aria-label="自动寻星" title="自动寻星"></button>
+      </div>
+      <div id="status" role="status"></div>
+      <div id="hint"></div>
+      <footer>
+        <label for="focus"
+          ><b data-icon="focus">调焦</b><output id="fv"></output
+          ><input type="range" min="0" max="100" id="focus" value="44"
+        /></label>
+        <label for="exp"
+          ><b data-icon="sun">曝光</b><output id="ev"></output
+          ><input type="range" min="1" max="10" id="exp" value="3"
+        /></label>
+        <button id="snap" data-icon="cam">拍摄</button>
+      </footer>
+      <div id="credit"></div>
+    </main>
+    <dialog id="modal">
+      <div class="top">
+        <h2></h2>
+        <button aria-label="关闭" data-icon="close" id="close"></button>
+      </div>
+      <div id="inside"></div>
+    </dialog>
+    <script src="catalog.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

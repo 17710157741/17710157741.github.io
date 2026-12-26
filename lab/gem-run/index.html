@@ -6,7 +6,7 @@
     <title>宝石跑酷 · 游戏实验室</title>
     <meta name="theme-color" content="#061322" />
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css?v=3" />
+    <link rel="stylesheet" href="style.css?v=4" />
   </head>
   <body>
     <main id="stage">
@@ -52,8 +52,8 @@
           <small>G E M　 R U N</small>
           <h2>已暂停</h2>
           <p>
-            连续通过 3 道正号门，自动吸取下组晶片。<br />红刺会损失 0.2 ct，蓝盾可挡一次扣减。<br />三项满分得两星，再集齐
-            27 枚晶片得三星。
+            <span id="rule"></span>连续通过 3 道正号门，自动吸取下组晶片。<br />红刺会损失 0.2
+            ct，蓝盾可挡一次扣减。<br />三项满分得两星，再集齐 27 枚晶片得三星。
           </p>
           <button id="resume" class="gold">继续跑酷</button><button id="restart">重新挑战</button
           ><button id="leave">放弃本局</button>
@@ -67,6 +67,7 @@
         <header>
           <small id="medal"></small>
           <h2 id="prize"></h2>
+          <div id="craftLabel"></div>
         </header>
         <div class="details">
           <div id="values"></div>
@@ -82,7 +83,11 @@
         <div class="bar"><button id="close">‹　返回</button><span>GEM　/　ARCHIVE</span></div>
         <h2>藏品册</h2>
         <p id="summary"></p>
-        <div class="tabs"><button id="top">关卡图鉴</button><button id="all">全部藏品</button></div>
+        <div class="tabs">
+          <button id="top">关卡图鉴</button><button id="studio">首饰图鉴</button
+          ><button id="all">全部藏品</button>
+        </div>
+        <select id="workshop" aria-label="首饰系列" hidden></select>
         <p id="starGuide">★ 通关　 ★★ 完美　 ★★★ 完美且 3.70 ct</p>
         <div id="grid"></div>
         <p id="storage"></p>
@@ -93,9 +98,10 @@
       </dialog>
     </main>
     <script src="three.js"></script>
-    <script src="jewel.js?v=2"></script>
-    <script src="inspect.js?v=2"></script>
-    <script src="run.js?v=3"></script>
-    <script src="app.js?v=3"></script>
+    <script src="jewel.js?v=4"></script>
+    <script src="settings.js?v=4"></script>
+    <script src="inspect.js?v=4"></script>
+    <script src="run.js?v=4"></script>
+    <script src="app.js?v=4"></script>
   </body>
 </html>

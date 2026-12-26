@@ -1002,3 +1002,68 @@ h1 {
     padding-inline: 10cqw;
   }
 }
+#workshop {
+  display: block;
+  width: 100%;
+  margin: 0 auto 1.2cqh;
+  padding: 1.15cqh 1em;
+  color: #ffdf9a;
+  background: #132840;
+  border: 1px solid #caac73a6;
+  border-radius: 8px;
+  font:
+    600 min(3.6cqw, 2.1cqh) "Microsoft YaHei",
+    sans-serif;
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#workshop[hidden] {
+  display: none;
+}
+#workshop option {
+  background: #102037;
+}
+#craftLabel {
+  color: #ffe1a3;
+  font-size: min(3.5cqw, 2.2cqh);
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 5px #0a1626;
+}
+#values.gains .score {
+  grid-template-columns: 16% 1fr 29%;
+}
+#values.gains strong {
+  white-space: pre;
+  font-size: min(4.8cqw, 2.5cqh);
+  text-align: right;
+}
+#dots {
+  gap: min(2.1cqw, 1.08cqh);
+}
+#home #type {
+  font-size: min(3.3cqw, 1.9cqh);
+}
+#home .bottom #tip {
+  font-size: min(3.4cqw, 1.96cqh);
+}
+#grid .empty img {
+  opacity: 0.52;
+}
+#studio {
+  white-space: nowrap;
+}
+#collection .tabs button {
+  padding-inline: 0;
+}
+#run .stat.full {
+  background: linear-gradient(110deg, #3b2711, #654822);
+  border-color: #f6cb64;
+}
+#result #prize {
+  font-size: min(8.7cqw, 5.1cqh);
+}
+#grid:not(.courses) .empty img {
+  filter: none;
+  opacity: 0.86;
+}

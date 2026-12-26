@@ -12,6 +12,12 @@ const stones = [
   ["紫锂辉", 298, "长阶梯式", 8, 0.66, 1.1, 2],
   ["孔雀石", 169, "菱形", 8, 0.86, 1.06, 4],
   ["月光石", 206, "玫瑰式", 24, 1, 1, 0],
+  ["蓝锆石", 199, "明亮式", 20, 0.9, 1.02, 0],
+  ["石榴石", 356, "六角形", 6, 1, 1, 0],
+  ["翠榴石", 135, "椭圆式", 18, 0.83, 1.06, 0],
+  ["堇青石", 245, "八角形", 8, 0.9, 1.04, 0],
+  ["黄钻", 48, "枕形", 16, 0.95, 0.94, 1],
+  ["粉钻", 333, "圆明亮式", 24, 1, 1, 0],
 ];
 const attrs = ["净度", "色泽", "切工"];
 const TAU = Math.PI * 2,
@@ -73,6 +79,10 @@ function jewel(c, item, x, y, r, yaw, pitch, clock) {
       star(c, sx, sy, r * 0.26 * f);
     }
     return;
+  }
+  if (item.design?.length) {
+    r *= mountScale(item);
+    drawMount(c, item, x, y, r, yaw, pitch);
   }
   const { id, q, seed } = item;
   const [, hue, , n, w, h, shape] = stones[id],
@@ -190,7 +200,13 @@ function jewel(c, item, x, y, r, yaw, pitch, clock) {
   }
 }
 function bestGem(id) {
-  return { id, q: [100, 100, 100], seed: id + 1, ct: 3 };
+  return {
+    id,
+    q: [100, 100, 100],
+    seed: id + 1,
+    ct: 3,
+    ...(id >= 12 ? { design: [0, 1, 0] } : {}),
+  };
 }
 function flawless(g) {
   return grade(g) === "完美" && g.ct === 3.7;
@@ -202,6 +218,15 @@ function grade(g) {
 function preview(g) {
   let el = document.createElement("canvas");
   el.width = el.height = 192;
-  jewel(el.getContext("2d"), g, 96, 98, 78, -0.31, 0.33, 1);
+  jewel(
+    el.getContext("2d"),
+    g,
+    96,
+    formOf(g.id) === "项圈" ? 120 : formOf(g.id) === "戒指" ? 73 : 98,
+    g.design ? 68 : 78,
+    -0.43,
+    formOf(g.id) === "戒指" ? -0.26 : 0.33,
+    1,
+  );
   return el.toDataURL();
 }

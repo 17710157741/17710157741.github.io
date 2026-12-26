@@ -407,6 +407,7 @@ const atelier = (() => {
   });
   const stone = new T.Mesh(new T.BufferGeometry(), material);
   holder.add(stone);
+  const mount = gl ? makeMount(T, holder) : null;
   let modelKey = "",
     previous = -1;
   function cut(g) {
@@ -567,10 +568,11 @@ const atelier = (() => {
   }
   function render(ctx, g, x, y, r, yaw, pitch, t, age) {
     cut(g);
+    mount?.(g);
     const held = age !== undefined;
     const resolution = held ? min(1280, max(800, Math.round(r * 9))) : r <= 70 ? 256 : 512;
     if (renderer && surface.width !== resolution) renderer.setSize(resolution, resolution, false);
-    const extent = held ? 4.7 : 1.32;
+    const extent = held ? 4.7 : g.design?.length ? 1.99 : 1.32;
     if (camera.right !== extent) {
       camera.left = camera.bottom = -extent;
       camera.right = camera.top = extent;
@@ -581,7 +583,7 @@ const atelier = (() => {
     rig.rotation.set(0, 0, 0);
     holder.position.set(0, 0, 0);
     holder.rotation.set(pitch, yaw, 0);
-    stone.scale.setScalar(held ? 0.78 : 1);
+    holder.scale.setScalar((held ? 0.78 : 1) * mountScale(g));
     if (held) {
       const ease = (v) => {
         v = clamp(v);
@@ -612,8 +614,12 @@ const atelier = (() => {
       );
       holder.position.set(-0.18 * arc, 0.96 * arc, 0.05);
       holder.rotation.set(
-        0.23 + 0.23 * turn - 0.32 * reverse + toss * TAU,
-        yaw - 0.15 + 0.37 * turn - 0.51 * reverse + 0.16 * sin(t * 1.17),
+        (formOf(g.id) === "戒指" ? -0.14 : 0.23) + 0.23 * turn - 0.32 * reverse + toss * TAU,
+        yaw -
+          (formOf(g.id) === "戒指" ? 0.54 : 0.15) +
+          0.37 * turn -
+          0.51 * reverse +
+          0.16 * sin(t * 1.17),
         -0.26 * arc,
       );
       hand.rotation.z = 0.16 * arc;

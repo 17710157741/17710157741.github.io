@@ -35,6 +35,10 @@ try {
         stones[a.id] &&
         a.q?.length === 3 &&
         a.q.every(Number.isFinite) &&
+        (a.id < 12 ||
+          (Array.isArray(a.design) &&
+            a.design.length === 3 &&
+            a.design.every((v) => v === 0 || v === 1))) &&
         Number.isFinite(a.ct) &&
         Number.isFinite(a.seed),
     );
@@ -94,16 +98,32 @@ function statHTML(g) {
     )
     .join("");
 }
+let workshop = 12,
+  recipe = null;
+function progressLine(i) {
+  const p = foundation(i);
+  return p.every((v) => v === 100)
+    ? "三项已满　·　挑战 3.70 ct"
+    : "续磨　" + p.map((v, k) => attrs[k] + " " + v).join("　");
+}
 function home() {
+  recipe = null;
   show("home");
   spin = 0;
   const b = best(id);
   $("course").textContent = courseLabel(id) + "　" + stars(b);
   $("start").textContent = "开始第 " + (id + 1) + " 关　»";
-  $("tip").textContent = courses[id].tip;
-  $("name").textContent = stones[id][0];
+  $("tip").textContent =
+    id >= 6 && !b
+      ? (id >= 12 ? "三道加工门，" : "") + "多次通关累计品质，三项满分即完美"
+      : courses[id].tip;
+  $("name").textContent = titleOf(id);
   $("type").textContent =
-    stones[id][2] + "　·　" + (b ? "最佳 " + grade(b) + " " + b.ct.toFixed(2) + " ct" : "尚未收藏");
+    id >= 6 && b
+      ? progressLine(id)
+      : stones[id][2] +
+        "　·　" +
+        (b ? "最佳 " + grade(b) + " " + b.ct.toFixed(2) + " ct" : "尚未收藏");
   $("shelf").querySelector("span").textContent = kinds() + "/" + stones.length;
   $("dots").innerHTML = stones
     .map((_, i) => '<i class="' + (id === i ? "on" : "") + '"></i>')
@@ -115,10 +135,14 @@ function change(v) {
 }
 function start() {
   makeRace(id);
+  $("rule").innerHTML =
+    (id >= 6 ? "通关后保留各项最高分，克拉每局重计。<br>" : "") +
+    (id >= 12 ? "加工门决定材质、镶法、光泽。<br>" : "");
   show("run");
   last = performance.now();
 }
-function challenge(i) {
+function challenge(i, goal = null) {
+  recipe = goal;
   id = i;
   start();
 }
@@ -142,6 +166,8 @@ function finish() {
   const b = best(g.id);
   record = !b || score(g) > score(b);
   archive.push(g);
+  if (g.design) workshop = g.id;
+  recipe = null;
   try {
     localStorage.setItem(key, JSON.stringify(archive));
     persist = true;
@@ -166,7 +192,10 @@ function inspect(g, fresh) {
         ? "✦　品种新纪录　✦"
         : "✦　已收入藏品册　✦"
       : "珍 藏　/　" + String(g.no).padStart(4, "0");
-  $("prize").textContent = stone[0];
+  $("prize").textContent = titleOf(g.id);
+  $("craftLabel").textContent = designName(g);
+  $("retry").textContent =
+    g.id < 6 ? "重跑本关" : grade(g) === "完美" ? (g.design ? "换个款式" : "重跑本关") : "继续打磨";
   $("retry").hidden = !fresh;
   $("again").textContent = fresh
     ? (next === 0 ? "第 1 关" : "下一关") + " · " + stones[next][0]
@@ -174,6 +203,7 @@ function inspect(g, fresh) {
   $("again").title = fresh ? "第 " + (next + 1) + " 关　" + stones[next][0] : "挑战 " + stone[0];
   $("back").textContent = fresh ? "‹　选关" : "‹　返回";
   finalGrade = grade(g) + "  ·  " + g.ct.toFixed(2) + " ct  ·  " + stone[2];
+  $("values").classList.toggle("gains", !!g.initial);
   $("values").innerHTML = attrs
     .map(
       (name) =>
@@ -185,15 +215,53 @@ function inspect(g, fresh) {
     ? stars(g) +
       "　·　" +
       (fresh
-        ? "第 " + (g.id + 1) + " 关　·　晶片 " + g.chips + " / 27"
+        ? g.initial && grade(g) !== "完美"
+          ? "保留各项最高分　·　再跑可续磨"
+          : "第 " + (g.id + 1) + " 关　·　晶片 " + g.chips + " / 27"
         : "左右拖动鉴赏　·　" + new Date(g.time).toLocaleDateString("zh-CN"))
     : "存储不可用，本局仅临时保留，请保存晒图";
 }
+function variants(i) {
+  const found = Array(8).fill(null);
+  for (const g of archive)
+    if (g.id === i) {
+      const code = parseInt(g.design.join(""), 2);
+      if (!found[code] || score(g) > score(found[code])) found[code] = g;
+    }
+  return found.map((g, n) => g || { ...bestGem(i), design: [n >> 2, (n >> 1) & 1, n & 1] });
+}
+$("workshop").onchange = () => {
+  workshop = Number($("workshop").value);
+  book("studio");
+};
 function book(which) {
+  if (mode !== "collection") {
+    const selected = mode === "result" ? current.id : id;
+    if (selected >= 12) workshop = selected;
+  }
   if (mode !== "collection") returnTo = mode === "result" && !fromBook ? "result" : "home";
   show("collection");
   tab = which;
-  $("starGuide").hidden = which !== "top";
+  const catalog = which === "studio";
+  $("starGuide").hidden = which === "all";
+  $("workshop").hidden = !catalog;
+  if (catalog) {
+    $("workshop").replaceChildren(
+      ...stones.slice(12).map((_, k) => {
+        const i = k + 12,
+          owned = variants(i).filter((v) => v.no).length;
+        return new Option(
+          "第 " + (i + 1) + " 关　" + titleOf(i) + "　" + owned + " / 8",
+          i,
+          false,
+          i === workshop,
+        );
+      }),
+    );
+  }
+  $("starGuide").textContent = catalog
+    ? "点未收藏的款式挑战，按提示选加工门"
+    : "★ 通关　 ★★ 完美　 ★★★ 完美且 3.70 ct";
   $("grid").classList.toggle("courses", which === "top");
   const records = stones.map((_, i) => best(i));
   $("summary").textContent =
@@ -211,8 +279,17 @@ function book(which) {
   $("storage").textContent = persist
     ? "保存在本机浏览器，清除站点数据会丢失藏品"
     : "本机存储不可用，关闭后可能丢失藏品";
-  for (let name of ["top", "all"]) $(name).className = which === name ? "active" : "";
-  const list = which === "top" ? records.map((g, i) => g || bestGem(i)) : archive.slice().reverse();
+  for (let name of ["top", "studio", "all"]) $(name).className = which === name ? "active" : "";
+  if (catalog)
+    $("summary").textContent =
+      "首饰款式　" +
+      new Set(archive.filter((g) => g.design).map((g) => g.id + "-" + g.design.join(""))).size +
+      " / 48";
+  const list = catalog
+    ? variants(workshop)
+    : which === "top"
+      ? records.map((g, i) => g || bestGem(i))
+      : archive.slice().reverse();
   const grid = $("grid");
   grid.replaceChildren();
   grid.scrollTop = 0;
@@ -232,8 +309,14 @@ function book(which) {
       pic.src = preview(g);
       const label = document.createElement("span");
       label.textContent = g.no ? grade(g) + " " + g.ct.toFixed(2) + " ct" : "尚未收藏";
-      btn.append(pic, stones[g.id][0], label);
-      btn.onclick = () => (g.no ? inspect(g, false) : challenge(g.id));
+      btn.append(
+        pic,
+        catalog ? crafts[0][g.design[0]] + " · " + crafts[1][g.design[1]] : titleOf(g.id),
+        label,
+      );
+      if (catalog)
+        label.textContent = crafts[2][g.design[2]] + " · " + (g.no ? grade(g) : "去打造");
+      btn.onclick = () => (g.no ? inspect(g, false) : challenge(g.id, catalog ? g.design : null));
       if (which === "top") {
         const card = document.createElement("article"),
           badge = document.createElement("small"),
@@ -242,7 +325,10 @@ function book(which) {
         btn.prepend(badge);
         btn.title = (g.no ? "鉴赏" : "挑战") + stones[g.id][0];
         play.className = "challenge";
-        play.textContent = "挑战第 " + (g.id + 1) + " 关";
+        play.textContent =
+          g.no && g.id >= 6 && grade(g) !== "完美"
+            ? "续磨第 " + (g.id + 1) + " 关"
+            : "挑战第 " + (g.id + 1) + " 关";
         play.onclick = () => challenge(g.id);
         card.append(btn, play);
         grid.append(card);
@@ -256,7 +342,7 @@ function book(which) {
 }
 function palmScene(ctx, g, centerY, angle, t, size, enter = 1) {
   const top = centerY - 400 * 0.46;
-  if (palm.naturalWidth) ctx.drawImage(palm, 0, top, 400, 400);
+  if (palm.naturalWidth && location.protocol !== "file:") ctx.drawImage(palm, 0, top, 400, 400);
   const mask = ctx.createLinearGradient(0, top, 0, top + 400);
   for (const [p, col] of [
     [0, "#061222"],
@@ -302,7 +388,8 @@ function reveal(age) {
     row.style.opacity = clamp(f * 3.6);
     row.style.transform = "translate3d(" + (1 - f) * -7 + "%,0,0)";
     row.querySelector("em").style.width = n + "%";
-    setLabel(row.lastChild, String(n));
+    const gain = val - current.initial?.[i];
+    setLabel(row.lastChild, String(n) + (f >= 1 && gain > 0 ? "  +" + gain : ""));
     row.classList.toggle("locked", f >= 1);
     row.classList.toggle("perfect", f >= 1 && val === 100);
   }
@@ -373,7 +460,22 @@ async function poster() {
   p.scale(3, 3);
   p.fillStyle = "#061222";
   p.fillRect(0, 0, 400, 600);
-  palmScene(p, g, 230, spin - 0.3 + sin(now * 0.79) * 0.33, now, 73 + g.ct * 2);
+  if (g.design) {
+    glow(p, 200, 234, 167, tint(g.id, 53, 0.34));
+    for (let i = 0; i < 32; i++)
+      star(p, 200 + sin(i * 7.9) * 143, 240 + cos(i * 13.7) * 123, 1 + (i % 3), "#ffe4ac");
+    const band = formOf(g.id) === "戒指";
+    jewel(
+      p,
+      g,
+      200,
+      band ? 202 : formOf(g.id) === "项圈" ? 279 : 242,
+      103,
+      spin - (band ? 0.57 : 0.22),
+      band ? -0.25 : 0.34,
+      now,
+    );
+  } else palmScene(p, g, 230, spin - 0.3 + sin(now * 0.79) * 0.33, now, 73 + g.ct * 2);
   p.strokeStyle = "#cfae68";
   p.lineWidth = 0.8;
   p.strokeRect(12, 12, 376, 576);
@@ -385,7 +487,8 @@ async function poster() {
     p.fillText(title, 200, y);
   };
   label(flawless(g) ? "✦　满克拉完美收藏　✦" : "✦　 G E M　 R U N　 ✦", 49, "bold 13px Georgia");
-  label(stones[g.id][0], 94, "bold 34px SimSun, serif", "#fff8e4");
+  label(titleOf(g.id), 94, "bold 34px SimSun, serif", "#fff8e4");
+  if (g.design) label(designName(g), 400, "bold 16px sans-serif", "#ffdc91");
   label(
     grade(g) + "　·　" + g.ct.toFixed(2) + " ct　·　" + stones[g.id][2],
     432,
@@ -404,7 +507,7 @@ async function poster() {
   const img = $("poster").querySelector("img"),
     link = $("poster").querySelector("a");
   link.href = img.src = el.toDataURL();
-  link.download = "宝石跑酷-" + stones[g.id][0] + "-" + g.no + ".png";
+  link.download = "宝石跑酷-" + titleOf(g.id) + "-" + g.no + ".png";
   $("poster").showModal();
 }
 function intro() {
@@ -454,7 +557,7 @@ function intro() {
   c.restore();
   jewel(
     c,
-    bestGem(id),
+    id >= 12 ? best(id) || bestGem(id) : bestGem(id),
     0,
     4 * sin(now * 1.6),
     88,
@@ -552,6 +655,7 @@ for (const [name, fn] of Object.entries({
   shelf: () => book("top"),
   book: () => book(fromBook ? tab : "top"),
   top: () => book("top"),
+  studio: () => book("studio"),
   all: () => book("all"),
   close: () => (returnTo === "result" ? show("result") : home()),
 }))

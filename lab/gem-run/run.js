@@ -1,7 +1,7 @@
 let race;
 const lanes = [-1, 1],
   finishAt = 24;
-// Each course has nine gates. Trail codes, relative to the correct gate:
+// Trail codes relative to the reference lane of each gate:
 // = straight, x opposite lane, > crossing in, < crossing out, z slalom.
 const courses = [
   ["碧水长桥", "LLRRLRRLL", "=========", "", "", "左右滑动或按 ← → 选门，收集金色晶片"],
@@ -15,7 +15,13 @@ const courses = [
   ["熔火峡谷", "LRLRRLRLL", "x><z>>x>z", "1235689", "47", "吸附生效时也要避开红刺"],
   ["紫晶迷阵", "RRLRLLRLR", ">zx>z<x>z", "23456789", "14", "连击能帮你吸取难追的晶片"],
   ["孔雀秘径", "LRRLLRLRL", "x>z<xz>zx", "123456789", "36", "保持连击，保留护盾应对最后冲刺"],
-  ["月影之巅", "RLRLRLRLR", ">zxz<z>zz", "123456789", "25", "最后一关，挑战满克拉完美宝石"],
+  ["月影之巅", "RLRLRLRLR", ">zxz<z>zz", "123456789", "25", "取舍双收益门，冲刺满克拉"],
+  ["星河金坊", "LRLRLLRRL", "=>x=zx><=", "23569", "14", "选项圈、镶法与光泽，打造第一件首饰"],
+  ["赤霞指环", "RRLLRLLRL", ">x>z<z=x>", "134679", "25", "搭配金银戒托，留意品质加成"],
+  ["森之王庭", "LLRRLRLRR", "z=>>x<z>x", "1245689", "36", "锻造王冠，优先补足最低属性"],
+  ["暮星金坊", "RLRRLRLLR", "xzz>x=z<>", "12356789", "25", "重跑可换款，已收藏的首饰会保留"],
+  ["日冕指环", "LRLLRRLLR", "z>xz<z>zx", "123456789", "36", "比较增量，别浪费溢出的分数"],
+  ["玫瑰王庭", "RRLRLLRLR", "z>zx<zz>z", "123456789", "25", "集齐八种粉钻王冠，挑战满星"],
 ].map(([name, gates, trail, spikes, shields, tip]) => ({
   name,
   gates,
@@ -26,6 +32,42 @@ const courses = [
 }));
 const courseLabel = (i) => "第 " + (i + 1) + " 关　·　" + courses[i].name;
 const spinAngle = (time) => (time * TAU) / 10 - 0.33;
+const forms = ["项圈", "戒指", "王冠"];
+const formOf = (id) => (id < 12 ? "" : forms[(id - 12) % 3]);
+const crafts = [
+  ["黄金", "白银"],
+  ["包镶", "群镶"],
+  ["镜面", "磨砂"],
+];
+const designName = (g) => g.design?.map((v, k) => crafts[k][v]).join(" · ") || "";
+const titleOf = (id) => stones[id][0] + formOf(id);
+function foundation(id) {
+  const q = Array(3).fill(id >= 12 ? 28 : 40);
+  if (id >= 6)
+    for (const g of archive)
+      if (g.id === id) g.q.forEach((v, k) => (q[k] = max(q[k], clamp(v, 0, 100))));
+  return q;
+}
+function gateOptions(id, i, attr, bad) {
+  const stage = id >= 12 && i % 3 === 1 ? Math.floor(i / 3) : -1;
+  const gain = id < 6 ? 20 : id < 15 ? 10 : 7;
+  if (stage >= 0) {
+    const mount =
+      stage === 0
+        ? ["金", "银"].map((m) => m + ["项圈", "戒托", "冠架"][(id - 12) % 3])
+        : crafts[stage];
+    return [0, 1].map((n) => {
+      const choice = (id + i + n) % 2;
+      return { k: n ? bad : attr, value: 4, stage, choice, label: mount[choice] };
+    });
+  }
+  const both = id >= 12 || (id >= 6 ? i !== 0 && i !== 5 : id >= 3 && [1, 4, 7].includes(i));
+  const other = both ? (i === 2 ? gain - 2 : gain + 2) : -15;
+  return [
+    { k: attr, value: gain },
+    { k: both && i === 2 ? attr : bad, value: other },
+  ];
+}
 function makeRace(id) {
   const level = courses[id],
     gates = [],
@@ -37,15 +79,16 @@ function makeRace(id) {
     "<": [1, 1, -1],
     z: [1, -1, 1],
   };
-  // Repeatable routes let a player practise one level. Every run still
-  // offers exactly three improvements per stat and 27 collectible shards.
+  const initial = foundation(id);
+  // Keep the shard trail learnable while changing which stat is offered on a repeat visit.
+  const shift = id < 6 ? 0 : archive.filter((g) => g.id === id).length % 3;
   for (let i = 0; i < 9; i++) {
     const u = i / 8,
-      at = 3.1 + 18.9 * (u + (0.1 + 0.018 * id) * u * (1 - u));
+      at = 3.1 + 18.9 * (u + (0.1 + 0.018 * min(id, 11)) * u * (1 - u));
     const side = level.gates[i] === "L" ? -1 : 1;
-    const attr = (id + Math.floor(i / 3) + i * (id % 2 ? 2 : 1)) % 3;
+    const attr = (id + shift + Math.floor(i / 3) + i * (id % 2 ? 2 : 1)) % 3;
     const gap = at - (gates.at(-1)?.at || 0);
-    gates.push({ at, side, attr, bad: (attr + (i % 2) + 1) % 3 });
+    gates.push({ at, side, options: gateOptions(id, i, attr, (attr + (i % 2) + 1) % 3) });
     const span = min(2.42, gap);
     patterns[level.trail[i]].forEach((dir, j) => {
       crystals.push({
@@ -66,7 +109,15 @@ function makeRace(id) {
     crystals,
     magnet: -1,
     shield: false,
-    gem: { id, q: [40, 40, 40], seed: Math.random() * 1000, ct: 1, chips: 0 },
+    gem: {
+      id,
+      q: initial.slice(),
+      ...(id >= 6 ? { initial } : {}),
+      ...(id >= 12 ? { design: [] } : {}),
+      seed: Math.random() * 1000,
+      ct: 1,
+      chips: 0,
+    },
     particles: [],
     notice: 0,
     flash: 0,
@@ -76,12 +127,17 @@ function makeRace(id) {
   $("magnet").hidden = $("shield").hidden = true;
   renderStats();
   $("msg").textContent = "";
-  $("tutorial").textContent = id === 0 ? "‹　点按左右两侧或滑动换道　›" : level.tip;
+  $("tutorial").textContent =
+    id === 0
+      ? "‹　点按左右两侧或滑动换道　›"
+      : id >= 6
+        ? "通关保留各项最高分，重跑接着打磨"
+        : level.tip;
 }
 function renderStats() {
   const { gem } = race;
   $("stats").innerHTML = statHTML(gem);
-  $("runner").textContent = stones[gem.id][0] + "　" + gem.ct.toFixed(2) + " ct";
+  $("runner").textContent = titleOf(gem.id) + "　" + gem.ct.toFixed(2) + " ct";
 }
 function burst(x, y, col, n) {
   for (let i = 0; i < n; i++) {
@@ -135,12 +191,14 @@ function collect(s, obj) {
 function passGate(s, g) {
   g.done = true;
   if (s.target === 0) s.target = -g.side;
-  const ok = g.side * s.x > 0,
+  const choice = g.options[g.side * s.x > 0 ? 0 : 1];
+  const { k, value, label, stage } = choice,
+    ok = value > 0,
     blocked = !ok && s.shield;
-  const k = ok ? g.attr : g.bad;
+  if (label) s.gem.design[stage] = choice.choice;
   if (blocked) s.shield = false;
   s.combo = ok ? s.combo + 1 : 0;
-  const delta = clamp(s.gem.q[k] + (ok ? 20 : blocked ? 0 : -15), 0, 100) - s.gem.q[k];
+  const delta = clamp(s.gem.q[k] + (blocked ? 0 : value), 0, 100) - s.gem.q[k];
   s.gem.q[k] += delta;
   const nextWave = s.gates.indexOf(g) + 1;
   s.magnet = s.combo && s.combo % 3 === 0 && nextWave < s.gates.length ? nextWave : -1;
@@ -152,7 +210,10 @@ function passGate(s, g) {
     s,
     blocked
       ? "护盾抵挡扣分"
-      : attrs[k] + " " + (ok ? "+" : "") + delta + (s.combo > 1 ? "　✦ " + s.combo + " 连击" : ""),
+      : (label ? label + "　" : "") +
+          attrs[k] +
+          (ok && !delta ? " 已满" : " " + (ok ? "+" : "") + delta) +
+          (s.combo > 1 && !label ? "　✦ " + s.combo + " 连击" : ""),
     color,
     1.05,
   );
@@ -170,8 +231,38 @@ function step(dt) {
   else if (s.time >= (s.gem.id === 0 ? 6 : 3))
     setLabel(
       $("tutorial"),
-      s.time >= 22 ? "穿过终点，收入藏品册" : "晶片　" + s.gem.chips + " / 27",
+      s.time >= 22
+        ? "穿过终点，收入藏品册"
+        : (s.gem.design?.length ? designName(s.gem) + "　｜　" : "") +
+            "晶片 " +
+            s.gem.chips +
+            " / 27",
     );
+  const front = s.gates.find((g) => !g.done);
+  if (front && s.gem.id >= 3 && front.options.every((o) => o.value > 0)) {
+    const stage = front.options[0].stage;
+    if (stage !== undefined) {
+      const title = ["材质", "镶法", "光泽"][stage];
+      const choices = front.options.find((o) => o.choice === recipe?.[stage]);
+      setLabel(
+        $("tutorial"),
+        choices
+          ? "目标" + title + "　✦ " + choices.label
+          : "选择" + title + "　·　" + (designName(s.gem) || titleOf(s.gem.id)),
+      );
+    } else {
+      setLabel(
+        $("tutorial"),
+        lanes
+          .map((side) => {
+            const { k, value } = front.options[side === front.side ? 0 : 1],
+              v = s.gem.q[k];
+            return attrs[k] + " " + v + (v === 100 ? " 已满" : " → " + min(v + value, 100));
+          })
+          .join("　｜　"),
+      );
+    }
+  }
   for (const obj of s.crystals) if (!obj.done && obj.at <= s.time) collect(s, obj);
   for (const g of s.gates) if (!g.done && g.at <= s.time) passGate(s, g);
   for (let p of s.particles) {
@@ -366,14 +457,16 @@ function road() {
     const d = g.at - s.time;
     if (d < 0 || d > 5.4) continue;
     for (const side of lanes) {
-      const ok = g.side === side;
+      const opt = g.options[g.side === side ? 0 : 1];
+      const full = opt.value > 0 && s.gem.q[opt.k] === 100;
+      const bonus = full ? "已满" : opt.value > 0 ? "+" + opt.value : "−15";
       c.globalAlpha = g === front ? 1 : 0.33 * clamp(5.4 - d);
       portal(
         ...pt(side * 0.5, d),
         scale(d),
-        ok ? 1 : -1,
-        attrs[ok ? g.attr : g.bad],
-        ok ? "+20" : "−15",
+        opt.value < 0 ? -1 : opt.label ? (opt.choice === 0 ? 2 : 3) : full ? 4 : 1,
+        opt.label ? (recipe?.[opt.stage] === opt.choice ? "✦ " : "") + opt.label : attrs[opt.k],
+        opt.label ? attrs[opt.k] + bonus : bonus,
         false,
         g === front,
       );
@@ -520,8 +613,16 @@ function portal(x, y, z, sign, txt, delta, end, active = true) {
   c.save();
   c.translate(x, y);
   c.scale(z, z);
-  const light = end ? "#ffde87" : sign > 0 ? "#64ffe1" : "#ff857e";
-  const solid = end ? "#98520d" : sign > 0 ? "#007668" : "#a41850";
+  const [light, solid] =
+    end || sign === 2
+      ? ["#ffde87", "#98520d"]
+      : sign === 3
+        ? ["#c5edff", "#375ca4"]
+        : sign === 4
+          ? ["#c1cbd9", "#485362"]
+          : sign > 0
+            ? ["#64ffe1", "#007668"]
+            : ["#ff857e", "#a41850"];
   const w = (end ? 192 : 96) * roadWidth,
     height = (end ? 0.46 : 0.37) * H;
   const field = c.createLinearGradient(0, 0, 0, -height);
@@ -552,10 +653,19 @@ function portal(x, y, z, sign, txt, delta, end, active = true) {
     c.fillStyle = "white";
     let size = min(w * 0.41, height * 0.146);
     c.font = "900 " + size + 'px "Microsoft YaHei",sans-serif';
-    c.fillText(txt, 0, -height * (end ? 0.47 : 0.517));
-    c.fillStyle = sign > 0 ? "#b8ffdb" : "#ffe6d4";
-    c.font = "900 " + size * 1.4 + "px Georgia";
-    c.fillText(delta, 0, -height * 0.333);
+    c.fillText(txt, 0, -height * (end ? 0.47 : 0.517), w * 1.41);
+    c.fillStyle =
+      sign === 2
+        ? "#ffe298"
+        : sign === 3
+          ? "#d5f3ff"
+          : sign === 4
+            ? "#cad8e5"
+            : sign > 0
+              ? "#b8ffdb"
+              : "#ffe6d4";
+    c.font = "900 " + size * (sign >= 2 ? 0.98 : 1.4) + "px Georgia,Microsoft YaHei,sans-serif";
+    c.fillText(delta, 0, -height * 0.333, w * 1.49);
   }
   c.restore();
 }

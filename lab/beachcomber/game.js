@@ -421,6 +421,9 @@ function hit(x, y) {
     }
     return;
   }
+  takeFind(pick, x, y);
+}
+function takeFind(pick, x, y) {
   let o = pick.o;
   if (o.type !== tool) {
     choose(o.type, false);
@@ -443,12 +446,13 @@ function hit(x, y) {
     newBest = prior && +o.cm > prior.best;
   collection[o.id] = { n: (prior?.n || 0) + 1, best: Math.max(prior?.best || 0, +o.cm) };
   items.splice(items.indexOf(o), 1);
-  prints.push({
-    x: pick.x / W + offset,
-    y: pick.y / H,
-    t: clock,
-    kind: o.type === 1 ? "hole" : "mark",
-  });
+  if ($("#walkUI").hidden)
+    prints.push({
+      x: pick.x / W + offset,
+      y: pick.y / H,
+      t: clock,
+      kind: o.type === 1 ? "hole" : "mark",
+    });
   flights.push({ x: pick.x, y: pick.y, sz: pick.sz, id: o.id, t: clock });
   fx(s.rare === 2 ? "rare" : "pick");
   toast((!prior ? "新发现　" : newBest ? "新纪录　" : "") + s.name + "　" + o.cm + " cm");
@@ -457,7 +461,7 @@ function hit(x, y) {
       ? "已拍照记录，让海星回到海里"
       : s.kind === "crab"
         ? "已记录并放生　·　等待下一波海浪"
-        : "收进小桶了　·　左右滑动寻找更多",
+        : "收进小桶了　·　沿着水线寻找更多",
     2400,
   );
   save();
@@ -488,7 +492,7 @@ play.onpointercancel = play.onlostpointercapture = (e) => {
 };
 addEventListener("keydown", (e) => {
   if (panel.open) return;
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight")
+  if ($("#walkUI").hidden && (e.key === "ArrowLeft" || e.key === "ArrowRight"))
     panTo(offset + (e.key === "ArrowLeft" ? -0.13 : 0.13));
   if (["1", "2", "3"].includes(e.key)) choose(+e.key - 1);
 });
@@ -778,6 +782,11 @@ async function start() {
   counts();
   choose(0, false);
   const art = await Promise.all(["current", "weather", "grains"].map(fetchArt));
+  const params = { alpha: false, antialias: false, preserveDrawingBuffer: false };
+  if (sea.getContext("webgl2", params) || sea.getContext("webgl", params)) {
+    await startWalk(art);
+    return;
+  }
   resize();
   renderSea = createSea(sea, art);
   palmLeaf = palm(620, 520, false);
@@ -798,11 +807,11 @@ async function start() {
   started = true;
   $("#loading").hidden = true;
   addEventListener("resize", resize);
-  tip("轻点贝壳拾取　·　左右滑动逛海滩", 6200);
+  tip("未启用 WebGL，当前为平面模式　·　左右滑动", 6200);
   requestAnimationFrame(loop);
 }
 start().catch((e) => {
-  console.error(e);
+  console.error(e.message || e);
   $("#loading").textContent = "海滩加载失败，点此重试";
   $("#loading").onclick = () => location.reload();
 });

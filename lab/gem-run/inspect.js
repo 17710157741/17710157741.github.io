@@ -503,7 +503,7 @@ const atelier = (() => {
   const cpu = gl ? null : surface.getContext("2d");
   const pixels = cpu?.createImageData(400, 464),
     depth = cpu && new Float32Array(400 * 464);
-  function fallback(ctx, g, x, y, r, t) {
+  function fallback(ctx, g, x, y, r, t, free) {
     if (surface.width !== 400) {
       surface.width = 400;
       surface.height = 464;
@@ -583,31 +583,43 @@ const atelier = (() => {
     };
     const keyLight = new V(-0.4, 0.74, 0.46).normalize(),
       highlight = new V(-0.25, 0.44, 0.89).normalize();
-    layer(hand.children.slice(0, -1));
+    if (hand.visible) layer(hand.children.slice(0, -1));
     const pos = holder.getWorldPosition(new V());
     jewel(
       ctx,
       g,
       x + pos.x * r,
       y - pos.y * r,
-      0.78 * r,
+      (holder.scale.x / mountScale(g)) * r,
       holder.rotation.y + rig.rotation.y,
       holder.rotation.x + rig.rotation.x,
       t,
+      free ? holder.matrixWorld.elements : null,
     );
-    layer(hand.children.slice(-1));
+    if (hand.visible) layer(hand.children.slice(-1));
   }
-  function render(ctx, g, x, y, r, yaw, pitch, t, age) {
+  // Rotate around the centre of the whole setting, not the stone at its front.
+  const centres = [new V(0, 0.66, -1.02), new V(0, -0.61, -0.87), new V(0, 0.35, -1.29)];
+  const lastPose = new T.Quaternion(),
+    offset = new V();
+  function render(ctx, g, x, y, r, yaw, pitch, t, age, free, blend = 1) {
     cut(g);
     mount?.(g);
-    const held = age !== undefined;
-    const resolution = held
-      ? min(software ? 896 : 1536, max(768, Math.round(r * 11)))
-      : r <= 70
-        ? 256
-        : 540;
+    const held = age !== undefined,
+      baseRadius = r;
+    // Once the glove is out of frame, spend the render budget on the facets.
+    const solo = free && blend === 1;
+    const resolution = solo
+      ? held
+        ? 640
+        : 1080
+      : held
+        ? min(software ? 896 : 1536, max(768, Math.round(r * 11)))
+        : r <= 70
+          ? 256
+          : 540;
     if (renderer && surface.width !== resolution) renderer.setSize(resolution, resolution, false);
-    const extent = held ? 4.7 : g.design?.length ? 1.99 : 1.32;
+    const extent = solo ? 1.4 : held ? 4.7 : g.design?.length ? 1.99 : 1.32;
     if (camera.right !== extent) {
       camera.left = camera.bottom = -extent;
       camera.right = camera.top = extent;
@@ -619,7 +631,7 @@ const atelier = (() => {
     holder.position.set(0, 0, 0);
     holder.rotation.set(pitch, yaw, 0);
     holder.scale.setScalar((held ? 0.78 : 1) * mountScale(g));
-    if (held) {
+    if (held && (!free || blend < 1)) {
       const ease = (v) => {
         v = clamp(v);
         return v * v * (3 - 2 * v);
@@ -661,10 +673,30 @@ const atelier = (() => {
       hand.position.y = -0.44 * arc;
       r *= 1 + 0.14 * focus;
     }
-    if (!renderer) return fallback(ctx, g, x, y, r, t);
+    if (free) {
+      // Detach from the idle wrist pose so even a rear or underside view stays still.
+      hand.visible = held && blend < 1;
+      if (hand.visible) hand.position.y -= blend * 5;
+      hand.position.z = -blend * 2;
+      rig.position.multiplyScalar(1 - blend);
+      rig.quaternion.slerp(new T.Quaternion(), blend);
+      holder.quaternion.copy(rig.quaternion).invert().multiply(free);
+      const size = g.design?.length ? [0.49, 0.57, 0.53][(g.id - 12) % 3] : 1.06;
+      // Cancel the wrist's breathing scale during inspection.
+      r += (baseRadius - r) * blend;
+      holder.scale.setScalar(holder.scale.x * (1 - blend) + size * blend);
+      const centre = g.design?.length ? centres[(g.id - 12) % 3] : null;
+      offset.set(0, 0, 0);
+      if (centre) offset.copy(centre).multiplyScalar(-size).applyQuaternion(holder.quaternion);
+      holder.position.lerp(offset, blend);
+    } else {
+      hand.position.z = 0;
+      if (held) lastPose.copy(rig.quaternion).multiply(holder.quaternion);
+    }
+    if (!renderer) return fallback(ctx, g, x, y, r, t, free);
     renderer.render(scene, camera);
     const a = extent * r;
     ctx.drawImage(surface, x - a, y - a, 2 * a, 2 * a);
   }
-  return { render, gpu: !!gl };
+  return { render, gpu: !!gl, pose: () => lastPose.clone() };
 })();

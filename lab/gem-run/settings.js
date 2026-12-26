@@ -218,7 +218,7 @@ function makeMount(T, holder) {
     }
   };
 }
-function drawMount(c, item, x, y, r, yaw, pitch) {
+function drawMount(c, item, x, y, r, yaw, pitch, project3D) {
   const { parts, metal, matte } = ornament(item);
   const project = ([u, v, z]) => {
     const d = z * cos(yaw) - u * sin(yaw);
@@ -232,7 +232,7 @@ function drawMount(c, item, x, y, r, yaw, pitch) {
   c.translate(x, y);
   c.scale(r, r);
   c.lineCap = c.lineJoin = "round";
-  const lines = parts.map((p) => ({ ...p, pts: p.points.map(project) }));
+  const lines = parts.map((p) => ({ ...p, pts: p.points.map(project3D || project) }));
   lines.sort((a, b) => a.pts[0][2] - b.pts[0][2]);
   const grad = c.createLinearGradient(-1.5, -1.4, 1.6, 1);
   (metal

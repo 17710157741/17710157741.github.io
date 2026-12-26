@@ -21,7 +21,9 @@ let H,
   last = 0,
   archive = [],
   current,
-  spin = 0,
+  freePose = null,
+  detachedAt = 0,
+  lastReveal = -1,
   drag,
   acquired = 0,
   record = false,
@@ -115,7 +117,7 @@ function progressLine(i) {
 function home() {
   recipe = null;
   show("home");
-  spin = 0;
+  freePose = null;
   const b = best(id);
   $("course").textContent = courseLabel(id) + "　" + stars(b);
   $("start").textContent = "开始第 " + (id + 1) + " 关";
@@ -136,10 +138,12 @@ function home() {
     .join("");
 }
 function change(v) {
+  sfx.play("select");
   id = (id + v + stones.length) % stones.length;
   home();
 }
 function start() {
+  sfx.play("start");
   makeRace(id);
   $("rule").innerHTML =
     (id >= 6 ? "通关后保留各项最高分，克拉每局重计。<br>" : "") +
@@ -189,7 +193,9 @@ function inspect(g, fresh) {
   const stone = stones[g.id],
     next = nextCourse(g.id);
   acquired = now;
-  spin = 0;
+  lastReveal = -1;
+  freePose = null;
+  sfx.play("lift");
   show("result");
   finalTitle = flawless(g)
     ? "✦　满克拉完美收藏　✦"
@@ -224,7 +230,7 @@ function inspect(g, fresh) {
         ? g.initial && grade(g) !== "完美"
           ? "保留各项最高分　·　再跑可续磨"
           : "第 " + (g.id + 1) + " 关　·　晶片 " + g.chips + " / 27"
-        : "左右拖动鉴赏　·　" + new Date(g.time).toLocaleDateString("zh-CN"))
+        : "收藏于　" + new Date(g.time).toLocaleDateString("zh-CN"))
     : "存储不可用，本局仅临时保留，请保存晒图";
 }
 function variants(i) {
@@ -386,6 +392,18 @@ function setLabel(el, value) {
 }
 function reveal(age) {
   const done = age >= 4.22;
+  // Crossing a threshold plays one sound even at a variable frame rate.
+  if (done && lastReveal < 4.22) sfx.play("rank", rating(current));
+  else if (!done) {
+    for (let i = 0; i < 3; i++) {
+      const end = 1.63 + i * 0.93;
+      if (lastReveal < end && age >= end) sfx.play("score", i, current.q[i] === 100);
+    }
+    if (!freePose && lastReveal < 3.13 && age >= 3.13) sfx.play("toss");
+  }
+  lastReveal = age;
+  $("rotate").hidden = !done && !freePose;
+  setLabel($("rotate"), freePose ? "↺　回到掌心" : "⟳　360° 拖动鉴赏");
   setLabel($("replay"), done ? "↻　重新检视" : "跳过检视");
   setLabel($("medal"), done ? finalTitle : "✦　宝 石 鉴 定　✦");
   setLabel($("rank"), done ? finalGrade : "");
@@ -406,9 +424,32 @@ function reveal(age) {
   }
 }
 $("replay").onclick = () => {
-  spin = 0;
-  acquired = now - acquired >= 4.22 ? now : now - 4.6;
+  freePose = null;
+  const replay = now - acquired >= 4.22;
+  acquired = replay ? now : now - 4.6;
+  lastReveal = -1;
+  if (replay) sfx.play("lift");
   reveal(now - acquired);
+};
+function turnGem(dx, dy) {
+  if (!freePose) {
+    freePose = atelier.pose();
+    detachedAt = now;
+    sfx.play("select");
+  }
+  const angle = Math.hypot(dx, dy);
+  if (angle) {
+    // Premultiply in camera space. A vertical swipe still tilts toward the finger
+    // after turning the gem upside down, with no poles or angle limits.
+    const axis = new THREE.Vector3(dy, dx, 0).normalize();
+    freePose.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, angle)).normalize();
+  }
+}
+$("rotate").onclick = () => {
+  if (freePose) {
+    freePose = null;
+    sfx.play("select");
+  } else turnGem(0, 0);
 };
 function resultScene() {
   const age = now - acquired;
@@ -429,7 +470,8 @@ function resultScene() {
       "#fbdb90aa",
     );
   if (atelier) {
-    atelier.render(c, current, x, y, r, spin, 0, now, age);
+    const f = clamp((now - detachedAt) / 0.32);
+    atelier.render(c, current, x, y, r, 0, 0, now, age, freePose, f * f * (3 - 2 * f));
     for (let i = 0; i < 3; i++) {
       let f = pow(clamp(1 - abs(age - 1.63 - i * 0.93) * 4), 2);
       if (f > 0) {
@@ -453,7 +495,7 @@ function resultScene() {
     }
   } else {
     c.translate(x - 200, 0);
-    palmScene(c, current, y, spin + sin(age * 2) * 0.49, now, r * 0.7, clamp(age / 0.8));
+    palmScene(c, current, y, sin(age * 2) * 0.49, now, r * 0.7, clamp(age / 0.8));
   }
   c.restore();
 }
@@ -472,7 +514,10 @@ async function poster() {
   p.scale(3, 3);
   p.fillStyle = "#061222";
   p.fillRect(0, 0, 400, 600);
-  if (g.design) {
+  if (freePose) {
+    glow(p, 200, 246, 164, tint(g.id, 53, 0.34));
+    atelier.render(p, g, 200, 246, 120, 0, 0, now, undefined, freePose);
+  } else if (g.design) {
     glow(p, 200, 234, 167, tint(g.id, 53, 0.34));
     for (let i = 0; i < 32; i++)
       star(p, 200 + sin(i * 7.9) * 143, 240 + cos(i * 13.7) * 123, 1 + (i % 3), "#ffe4ac");
@@ -483,7 +528,7 @@ async function poster() {
       200,
       band ? 202 : formOf(g.id) === "项圈" ? 279 : 242,
       103,
-      spin - (band ? 0.57 : 0.22),
+      band ? -0.57 : -0.22,
       band ? -0.25 : 0.34,
       now,
     );
@@ -493,14 +538,14 @@ async function poster() {
     p.rect(20, 103, 360, 301);
     p.clip();
     glow(p, 200, 220, 180, tint(g.id, 51, 0.36));
-    atelier.render(p, g, 200, 211, 85, spin, 0, now, 5);
+    atelier.render(p, g, 200, 211, 85, 0, 0, now, 5);
     const fade = p.createLinearGradient(0, 317, 0, 404);
     fade.addColorStop(0, "#06122200");
     fade.addColorStop(1, "#061222");
     p.fillStyle = fade;
     p.fillRect(20, 317, 360, 87);
     p.restore();
-  } else palmScene(p, g, 230, spin - 0.3 + sin(now * 0.79) * 0.33, now, 73 + g.ct * 2);
+  } else palmScene(p, g, 230, -0.3 + sin(now * 0.79) * 0.33, now, 73 + g.ct * 2);
   p.strokeStyle = "#cfae68";
   p.lineWidth = 0.8;
   p.strokeRect(12, 12, 376, 576);
@@ -606,32 +651,51 @@ function frame(ms) {
 }
 function move(side) {
   if (mode === "home") change(side);
-  else if (mode === "run") race.target = side;
-  else if (mode === "result") spin += side * 0.35;
+  else if (mode === "run") {
+    if (race.target !== side) sfx.play("swipe");
+    race.target = side;
+  } else if (mode === "result") turnGem((side * Math.PI) / 12, 0);
 }
 canvas.onpointerdown = (e) => {
-  if (!e.isPrimary) return;
+  if (!e.isPrimary || e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
-  drag = { x: e.clientX, spin };
+  drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moved: false };
   if (mode === "run")
     move(e.clientX < canvas.getBoundingClientRect().left + canvas.clientWidth / 2 ? -1 : 1);
 };
 canvas.onpointermove = (e) => {
-  if (!drag || !e.isPrimary) return;
+  if (!drag || drag.id !== e.pointerId) return;
   let diff = e.clientX - drag.x;
-  if (mode === "result") spin = drag.spin + diff * 0.017;
+  if (mode === "result") {
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(diff, dy) < 3) return;
+    const sensitivity =
+      Math.PI / Math.max(98, Math.min(canvas.clientWidth * 0.44, canvas.clientHeight * 0.25, 245));
+    turnGem(diff * sensitivity, dy * sensitivity);
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    drag.moved = true;
+  }
   if (mode === "run" && abs(diff) > 15) {
     move(Math.sign(diff));
     drag.x = e.clientX;
   }
 };
 canvas.onpointerup = (e) => {
+  if (drag?.id !== e.pointerId) return;
   if (drag && mode === "home" && abs(e.clientX - drag.x) > 32) change(e.clientX < drag.x ? 1 : -1);
   drag = null;
 };
-canvas.onpointercancel = () => (drag = null);
+canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+  if (drag?.id === e.pointerId) drag = null;
+};
 document.addEventListener("keydown", (e) => {
   if ($("poster").open) return;
+  if (mode === "result" && ["ArrowUp", "ArrowDown", "w", "W", "s", "S"].includes(e.key)) {
+    e.preventDefault();
+    turnGem(0, ["ArrowUp", "w", "W"].includes(e.key) ? -Math.PI / 12 : Math.PI / 12);
+    return;
+  }
   if (["ArrowLeft", "ArrowRight", "a", "A", "d", "D"].includes(e.key)) {
     e.preventDefault();
     if (!e.repeat || mode === "result") move(["ArrowLeft", "a", "A"].includes(e.key) ? -1 : 1);

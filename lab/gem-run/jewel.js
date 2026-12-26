@@ -66,7 +66,7 @@ function star(c, x, y, r, col = "#fffce3") {
 }
 const tint = (id, light = 58, alpha = 1) =>
   "hsla(" + stones[id][1] + ",95%," + light + "%," + alpha + ")";
-function jewel(c, item, x, y, r, yaw, pitch, clock) {
+function jewel(c, item, x, y, r, yaw, pitch, clock, orientation) {
   if (atelier?.gpu && r > 25) {
     atelier.render(c, item, x, y, r, yaw, pitch, clock);
     for (let i = 0; i < 3; i++) {
@@ -80,9 +80,21 @@ function jewel(c, item, x, y, r, yaw, pitch, clock) {
     }
     return;
   }
+  // CPU inspection uses the same rotation matrix as the WebGL mesh (screen Y points down).
+  const project3D =
+    orientation &&
+    (([u, v, z]) => {
+      const a = orientation,
+        s = Math.hypot(a[0], a[1], a[2]);
+      return [
+        (u * a[0] + v * a[4] + z * a[8]) / s,
+        -(u * a[1] + v * a[5] + z * a[9]) / s,
+        (u * a[2] + v * a[6] + z * a[10]) / s,
+      ];
+    });
   if (item.design?.length) {
     r *= mountScale(item);
-    drawMount(c, item, x, y, r, yaw, pitch);
+    drawMount(c, item, x, y, r, yaw, pitch, project3D);
   }
   const { id, q, seed } = item;
   const [, hue, , n, w, h, shape] = stones[id],
@@ -96,6 +108,7 @@ function jewel(c, item, x, y, r, yaw, pitch, clock) {
   c.lineJoin = "round";
   const noise = (i) => sin(i * 45.53 + seed * 3.1);
   function project(u, v, z) {
+    if (project3D) return project3D([u, -v, z]);
     const X = u * cos(yaw) + z * sin(yaw),
       Z = z * cos(yaw) - u * sin(yaw);
     return [X, v * cos(pitch) - Z * sin(pitch), v * sin(pitch) + Z * cos(pitch)];
@@ -169,7 +182,7 @@ function jewel(c, item, x, y, r, yaw, pitch, clock) {
     }
     poly(c, points, fill, palette(0, l + 26, 0.75), 0.007);
   }
-  if (cos(yaw) * cos(pitch) > 0) {
+  if ((orientation ? orientation[10] : cos(yaw) * cos(pitch)) > 0) {
     const table = Array.from({ length: n }, (_, i) => point(i, 0.53, 0.37));
     const g = c.createLinearGradient(-0.2, -0.45, 0.3, 0.6);
     g.addColorStop(0, "#ffffff70");

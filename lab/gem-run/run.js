@@ -95,6 +95,7 @@ function makeRace(id) {
         side: dir * side,
         at: at - span * (0.723 - 0.202 * j),
         wave: i,
+        slot: j,
         spike: j === 1 && level.spikes.includes(i + 1),
         guard: j === 1 && level.shields.includes(i + 1),
       });
@@ -168,8 +169,10 @@ function collect(s, obj) {
     burst(x, H * 0.78, "#ff5364", 16);
     if (s.shield) {
       s.shield = false;
+      sfx.play("block");
       notice(s, "护盾抵挡尖刺", "#91deff");
     } else {
+      sfx.play("hurt");
       s.combo = 0;
       const loss = min(20, Math.round((s.gem.ct - 1) * 100));
       s.gem.ct = +(s.gem.ct - loss / 100).toFixed(2);
@@ -177,6 +180,7 @@ function collect(s, obj) {
     }
   }
   if (contact > 0.36 || s.magnet === obj.wave) {
+    sfx.play(obj.guard ? "shield" : "chip", obj.slot);
     s.gem.chips++;
     s.gem.ct = +(s.gem.ct + 0.1).toFixed(2);
     burst(x, H * 0.79, obj.guard ? "#70deff" : "#ffec8a", 8);
@@ -198,6 +202,7 @@ function passGate(s, g) {
   if (label) s.gem.design[stage] = choice.choice;
   if (blocked) s.shield = false;
   s.combo = ok ? s.combo + 1 : 0;
+  sfx.play(blocked ? "block" : ok ? "gate" : "hurt", s.combo, !!label);
   const delta = clamp(s.gem.q[k] + (blocked ? 0 : value), 0, 100) - s.gem.q[k];
   s.gem.q[k] += delta;
   const nextWave = s.gates.indexOf(g) + 1;

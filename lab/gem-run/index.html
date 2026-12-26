@@ -6,7 +6,7 @@
     <title>宝石跑酷 · 游戏实验室</title>
     <meta name="theme-color" content="#061322" />
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css?v=5" />
+    <link rel="stylesheet" href="style.css?v=6" />
   </head>
   <body>
     <main id="stage">
@@ -14,7 +14,7 @@
       <canvas id="scene" aria-label="宝石跑道"></canvas>
       <section id="home">
         <div class="bar">
-          <a href="/#lab">‹　游戏实验室</a><button id="shelf">藏品册 <span></span></button>
+          <a href="/#lab">‹　游戏实验室</a><button class="sound"></button><button id="shelf">藏品册 <span></span></button>
         </div>
         <header>
           <small>GEM RUN</small>
@@ -38,7 +38,7 @@
       <section id="run" hidden>
         <div class="bar">
           <div class="race-title"><span id="level"></span><strong id="runner"></strong></div>
-          <button id="pause" aria-label="暂停">Ⅱ</button>
+          <button class="sound"></button><button id="pause" aria-label="暂停">Ⅱ</button>
         </div>
         <div id="stats"></div>
         <div class="progress"><div id="length"></div></div>
@@ -63,13 +63,14 @@
       <section id="result" hidden>
         <div class="bar">
           <button id="back">‹　选关</button><button id="replay">跳过检视</button
-          ><button id="book">藏品册</button>
+          ><button class="sound"></button><button id="book">藏品册</button>
         </div>
         <header>
           <small id="medal"></small>
           <h2 id="prize"></h2>
           <div id="craftLabel"></div>
         </header>
+        <button id="rotate" hidden>⟳　360° 拖动鉴赏</button>
         <div class="details">
           <div id="values"></div>
           <div id="rank" aria-live="polite"></div>
@@ -99,11 +100,12 @@
       </dialog>
     </main>
     <script src="three.js"></script>
-    <script src="jewel.js?v=5"></script>
-    <script src="settings.js?v=5"></script>
-    <script src="inspect.js?v=5"></script>
-    <script src="realm.js?v=5"></script>
-    <script src="run.js?v=5"></script>
-    <script src="app.js?v=5"></script>
+    <script src="jewel.js?v=6"></script>
+    <script src="settings.js?v=6"></script>
+    <script src="inspect.js?v=6"></script>
+    <script src="realm.js?v=6"></script>
+    <script src="sound.js?v=6"></script>
+    <script src="run.js?v=6"></script>
+    <script src="app.js?v=6"></script>
   </body>
 </html>

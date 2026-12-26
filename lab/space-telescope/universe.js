@@ -85,70 +85,145 @@
       fact: gas ? "试着靠近，沿着风带找旋涡。" : "放大表面，寻找撞击留下的痕迹。",
     });
   }
-  const motes = Array.from({ length: 4700 }, () => [
-    seed() * 10 - 5,
-    seed() * 8 - 4,
-    seed() ** 5,
-    seed() > 0.8 ? "#ffd591" : "#c6e8ff",
-  ]);
+  const { ramp } = optics;
+  const palettes = [
+    [154, 122, 98],
+    [205, 164, 119],
+    [140, 154, 166],
+    [132, 155, 148],
+    [179, 138, 111],
+    [146, 133, 126],
+    [115, 143, 169],
+    [180, 149, 130],
+    [192, 183, 163],
+    [160, 142, 127],
+    [148, 159, 165],
+  ];
+  // Stable flow and erosion fields in texture coordinates, independent of screen size.
   function synth(o) {
-    let n = 512,
+    const n = 384,
       a = canvas(n, n),
       p = a.getContext("2d"),
-      rnd = randomStream(o.seed);
-    const grad = p.createLinearGradient(0, 0, 0, n);
-    for (let i = 0; i <= 60; i++)
-      grad.addColorStop(
-        i / 60,
-        "hsl(" + (o.hue + 18 * Math.sin(i / 6)) + " 44% " + (34 + rnd() * (o.gas ? 46 : 17)) + "%)",
-      );
-    p.fillStyle = grad;
-    p.fillRect(0, 0, n, n);
-    for (let j = 0; j < 3200; j++) {
-      let x = rnd() * n,
-        y = rnd() * n,
-        r = rnd() ** 4 * 54 + 1;
-      p.fillStyle = "hsla(" + (o.hue + 65 * rnd()) + " 60% " + (rnd() * 80 + 10) + "% / .18)";
-      p.beginPath();
-      p.ellipse(
-        x,
-        y,
-        r,
-        r * (o.gas ? 0.072 : 0.85),
-        o.gas ? 0.07 * Math.sin(y) : rnd() * 5,
-        0,
-        tau,
-      );
-      p.fill();
-    }
+      im = p.createImageData(n, n),
+      s = o.seed;
+    let tint = palettes[s % palettes.length];
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        let x = i / n,
+          y = j / n,
+          k = 4 * (i + n * j);
+        let h = noise(x * 6, y * 4, s) - 0.5;
+        let q = noise(x * 14 + h * 2, y * 12, s + 7) - 0.5;
+        let albedo = 0;
+        if (o.gas) {
+          let t = y + 0.018 * h + 0.012 * q + 0.005 * noise(x * 28, y * 38, s + 11);
+          albedo =
+            0.96 +
+            0.42 * (noise(1, 17 * t, s) - 0.5) +
+            0.2 * (noise(x * 3, 84 * t, s + 2) - 0.5) +
+            0.17 * noise(x * 10, 230 * t, s) +
+            0.12 * Math.sin(52 * t + s);
+        } else {
+          let d = x + q * 0.087,
+            e = y + 0.14 * h,
+            amp = 1;
+          for (let l = 5; l <= 180; l *= 2) {
+            albedo += amp * (noise(d * l, e * l, s + 1) - 0.5);
+            amp *= 0.65;
+          }
+          albedo = 0.93 + 0.51 * albedo + 0.1 * q;
+        }
+        for (let d = 0; d < 3; d++)
+          im.data[k + d] = tint[d] * albedo + 28 * q + 14 * (hash(i, j, s) - 0.5);
+        im.data[k + 3] = 255;
+      }
+    p.putImageData(im, 0, 0);
     return a;
   }
   function sphere(o, image) {
-    const w = o.synthetic ? 384 : 1024,
+    const w = o.synthetic ? 512 : 1024,
       a = canvas(w, w),
-      p = a.getContext("2d"),
-      buf = canvas(w, 512),
+      p = a.getContext("2d");
+    const buf = canvas(w, w / 2),
       b = buf.getContext("2d");
-    b.drawImage(image, 0, 0, w, 512);
-    const src = b.getImageData(0, 0, w, 512).data,
+    b.drawImage(image, 0, 0, w, w / 2);
+    const src = b.getImageData(0, 0, w, w / 2).data,
       out = p.createImageData(w, w);
-    for (let j = 0; j < w; j++) {
-      let y = (j * 2) / w - 1,
-        t = Math.floor((Math.asin(y) / Math.PI + 0.5) * 511);
+    const lunar = o.id === "moon",
+      earth = o.id === "earth",
+      saturn = o.id === "saturn";
+    const tilt = saturn
+      ? -0.27
+      : o.synthetic
+        ? ((o.hue % 65) - 32) * 0.013
+        : o.id === "jupiter"
+          ? -0.105
+          : 0;
+    const cs = Math.cos(tilt),
+      sn = Math.sin(tilt);
+    const phase = lunar ? 0.48 : o.synthetic ? 0.13 + (o.seed % 11) * 0.064 : 0.635,
+      side = Math.sqrt(1 - phase * phase);
+    const lx = -0.926 * side,
+      ly = -0.377 * side;
+    let haze = earth
+      ? [64, 160, 255]
+      : o.id === "mars"
+        ? [193, 126, 69]
+        : o.gas
+          ? [148, 155, 160]
+          : [78, 105, 159];
+    for (let j = 0; j < w; j++)
       for (let i = 0; i < w; i++) {
-        let x = (i * 2) / w - 1,
+        let x = ((i + 0.5) * 2) / w - 1,
+          y = ((j + 0.5) * 2) / w - 1,
           r = x * x + y * y;
         if (r >= 1) continue;
-        let z = Math.sqrt(1 - r),
-          u = Math.floor(((Math.atan2(x, z) / tau + (o.offset ?? 0.5) + 1) % 1) * w),
-          idx = 4 * (t * w + u),
+        const z = Math.sqrt(1 - r),
+          a = x * cs + y * sn,
+          h = y * cs - x * sn;
+        let u = Math.floor(((Math.atan2(a, z) / tau + (o.offset ?? 0.5) + 1) % 1) * w),
+          v = Math.floor((Math.asin(h) / Math.PI + 0.5) * (w / 2 - 1));
+        const idx = (u + v * w) * 4,
           k = 4 * (j * w + i);
-        let light = 0.105 + 1.23 * Math.pow(Math.max(0, z * 0.8 - x * 0.51 - y * 0.31), 0.69),
-          haze = (1 - z) ** 3;
-        for (let d = 0; d < 3; d++) out.data[k + d] = src[idx + d] * light + haze * [25, 49, 77][d];
-        out.data[k + 3] = 255;
+        let mu = lx * x + ly * y + phase * z;
+        if (!o.gas && !earth) {
+          const slope =
+            (src[idx - 4] - src[idx + 4] + 0.55 * (src[idx - w * 4] - src[idx + w * 4])) / 255;
+          mu += slope * clamp(0.53 - mu, 0.1, 0.49);
+        }
+        let lit = Math.pow(Math.max(0, mu), lunar ? 0.43 : 0.64);
+        const spill = ramp(-0.2, 0.12, mu),
+          edge = (1 - z) ** (earth ? 2 : 3);
+        if (saturn) {
+          const height = h - 0.297 * z,
+            t = -height / (ly * cs - lx * sn - 0.297 * phase);
+          const ringRadius = Math.hypot(a + t * (lx * cs + ly * sn), (z + phase * t) * 1.043);
+          if (t > 0 && ringRadius > 1.22 && ringRadius < 2.1)
+            lit *= 0.62 + 0.25 * ramp(1.69, 1.81, ringRadius);
+        }
+        const light = 0.018 + 0.03 * z + lit * (lunar ? 1.27 : o.gas ? 1.01 : 1.16);
+        let cloud = 0;
+        if (earth) {
+          let wisp = noise(a * 5, h * 6, 117) - 0.5;
+          let band = h + 0.27 * wisp + 0.12 * noise(a * 17, h * 12, 217);
+          cloud = ramp(
+            0.57,
+            0.98,
+            0.53 * noise(a * 7, band * 15, 340) +
+              0.32 * noise(a * 26, band * 41, 20) +
+              0.23 * noise(a * 80, band * 83, 86),
+          );
+        }
+        for (let d = 0; d < 3; d++) {
+          let tex = src[idx + d] * (1 - cloud) + cloud * 246;
+          let air =
+            haze[d] *
+            (edge * (0.025 + spill * (lunar ? 0.085 : earth ? 1 : 0.42)) + (1 - z) * 0.024);
+          let raw = tex * light + air + 2 + d * 1.65;
+          out.data[k + d] = raw > 182 ? 182 + 71 * (1 - Math.exp((182 - raw) / 71)) : raw;
+        }
+        out.data[k + 3] = 255 * clamp((1 - r) * w * 0.27, 0, 1);
       }
-    }
     p.putImageData(out, 0, 0);
     return a;
   }
@@ -306,7 +381,6 @@
     cx,
     cy,
     ratio,
-    backdrop,
     current = objects[0],
     lastTarget,
     lockTime = 0,
@@ -332,6 +406,15 @@
       requestAnimationFrame(render);
     }
   }
+  optics.dust.addEventListener("load", () => {
+    paint();
+    requestDraw();
+  });
+  window.photoSky = (ctx, i, tx, ty, r) => {
+    const o = objects[5 + i],
+      mag = r / o.r;
+    optics.sky(ctx, tx - o.x * mag, ty - o.y * mag, mag, mag / unit);
+  };
   function nearest() {
     let min = Infinity,
       best;
@@ -358,12 +441,22 @@
     g.translate(x, y);
     g.rotate(-0.27);
     g.scale(1, 0.285);
+    const light = g.createLinearGradient(-1.9 * r, 0, 1.9 * r, 0);
+    light.addColorStop(0, "#c6bda8");
+    light.addColorStop(0.44, "#dfd1bd");
+    if (!front) {
+      light.addColorStop(0.57, "#bbad98");
+      light.addColorStop(0.66, "#342f31");
+      light.addColorStop(0.89, "#252531");
+      light.addColorStop(1, "#bdb5a8");
+    } else light.addColorStop(1, "#b6ad9e");
+    const alpha = g.globalAlpha;
     const rnd = randomStream(87);
     for (let j = 0; j < 86; j++) {
       const w = 1.19 + j * 0.011;
       if (j >= 53 && j <= 57) continue;
-      g.globalAlpha = 0.21 + rnd() * 0.61;
-      g.strokeStyle = j < 18 ? "#8f8274" : j > 57 ? "#cbbaa0" : "#eedcbd";
+      g.globalAlpha = alpha * (0.29 + rnd() * 0.6) * (j < 18 ? 0.55 : j > 57 ? 0.7 : 0.97);
+      g.strokeStyle = light;
       g.lineWidth = r * 0.012;
       g.beginPath();
       g.arc(0, 0, r * w, front ? 0 : Math.PI, front ? Math.PI : tau);
@@ -372,64 +465,114 @@
     g.restore();
   }
   function drawObject(o, fast) {
-    const [x, y, r] = point(o),
-      max = o.id === "saturn" ? 2.2 : 1.04;
-    if (o !== current && scale >= 0.86 && (x < 0 || y < 0 || x > W || y > H)) return;
-    if (x + r * max < 0 || y + r * max < 0 || x - r * max > W || y - r * max > H) return;
-    let a = r > 12 || o === current ? texture(o) : null;
-    if (a) {
-      if (o.deep) {
-        g.save();
-        g.globalCompositeOperation = "screen";
-        let h = (r * a.height) / a.width;
-        g.drawImage(a, x - r, y - h, r * 2, h * 2);
-        g.restore();
-      } else {
-        if (o.id === "saturn") rings(x, y, r, false);
-        g.drawImage(a, x - r, y - r, 2 * r, 2 * r);
-        if (scale > 4 && o === current) {
-          g.save();
-          g.beginPath();
-          g.arc(x, y, r - 1, 0, tau);
-          g.clip();
-          const l = 2 ** Math.max(0, Math.floor(Math.log2(scale / 5))),
-            b = r / 2 / l;
-          let budget = fast ? 2 : Infinity;
-          g.globalCompositeOperation = o.gas ? "multiply" : "overlay";
-          g.globalAlpha = Math.min(o.gas ? 0.78 : 0.91, (scale - 4) / 4);
-          for (let i = Math.max(-2 * l, Math.floor(-x / b)); i < Math.min(2 * l, (W - x) / b); i++)
-            for (
-              let j = Math.max(-2 * l, Math.floor(-y / b));
-              j < Math.min(2 * l, (H - y) / b);
-              j++
-            ) {
-              if (fast && !tiles.has([o.id, i, j, l].join(",")) && budget-- <= 0) continue;
-              let a = Math.round((x + i * b) * ratio),
-                d = Math.round((y + j * b) * ratio);
-              g.drawImage(
-                detail(o, i, j, l),
-                a / ratio,
-                d / ratio,
-                (Math.round((x + (i + 1) * b) * ratio) - a) / ratio,
-                (Math.round((y + (j + 1) * b) * ratio) - d) / ratio,
-              );
-            }
-          g.restore();
-        }
-        if (o.id === "saturn") rings(x, y, r, true);
-      }
+    const [x, y, nominal] = point(o);
+    const offset = Math.hypot(x - cx, y - cy) / unit;
+    const extent = o.deep ? 2.45 : o.id === "saturn" ? 2.22 : 1.26;
+    if (
+      x + nominal * extent < 0 ||
+      y + nominal * extent < 0 ||
+      x - nominal * extent > W ||
+      y - nominal * extent > H
+    )
+      return;
+    // At low power, resolve a distant world as a point of light until it is in the eyepiece.
+    const gaze = 1 - ramp(0.2, 0.48, offset / scale);
+    const reveal = ramp(o.synthetic ? 0.3 : 0.23, 0.91, scale) * gaze;
+    const base = o.deep
+      ? [0.81, 0.38, 0.53, 0.74, 0.5, 0.68, 0.49][o.i]
+      : o.synthetic
+        ? 0.055
+        : o.id === "moon"
+          ? 0.25
+          : 0.12;
+    const r = nominal * (base + (1 - base) * reveal);
+    const resolved = o.deep ? 1 : ramp(2, 14, r) * ramp(0.02, 0.53, reveal);
+    const rgb =
+      o.id === "mars"
+        ? "255,163,105"
+        : o.id === "earth"
+          ? "146,202,255"
+          : o.gas
+            ? "255,224,182"
+            : "203,221,255";
+    const a = resolved > 0.015 || o === current ? texture(o) : null;
+    if ((!o.deep && resolved < 1) || !a) {
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = a ? 1 - resolved : 0.65;
+      optics.light(
+        g,
+        x,
+        y,
+        (o.synthetic ? 2.15 + (o.seed % 6) * 0.39 : 5.25) * clamp(unit / 540, 0.78, 1.35),
+        rgb,
+        !o.synthetic || o.seed % 3 === 0,
+      );
+      g.restore();
+    }
+    if (!a) return;
+    g.save();
+    if (o.deep) {
+      let h = (r * a.height) / a.width;
+      g.globalAlpha = 0.55 + 0.45 * ramp(0.18, 0.95, reveal);
+      optics.mist(g, a, x, y, r, [0.64, 0.21, 0.38, 0.72, 0.26, 0.23, 0.19][o.i]);
+      g.globalCompositeOperation = "screen";
+      g.drawImage(a, x - r, y - h, r * 2, h * 2);
     } else {
-      g.fillStyle = o.synthetic ? "hsl(" + o.hue + " 55% 78%)" : "#e0f9ff";
-      g.beginPath();
-      g.arc(x, y, Math.max(2, r * 0.16), 0, tau);
-      g.fill();
+      g.globalAlpha = resolved;
+      if (r < unit * 1.6) {
+        const halo = g.createRadialGradient(x, y, r * 0.92, x, y, r * 1.29);
+        for (let [d, f] of [
+          [0, 0.22],
+          [0.2, 0.09],
+          [0.29, 0.047],
+          [0.47, 0.014],
+          [1, 0],
+        ])
+          halo.addColorStop(
+            d,
+            "rgba(" + rgb + "," + f * (o.id === "earth" ? 1.7 : o.id === "moon" ? 0.52 : 1) + ")",
+          );
+        g.save();
+        g.globalCompositeOperation = "lighter";
+        g.fillStyle = halo;
+        g.fillRect(x - 1.3 * r, y - 1.3 * r, 2.6 * r, 2.6 * r);
+        g.restore();
+      }
+      if (o.id === "saturn") rings(x, y, r, false);
+      g.drawImage(a, x - r, y - r, 2 * r, 2 * r);
+      if (scale > 4 && o === current) {
+        g.save();
+        g.beginPath();
+        g.arc(x, y, r - 1, 0, tau);
+        g.clip();
+        const l = 2 ** Math.max(0, Math.floor(Math.log2(scale / 5))),
+          b = r / 2 / l;
+        let budget = fast ? 2 : Infinity;
+        g.globalCompositeOperation = o.gas ? "multiply" : "overlay";
+        g.globalAlpha = Math.min(o.gas ? 0.78 : 0.91, (scale - 4) / 4);
+        for (let i = Math.max(-2 * l, Math.floor(-x / b)); i < Math.min(2 * l, (W - x) / b); i++)
+          for (
+            let j = Math.max(-2 * l, Math.floor(-y / b));
+            j < Math.min(2 * l, (H - y) / b);
+            j++
+          ) {
+            if (fast && !tiles.has([o.id, i, j, l].join(",")) && budget-- <= 0) continue;
+            let a = Math.round((x + i * b) * ratio),
+              d = Math.round((y + j * b) * ratio);
+            g.drawImage(
+              detail(o, i, j, l),
+              a / ratio,
+              d / ratio,
+              (Math.round((x + (i + 1) * b) * ratio) - a) / ratio,
+              (Math.round((y + (j + 1) * b) * ratio) - d) / ratio,
+            );
+          }
+        g.restore();
+      }
+      if (o.id === "saturn") rings(x, y, r, true);
     }
-    if (!clean && o !== current && (!o.synthetic || scale > 0.48) && scale < 2.8) {
-      g.font = "12px system-ui";
-      g.fillStyle = o.synthetic ? "#bed5ea" : "#e9ffff";
-      g.textAlign = "center";
-      g.fillText(o.name, x, y + r + 18);
-    }
+    g.restore();
   }
 
   const sites = [
@@ -519,30 +662,19 @@
       settle = setTimeout(paint, 130);
     }
     let o = (current = nearest());
-    if (!backdrop) {
-      backdrop = canvas(1500, 1000);
-      galaxy(backdrop.getContext("2d"), 1500, 1000, false);
-    }
-    let bw = Math.max(W, H * 1.5) * 1.36,
-      bh = bw / 1.5;
-    g.drawImage(
-      backdrop,
-      (W - bw) * 0.5 - px * 0.029 * bw,
-      (H - bh) * 0.5 - py * 0.04 * bh,
-      bw,
-      bh,
-    );
-    let mag = unit * scale;
-    for (let [x, y, r, col] of motes) {
-      x = cx + (x - px) * mag;
-      y = cy + (y - py) * mag;
-      if (x < 0 || x > W || y < 0 || y > H) continue;
-      g.globalAlpha = 0.35 + r * 0.65;
-      g.fillStyle = col;
-      g.fillRect(x, y, r * 1.6 + 0.7, r * 1.6 + 0.7);
-    }
-    g.globalAlpha = 1;
-    for (let item of objects) drawObject(item, fast);
+    const mag = unit * scale;
+    if (
+      scale > 7 &&
+      Math.hypot(px - current.x, py - current.y) + (Math.hypot(W, H) * 0.65) / mag <
+        current.r * 0.99 &&
+      !current.deep
+    ) {
+      g.fillStyle = "#04060a";
+      g.fillRect(0, 0, W, H);
+    } else optics.sky(g, cx - px * mag, cy - py * mag, mag, scale);
+    // Light from the distant nebulae is occulted by nearer solid bodies.
+    for (let item of objects) if (item.deep) drawObject(item, fast);
+    for (let item of objects) if (!item.deep) drawObject(item, fast);
     const shade = g.createRadialGradient(
       cx,
       cy,
@@ -556,6 +688,19 @@
     shade.addColorStop(1, "#02050cf0");
     g.fillStyle = shade;
     g.fillRect(0, 0, W, H);
+    if (!clean && scale < 0.74 && !anim) {
+      const [x, y] = point(o);
+      if (Math.hypot(x - cx, y - cy) < unit * 0.27) {
+        g.save();
+        g.font = "12px system-ui";
+        g.textAlign = "center";
+        g.fillStyle = "#cee1ed";
+        g.shadowBlur = 6;
+        g.shadowColor = "#000";
+        g.fillText(o.name, x, y + Math.max(28, o.r * unit * scale * (o.deep ? 0.85 : 0.45) + 17));
+        g.restore();
+      }
+    }
     let [sx, sy, sr] = point(o),
       v = visible(),
       next = following(o),
@@ -824,7 +969,7 @@
             return { o, d: Math.hypot(e.clientX - x, e.clientY - y), r };
           })
           .sort((a, b) => a.d - b.d)
-          .find((p) => p.d < Math.max(23, p.r * 1.13));
+          .find((p) => p.d < Math.max(23, p.r * (scale < 0.47 && !p.o.deep ? 0.43 : 1.13)));
         if (hit && (scale < 0.82 || current !== hit.o)) fly(hit.o);
         else if (hit) {
           let a = px + (e.clientX - cx) / unit / scale,

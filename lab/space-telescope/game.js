@@ -47,7 +47,6 @@ let W,
   target,
   img,
   layer,
-  stars,
   dx,
   dy,
   z,
@@ -77,64 +76,10 @@ function resize() {
     : mobile
       ? Math.min(W * 0.414, H * 0.266)
       : Math.min(H * 0.327, W * 0.307);
-  stars = canvas(Math.round(W * dpr * 1.35), Math.round(H * dpr * 1.35));
-  let g = stars.getContext("2d"),
-    w = stars.width / dpr,
-    h = stars.height / dpr,
-    seed = 992;
-  function rnd() {
-    seed = (seed * 16807) % 2147483647;
-    return seed / 2147483647;
-  }
-  g.scale(dpr, dpr);
-  g.fillStyle = "#030713";
-  g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 370; i++) {
-    const x = rnd() * w,
-      y = h * (0.96 - (x / w) * 0.86 + (rnd() + rnd() - 1) * 0.52),
-      r = (0.01 + rnd() ** 3 * 0.25) * w;
-    const a = g.createRadialGradient(x, y, 0, x, y, r);
-    a.addColorStop(0, i % 3 ? "#1e61900d" : "#7a4aa50c");
-    a.addColorStop(1, "#0c193000");
-    g.fillStyle = a;
-    g.fillRect(x - r, y - r, 2 * r, 2 * r);
-  }
-  for (let i = 0; i < (w * h) / 185; i++) {
-    let x = rnd() * w,
-      y = rnd() * h,
-      t = rnd() ** 6,
-      r = 0.23 + t * 0.89;
-    g.fillStyle = ["#a4d5ff", "#bde3ff", "#fed3ac", "#fff"][Math.floor(rnd() * 4)];
-    g.globalAlpha = 0.16 + rnd() * 0.68;
-    if (t > 0.97) {
-      g.shadowColor = "#7dc6ff";
-      g.shadowBlur = 6;
-      g.fillRect(x - 3, y - 0.28, 6, 0.56);
-      g.fillRect(x - 0.28, y - 4, 0.56, 8);
-    }
-    g.beginPath();
-    g.arc(x, y, r, 0, tau);
-    g.fill();
-    g.shadowBlur = 0;
-  }
   requestDraw();
 }
 function plate(image) {
-  const w = image.naturalWidth,
-    h = image.naturalHeight,
-    l = canvas(w, h),
-    g = l.getContext("2d");
-  g.drawImage(image, 0, 0);
-  g.globalCompositeOperation = "destination-in";
-  g.scale(w / 2, h / 2);
-  const fade = g.createRadialGradient(1, 1, 0, 1, 1, 1);
-  fade.addColorStop(0, "black");
-  fade.addColorStop(0.64, "black");
-  fade.addColorStop(0.82, "#000b");
-  fade.addColorStop(1, "#0000");
-  g.fillStyle = fade;
-  g.fillRect(0, 0, 2, 2);
-  return l;
+  return optics.plate(image);
 }
 function band(el, v, r) {
   let min = +el.min,
@@ -275,13 +220,21 @@ function draw(time) {
   }
   const m = metrics(),
     p = shooting ? clamp((time - shooting.start) / shooting.duration, 0, 1) : 0;
-  c.drawImage(stars, (-0.175 + 0.1 * dx) * W, (-0.175 + 0.1 * dy) * H, 1.35 * W, 1.35 * H);
   const S = R * z * 2,
     tx = X + dx * S,
     ty = Y + dy * S;
+  let w = S * (target.i === 0 ? 1.69 : target.i === 1 ? 1.18 : 1.32);
+  window.photoSky(c, target.i, tx, ty, w * 0.5);
   if (ready) {
-    let w = S * (target.i === 0 ? 1.69 : target.i === 1 ? 1.18 : 1.32),
-      h = (w * layer.height) / layer.width;
+    let h = (w * layer.height) / layer.width;
+    optics.mist(
+      c,
+      layer,
+      tx,
+      ty,
+      w * 0.5,
+      clamp((target.i === 0 || target.i === 3 ? 0.56 : 0.24) * Math.pow(1.32, m.de), 0.05, 0.76),
+    );
     c.save();
     c.globalCompositeOperation = "screen";
     expose(c, layer, m, dpr, tx - w / 2, ty - h / 2, w, h);

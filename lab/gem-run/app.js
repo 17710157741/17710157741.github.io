@@ -4,8 +4,6 @@ const canvas = $("scene"),
 const realm = createRealm($("realm"));
 $("stage").classList.toggle("spatial", !!realm);
 $("stage").classList.toggle("fallback", !realm);
-const palm = new Image();
-if (!realm) palm.src = "palm.webp";
 let W, left, wide, roadWidth, finalGrade, finalTitle;
 const art = {};
 if (!realm)
@@ -22,7 +20,6 @@ let H,
   archive = [],
   current,
   freePose = null,
-  detachedAt = 0,
   lastReveal = -1,
   drag,
   acquired = 0,
@@ -357,36 +354,6 @@ function book(which) {
     if (grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 100) more();
   };
 }
-function palmScene(ctx, g, centerY, angle, t, size, enter = 1) {
-  const top = centerY - 400 * 0.46;
-  if (palm.naturalWidth && location.protocol !== "file:") ctx.drawImage(palm, 0, top, 400, 400);
-  const mask = ctx.createLinearGradient(0, top, 0, top + 400);
-  for (const [p, col] of [
-    [0, "#061222"],
-    [0.18, "#06122200"],
-    [0.72, "#06122200"],
-    [1, "#061222"],
-  ])
-    mask.addColorStop(p, col);
-  ctx.fillStyle = mask;
-  ctx.fillRect(0, top - 1, 400, 402);
-  ctx.save();
-  ctx.translate(198, centerY + 68);
-  ctx.scale(1, 0.24);
-  glow(ctx, 0, 0, 95, "#4e1706ed");
-  ctx.restore();
-  let y = centerY - (1 - enter) * 175;
-  glow(ctx, 200, y, 148, tint(g.id, 60, 0.75));
-  jewel(ctx, g, 200, y, size, angle, 0.27 + sin(t * 0.72) * 0.08, t);
-  for (let i = 0; i < 16; i++)
-    star(
-      ctx,
-      200 + sin(7 * i) * 121,
-      centerY + cos(23 * i) * 98,
-      2.1 + sin(t * 3 + i * 8) * 2,
-      "#ffecb3",
-    );
-}
 function setLabel(el, value) {
   if (el.textContent !== value) el.textContent = value;
 }
@@ -399,11 +366,9 @@ function reveal(age) {
       const end = 1.63 + i * 0.93;
       if (lastReveal < end && age >= end) sfx.play("score", i, current.q[i] === 100);
     }
-    if (!freePose && lastReveal < 3.13 && age >= 3.13) sfx.play("toss");
   }
   lastReveal = age;
-  $("rotate").hidden = !done && !freePose;
-  setLabel($("rotate"), freePose ? "↺　回到掌心" : "⟳　360° 拖动鉴赏");
+  $("turnHint").hidden = !!freePose;
   setLabel($("replay"), done ? "↻　重新检视" : "跳过检视");
   setLabel($("medal"), done ? finalTitle : "✦　宝 石 鉴 定　✦");
   setLabel($("rank"), done ? finalGrade : "");
@@ -424,17 +389,32 @@ function reveal(age) {
   }
 }
 $("replay").onclick = () => {
-  freePose = null;
   const replay = now - acquired >= 4.22;
+  if (replay) freePose = null;
   acquired = replay ? now : now - 4.6;
   lastReveal = -1;
   if (replay) sfx.play("lift");
   reveal(now - acquired);
 };
+// The first drag takes over from the current display angle, including mid-reveal.
+const exhibit = new THREE.Quaternion(),
+  displayAngles = new THREE.Euler();
+function displayPose() {
+  if (freePose) return freePose;
+  const age = now - acquired,
+    ring = formOf(current.id) === "戒指";
+  const sweep = clamp(1 - age / 4.22);
+  return exhibit.setFromEuler(
+    displayAngles.set(
+      (ring ? -0.33 : 0.22) + 0.13 * sin(age * 1.24),
+      (ring ? -0.6 : -0.18) + 0.29 * sin(age * 0.82) - 0.95 * sweep * sweep * cos(age * 2.15),
+      0.045 * sin(age * 0.85),
+    ),
+  );
+}
 function turnGem(dx, dy) {
   if (!freePose) {
-    freePose = atelier.pose();
-    detachedAt = now;
+    freePose = displayPose().clone();
     sfx.play("select");
   }
   const angle = Math.hypot(dx, dy);
@@ -445,12 +425,6 @@ function turnGem(dx, dy) {
     freePose.premultiply(new THREE.Quaternion().setFromAxisAngle(axis, angle)).normalize();
   }
 }
-$("rotate").onclick = () => {
-  if (freePose) {
-    freePose = null;
-    sfx.play("select");
-  } else turnGem(0, 0);
-};
 function resultScene() {
   const age = now - acquired;
   realm?.("result", current.id, now);
@@ -469,44 +443,26 @@ function resultScene() {
       1.85 + 1.6 * sin(i + now * 2),
       "#fbdb90aa",
     );
-  if (atelier) {
-    const f = clamp((now - detachedAt) / 0.32);
-    atelier.render(c, current, x, y, r, 0, 0, now, age, freePose, f * f * (3 - 2 * f));
-    for (let i = 0; i < 3; i++) {
-      let f = pow(clamp(1 - abs(age - 1.63 - i * 0.93) * 4), 2);
-      if (f > 0) {
-        glow(c, x, y, r * 1.35, tint(current.id, 75, f * 0.54));
-        star(c, x + r * cos(i * 3) * 0.52, y - r * 0.53, r * 0.35 * f);
-      }
+  atelier.render(c, current, x, y, r, 0, 0, now, displayPose());
+  for (let i = 0; i < 3; i++) {
+    let f = pow(clamp(1 - abs(age - 1.63 - i * 0.93) * 4), 2);
+    if (f > 0) {
+      glow(c, x, y, r * 1.35, tint(current.id, 75, f * 0.54));
+      star(c, x + r * cos(i * 3) * 0.52, y - r * 0.53, r * 0.35 * f);
     }
-    if (age > 4 && age < 5.55) {
-      const t = (age - 4) / 1.55;
-      for (let i = 0; i < (grade(current) === "完美" ? 54 : 22); i++) {
-        let a = i * 2.39,
-          b = r * (0.4 + pow(t, 0.6) * (1.2 + (i % 8) / 5));
-        star(
-          c,
-          x + cos(a) * b,
-          y + sin(a) * b + t * t * r * 0.8,
-          (1 - t) * ((i % 5) + 3),
-          "#ffdf95",
-        );
-      }
+  }
+  if (age > 4 && age < 5.55) {
+    const t = (age - 4) / 1.55;
+    for (let i = 0; i < (grade(current) === "完美" ? 54 : 22); i++) {
+      let a = i * 2.39,
+        b = r * (0.4 + pow(t, 0.6) * (1.2 + (i % 8) / 5));
+      star(c, x + cos(a) * b, y + sin(a) * b + t * t * r * 0.8, (1 - t) * ((i % 5) + 3), "#ffdf95");
     }
-  } else {
-    c.translate(x - 200, 0);
-    palmScene(c, current, y, sin(age * 2) * 0.49, now, r * 0.7, clamp(age / 0.8));
   }
   c.restore();
 }
-async function poster() {
+function poster() {
   const g = current;
-  try {
-    if (!realm && !g.design) await palm.decode();
-  } catch {
-    $("info").textContent = "场景加载失败，请刷新重试";
-    return;
-  }
   const el = document.createElement("canvas"),
     p = el.getContext("2d");
   el.width = 1200;
@@ -514,38 +470,8 @@ async function poster() {
   p.scale(3, 3);
   p.fillStyle = "#061222";
   p.fillRect(0, 0, 400, 600);
-  if (freePose) {
-    glow(p, 200, 246, 164, tint(g.id, 53, 0.34));
-    atelier.render(p, g, 200, 246, 120, 0, 0, now, undefined, freePose);
-  } else if (g.design) {
-    glow(p, 200, 234, 167, tint(g.id, 53, 0.34));
-    for (let i = 0; i < 32; i++)
-      star(p, 200 + sin(i * 7.9) * 143, 240 + cos(i * 13.7) * 123, 1 + (i % 3), "#ffe4ac");
-    const band = formOf(g.id) === "戒指";
-    jewel(
-      p,
-      g,
-      200,
-      band ? 202 : formOf(g.id) === "项圈" ? 279 : 242,
-      103,
-      band ? -0.57 : -0.22,
-      band ? -0.25 : 0.34,
-      now,
-    );
-  } else if (realm) {
-    p.save();
-    p.beginPath();
-    p.rect(20, 103, 360, 301);
-    p.clip();
-    glow(p, 200, 220, 180, tint(g.id, 51, 0.36));
-    atelier.render(p, g, 200, 211, 85, 0, 0, now, 5);
-    const fade = p.createLinearGradient(0, 317, 0, 404);
-    fade.addColorStop(0, "#06122200");
-    fade.addColorStop(1, "#061222");
-    p.fillStyle = fade;
-    p.fillRect(20, 317, 360, 87);
-    p.restore();
-  } else palmScene(p, g, 230, -0.3 + sin(now * 0.79) * 0.33, now, 73 + g.ct * 2);
+  glow(p, 200, 246, 164, tint(g.id, 53, 0.34));
+  atelier.render(p, g, 200, 246, 120, 0, 0, now, displayPose(), true);
   p.strokeStyle = "#cfae68";
   p.lineWidth = 0.8;
   p.strokeRect(12, 12, 376, 576);

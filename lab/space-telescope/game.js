@@ -153,6 +153,7 @@ function band(el, v, r) {
     );
 }
 function goto(i, restore) {
+  if (window.photoMode) window.photoMode(i);
   stop();
   modal.close();
   target = i === 3 && restore?.ir ? infrared : catalog[i];
@@ -264,6 +265,7 @@ function requestDraw() {
 }
 function draw(time) {
   frame = 0;
+  if (!target || $("#deck").hidden) return;
   if (tracking) {
     let t = clamp((time - tracking.start) / 650, 0, 1);
     dx = tracking.x * (1 - t) ** 3;
@@ -485,6 +487,7 @@ function finish(m) {
   stop();
   clickSound(true);
 
+  window.photoAward?.(target, m);
   let saved = !log[target.id] || log[target.id].score < m.score;
   if (saved) log[target.id] = m;
   try {
@@ -738,6 +741,7 @@ $("#full").onclick = () =>
     : document.documentElement.requestFullscreen().catch(() => {});
 onkeydown = (e) => {
   if (
+    $("#deck").inert ||
     modal.open ||
     e.altKey ||
     e.ctrlKey ||
@@ -758,4 +762,4 @@ onkeydown = (e) => {
 window.addEventListener("resize", resize);
 count();
 resize();
-goto(0);
+$("#deck").hidden = true;

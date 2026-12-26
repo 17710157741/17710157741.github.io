@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <main id="deck">
+    <main id="deck" inert>
       <canvas id="sky" aria-label="拖动星空，将金色目标移入准星，滚轮或双指缩放"></canvas>
       <div id="glass"></div>
       <header>
@@ -64,6 +64,51 @@
       </footer>
       <div id="credit"></div>
     </main>
+    <section id="universe" hidden inert>
+      <canvas id="view" aria-label="拖动星空，双指或滚轮放大"></canvas>
+      <div class="bar">
+        <button id="leave">‹ 观测台</button><button id="rank"></button><span></span
+        ><button id="atlas">星图</button><button id="journal">日志</button
+        ><button id="tips" aria-label="帮助">?</button>
+      </div>
+      <button id="clear" title="隐藏或恢复界面" aria-label="纯净观测" aria-pressed="false">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+        >
+          <path d="M1 12Q12 -3 23 12Q12 27 1 12Z" />
+          <circle cx="12" cy="12" r="3.5" />
+        </svg>
+      </button>
+      <div id="object"></div>
+      <div id="notice" role="status"></div>
+      <div id="console">
+        <div id="guide"></div>
+        <div class="tools">
+          <button id="less" aria-label="缩小">−</button
+          ><input id="scale" type="range" min="0" max="1000" aria-label="倍率" /><button
+            id="more"
+            aria-label="放大"
+          >
+            +</button
+          ><button id="center">居中</button><button id="record">拍照</button>
+        </div>
+      </div>
+      <div id="attrib"></div>
+    </section>
+    <section id="entry">
+      <canvas id="night"></canvas><canvas id="instrument"></canvas>
+      <div id="tunnel"></div>
+      <div id="headline">
+        <small>DEEP SPACE　 /　 OBSERVATORY</small>
+        <h1>太空望远镜模拟器</h1>
+      </div>
+      <button id="enter" aria-label="点击望远镜开始观测"><span>点击望远镜，开始观测</span></button>
+    </section>
     <dialog id="modal">
       <div class="top">
         <h2></h2>
@@ -73,5 +118,8 @@
     </dialog>
     <script src="catalog.js"></script>
     <script src="game.js"></script>
+    <script src="three.js"></script>
+    <script src="observatory.js"></script>
+    <script src="universe.js"></script>
   </body>
 </html>

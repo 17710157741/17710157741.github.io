@@ -188,7 +188,7 @@ function facade(index) {
       g.restore();
       for (let i = 0; i < 11000; i++)
         rect(g, "#51433830", random() * w, random() * h, random() * 4, random() * 5);
-      weather(g, w, h, 1.03);
+      weather(g, w, h, 0.86);
     }),
   );
 }
@@ -201,7 +201,7 @@ const concrete = tex(
         s = random() ** 3 * 7;
       rect(g, pick(["#453a2b44", "#f6f3dd66", "#1a150e44"]), x, y, s + 1, s);
     }
-    weather(g, w, h, 1.45);
+    weather(g, w, h, 1.05);
   }),
 );
 const groundMap = tex(
@@ -226,7 +226,7 @@ const groundMap = tex(
       for (let j = 0; j < 30; j++) rect(g, "#261e181a", 0, 10 * j, 46, random() * 9);
       g.restore();
     }
-    weather(g, w, h, 1.27);
+    weather(g, w, h, 0.79);
   }),
   12,
 );
@@ -294,11 +294,17 @@ const skyMap = tex(
           noise(a * 4, b * 4, 64) * 0.13 +
           noise(a * 8, b * 8, 128) * 0.07 +
           noise(a * 16, b * 16, 256) * 0.03;
-        let t = sat((f - 0.486) * 5) * sat((1 - v) * 4),
-          s = v ** 2;
-        d[j++] = 51 + 163 * s + t * (194 - 160 * s);
-        d[j++] = 103 + 121 * s + t * (143 - 120 * s);
-        d[j++] = 153 + 77 * s + t * (95 - 78 * s);
+        const detail = 0.032 * noise(32 * a, 32 * b) + 0.01 * noise(64 * a, 64 * b);
+        const n = f + detail,
+          t = sat((n - 0.477) * 7) * sat((1 - v) * 5),
+          s = v ** 2.5;
+        const rim =
+          sat(1 - Math.abs(n - 0.57) * 7) * 26 +
+          (noise(a * 3, b * 6) - 0.4) * 41 +
+          (noise(23 * a, 23 * b) - 0.5) * 15;
+        d[j++] = 28 + 215 * s + t * (172 - 173 * s + rim);
+        d[j++] = 81 + 151 * s + t * (128 - 138 * s + rim * 0.88);
+        d[j++] = 123 + 96 * s + t * (87 - 109 * s + rim * 0.65);
         d[j++] = 255;
       }
     g.putImageData(im, 0, 0);

@@ -48,7 +48,7 @@ const dustMaterial = new T.SpriteMaterial({
 const toP = (x, y, z) => V((x - 5.5) * B, (y + 0.5) * H, -z * B);
 const geoCache = new Map();
 function geo(x, y, z, kind) {
-  const id = kind + "_" + x + "_" + (y % 8) + "_" + z;
+  const id = kind + "_" + x + "_" + ((y % 16) + (y >= 16 ? 16 : 0)) + "_" + z;
   if (geoCache.has(id)) return geoCache.get(id);
   const g = new T.BoxGeometry(B, H, B),
     a = g.attributes.uv,
@@ -71,7 +71,11 @@ function geo(x, y, z, kind) {
       v = a.getY(i);
     if (kind === "wall") {
       let col = face === 0 ? z : face === 1 ? 11 - z : face === 5 ? 11 - x : x;
-      a.setXY(i, (face === 4 && z === 0 ? col + u : (col % 4) + u) / 12, ((y % 8) + v) / 8);
+      a.setXY(
+        i,
+        (face === 4 && z === 0 && y < 8 ? col + u : (col % 4) + u) / 12,
+        ((y % 8) + v) / 8,
+      );
     } else if (kind === "window") a.setXY(i, ((x % 2) + u) / 2, ((y % 2) + v) / 2);
   }
   geoCache.set(id, g);
@@ -107,6 +111,7 @@ function fixed(x, y, z, kind) {
     hp: (kind === "window" ? 0.22 : kind === "roof" ? 1.3 : 1) * stage[3],
     box: new T.Box3().setFromCenterAndSize(p, V(B, H, B)),
   };
+  dress(block);
   grid.set(key(x, y, z), block);
   bricks.push(block);
 }
@@ -128,6 +133,7 @@ function generate(n) {
   );
   stageNo = n;
   stage = sites[n % sites.length];
+  shiftConditions(stage[4]);
   damageScale = 1 + Math.floor(n / 5) * 0.11;
   removed.clear();
   grid = new Map();
@@ -278,7 +284,9 @@ function rigid(mesh, p, size, vel, rot, heavy) {
     discard(loose.splice(Math.max(0, stale), 1)[0]);
   }
 }
-function rndVec(s) { return V((random() - 0.5) * s, (random() - 0.5) * s, (random() - 0.5) * s); }
+function rndVec(s) {
+  return V((random() - 0.5) * s, (random() - 0.5) * s, (random() - 0.5) * s);
+}
 function destroy(b, dir, force) {
   unlink(b);
   const window = b.kind === "window";
@@ -319,7 +327,7 @@ function strike(hit) {
     if (b.hp <= 0) {
       destroy(b, dir, 5.5);
       count++;
-    } else if (!b.mesh.children.length) {
+    } else if (!b.mesh.children.some((child) => child.material === crackMat)) {
       const layer = new T.Mesh(crackBox, crackMat);
       layer.rotation.z = random() > 0.5 ? pi : 0;
       b.mesh.add(layer);

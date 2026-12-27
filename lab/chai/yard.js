@@ -12,7 +12,7 @@ const scene = new T.Scene(),
   handView = new T.PerspectiveCamera(55, 1, 0.01, 8),
   handScene = new T.Scene();
 scene.background = new T.Color("#dedecf");
-scene.fog = new T.FogExp2("#ded8c7", 0.023);
+scene.fog = new T.FogExp2("#f6e5c9", 0.0245);
 const colors = new Map(),
   unit = new T.BoxGeometry(),
   cylinder = new T.CylinderGeometry(1, 1, 1, 16),
@@ -40,9 +40,9 @@ function model(parent, geo, mat, x, y, z, w = 1, h = 1, d = 1) {
 const box = (p, c, ...a) => model(p, unit, c, ...a),
   cyl = (p, c, x, y, z, r, h) => model(p, cylinder, c, x, y, z, r, h, r);
 function lights(s) {
-  const sun = new T.DirectionalLight("#fff0d3", 2.24);
-  sun.position.set(-11, 14, 9);
-  s.add(new T.HemisphereLight("#e2efff", "#a98b69", 1.72), sun);
+  const sun = new T.DirectionalLight("#ffe0b0", 3.09);
+  sun.position.set(-14, 9, 8.6);
+  s.add(new T.HemisphereLight("#c9e2ff", "#caab8d", 1.29), sun);
   return sun;
 }
 const sun = lights(scene);
@@ -93,12 +93,6 @@ function truss(parent, n) {
 for (let j = 0; j < 4; j++) {
   let q = group(yard);
   q.rotation.y = (j * pi) / 2;
-  for (let i = -5; i <= 5; i++) {
-    let h = 2 + random() * 11;
-    box(q, pick([0x777878, 0x645e58, 0x85837a]), i * 7, h / 2, -25 - random() * 3, 6.97, h, 8);
-    box(q, iron, i * 7, h + 0.13, -24, 7.2, 0.26, 7);
-    for (let l = 0; l < h - 2; l += 2.9) box(q, iron, i * 7, l + 1.5, -20.3, 6, 1.32, 0.19);
-  }
   for (let i = -9; i <= 9; i++) {
     let x = i * 1.6;
     box(q, i % 4 ? 0x576364 : 0x626963, x, 1.2, -14, 1.6, 2.4, 0.15);
@@ -133,8 +127,8 @@ for (let j = 0; j < 4; j++) {
   for (let i = -4; i < 5; i++) box(q, 0xd4a045, i * 2, 0.004, -8.92, 1.47, 0.007, 0.08);
 }
 for (let [x, z, height, rot] of [
-  [-12, -19, 16, -0.24],
-  [21, -27, 20, 1],
+  [-9, -23, 12, -0.18],
+  [20, -23, 14, -0.34],
   [-18, 23, 17, 1.4],
 ]) {
   let p = group(yard, x, 0, z);
@@ -157,6 +151,9 @@ for (let [x, z, height, rot] of [
 for (let x of [9, 12, 34, -23]) {
   let y = 14 + random() * 9;
   cyl(yard, 0x8e5846, x, y / 2, -29, 0.94, y);
+  cyl(yard, iron, x, y, -29, 0.975, 0.22);
+  for (let offset of [2.4, 8.2]) cyl(yard, iron, x, y - offset, -29, 1.076, 0.12);
+  if (x === 9 || x === 12) addPlume(x, y, -29);
   for (let i = 0; i < 4; i++) cyl(yard, 0xe6dcc8, x, y - 1 - i * 2.7, -29, 0.95, 1.33);
 }
 for (let s of [-1, 1]) {
@@ -169,20 +166,7 @@ for (let s of [-1, 1]) {
   }
   for (let y = 0; y < 4; y++) box(yard, cement, s * 8, 0.18 + y * 0.37, -6, 2.4, 0.35, 1.35);
 }
-for (let x of [-8, 8]) {
-  let q = group(yard, x, 0, -12.4);
-  cyl(q, 0x574538, 0, 4, 0, 0.125, 8);
-  for (let y of [6.8, 7.5]) box(q, iron, 0, y, 0, 2, 0.095, 0.16);
-}
-for (let i = 0; i < 4; i++) {
-  let y = i % 2 ? 6.9 : 7.6;
-  const curve = new T.QuadraticBezierCurve3(
-    V(-8, y, -12.4 + i * 0.22),
-    V(0, y - 1.6, -12.4 + i * 0.22),
-    V(8, y, -12.4 + i * 0.22),
-  );
-  model(yard, new T.TubeGeometry(curve, 24, 0.015, 4, false), iron, 0, 0, 0);
-}
+furnish();
 // Batch the fixed scenery by geometry and material.
 yard.updateMatrixWorld(true);
 const batches = new Map();

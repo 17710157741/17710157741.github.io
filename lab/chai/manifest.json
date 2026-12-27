@@ -1,1 +1,1 @@
-{"schema_version":1,"game_id":"chai","content_version":"1.0.0","min_client_version":"1.0.0","rollout":"production","files":{"cover.webp":{"path":"cover.webp","kind":"image","bytes":236186,"sha256":"07b44445f5ff6fedb0dccd945e5bafce9ccbf0ae999a2294630869f483f6736c"}}}
+{"schema_version":1,"game_id":"chai","content_version":"1.1.0","min_client_version":"1.1.0","rollout":"production","files":{"cover.webp":{"path":"cover.webp","kind":"image","bytes":269024,"sha256":"4e883ddcb1094069abb57db57e75a692eb7ba36921cf1c163b5194a16b87f5b2"}}}

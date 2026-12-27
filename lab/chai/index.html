@@ -7,7 +7,7 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
     <title>拆</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=110" />
   </head>
   <body>
     <canvas id="world"></canvas>
@@ -17,33 +17,34 @@
           <strong>拆</strong
           ><span
             ><small id="number"></small><b id="name"></b><i><em id="bar"></em></i></span
-          ><output id="pct"></output>
+          ><output id="pct"></output><span id="pause" aria-hidden="true">Ⅱ</span>
         </button>
         <button id="shop"><i class="coin"></i><b id="money"></b><span>工具铺</span></button>
       </div>
       <div id="reticle"><i></i></div>
       <div id="pop"></div>
       <div id="notice"></div>
-      <div id="stick"><i></i></div>
       <div id="tips"></div>
-      <button id="hit" aria-label="挥锤">
-        <svg viewBox="0 0 64 64" fill="currentColor">
-          <g transform="rotate(39 32 32)">
-            <path d="M27 21H37V55Q37 60 32 60Q27 60 27 55Z" />
-            <path d="M9 7H55L58 10V24L55 27H9L6 24V10Z" />
-            <path stroke="#ffbf3d" stroke-width="2" d="M14 7V27 M50 7V27 M27 39H37" />
-          </g>
-        </svg>
+      <button id="stick" aria-label="轻点挥锤，长按连击，拖动移动">
+        <i id="hit"
+          ><svg viewBox="0 0 64 64" fill="currentColor">
+            <g transform="rotate(39 32 32)">
+              <path d="M27 21H37V55Q37 60 32 60Q27 60 27 55Z" />
+              <path d="M9 7H55L58 10V24L55 27H9L6 24V10Z" />
+              <path stroke="#ffbf3d" stroke-width="2" d="M14 7V27 M50 7V27 M27 39H37" />
+            </g>
+          </svg>
+        </i>
       </button>
-      <button id="pause" aria-label="暂停">Ⅱ</button>
     </main>
     <div id="shade" hidden><section id="panel"></section></div>
     <div id="loading"><strong>拆</strong><span>正在进场</span></div>
     <script src="three.js"></script>
     <script src="rapier.js"></script>
-    <script src="art.js"></script>
-    <script src="yard.js"></script>
-    <script src="physics.js"></script>
-    <script src="game.js"></script>
+    <script src="art.js?v=110"></script>
+    <script src="district.js?v=110"></script>
+    <script src="yard.js?v=110"></script>
+    <script src="physics.js?v=110"></script>
+    <script src="game.js?v=110"></script>
   </body>
 </html>

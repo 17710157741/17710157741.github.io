@@ -5,6 +5,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 :root {
+  --pad: clamp(112px, 16vh, 138px);
   --accent: #ffbe38;
   --dark: #151716;
   --back: rgba(21, 24, 24, 0.9);
@@ -39,6 +40,7 @@ button {
   border-radius: 6px;
 }
 #hud {
+  background: radial-gradient(ellipse at 50% 46%, transparent 53%, rgba(29, 20, 10, 0.18) 105%);
   pointer-events: none;
 }
 #hud button,
@@ -65,7 +67,6 @@ button {
 }
 #job,
 #shop,
-#pause,
 #tips {
   box-shadow:
     0 2px 6px #0002,
@@ -142,13 +143,12 @@ small {
   border-radius: 4px;
   padding: 8px 13px;
 }
-#pause {
-  position: absolute;
-  right: var(--gap);
-  top: calc(max(env(safe-area-inset-top), var(--gap)) + 63px);
-  width: 40px;
-  height: 39px;
-  font: bold 20px Arial;
+#job #pause {
+  flex: 0;
+  font: 900 15px Arial;
+  color: #fff9;
+  padding-left: 9px;
+  border-left: 1px solid #fff4;
 }
 #reticle,
 #pop,
@@ -198,7 +198,7 @@ small {
 }
 #tips {
   top: auto;
-  bottom: var(--bottom);
+  bottom: calc(var(--bottom) + var(--pad) + 10px);
   transform: translateX(-50%);
   padding: 10px 18px;
   font-size: 14px;
@@ -210,46 +210,77 @@ small {
 #tips:empty {
   display: none;
 }
-#hit,
 #stick {
   position: absolute;
   bottom: var(--bottom);
-  border-radius: 50%;
+  left: 50%;
+  transform: translateX(-50%);
   display: grid;
   place-items: center;
-  height: clamp(86px, 10vw, 128px);
-  aspect-ratio: 1;
-  backdrop-filter: blur(3px);
+  width: var(--pad);
+  height: var(--pad);
+  padding: 0;
+  background: radial-gradient(circle, #171a1c9e 40%, #181e2275 64%, #141616a1);
+  border: 1.5px solid #ffffffad;
+  border-radius: 50%;
+  box-shadow:
+    0 3px 12px #0003,
+    inset 0 0 0 4px #0002;
+  backdrop-filter: blur(2px);
+  touch-action: none;
+}
+#stick:before,
+#stick:after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from -3deg,
+    #fff9 6deg,
+    transparent 6deg 90deg,
+    #fff9 90deg 96deg,
+    transparent 96deg 180deg,
+    #fff9 180deg 186deg,
+    transparent 186deg 270deg,
+    #fff9 270deg 276deg,
+    transparent 276deg
+  );
+  mask: radial-gradient(closest-side, transparent 88%, #000 90%);
+  -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 90%);
+}
+#stick:after {
+  transform: rotate(45deg);
+  opacity: 0.4;
 }
 #hit {
-  right: 4.5vw;
-  background: linear-gradient(130deg, #ffdb6b, #ffae13);
-  color: #201e1a;
-  border: 4px solid #1c1e1ea3;
-  outline: 2px solid #ffffffe0;
-  outline-offset: 3px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 58%;
+  height: 58%;
+  color: #191b1a;
+  background: linear-gradient(145deg, #ffe493, #ffb216 75%);
   box-shadow:
-    0 3px 13px #0005,
-    inset 0 2px #fff9;
+    0 4px 10px #0006,
+    inset 0 2px #fff9,
+    inset 0 -3px #ab64036b;
+  pointer-events: none;
 }
 #hit svg {
-  width: 72%;
+  width: 67%;
 }
-#hit:active {
-  transform: scale(0.91);
+#stick:active #hit {
+  background: #ffde77;
 }
-#stick {
-  left: 4.5vw;
-  background: #181b1c48;
-  border: 2px solid #ffffff85;
+#stick.moving #hit {
+  background: linear-gradient(#fff, #d5d4cb);
 }
-#stick i {
-  border-radius: 50%;
-  border: 2px solid #fffa;
-  width: 46%;
-  height: 46%;
-  background: #fffa;
-  box-shadow: 0 1px 5px #0004;
+#stick.pounding #hit {
+  box-shadow:
+    0 0 0 5px #ffcf5366,
+    0 0 16px #fea81a;
 }
 #shade,
 #loading {
@@ -351,32 +382,22 @@ button:disabled {
     font-size: 12px;
     padding: 7px;
   }
-  #pause {
-    top: calc(max(env(safe-area-inset-top), var(--gap)) + 52px);
-    height: 34px;
-    width: 34px;
+  #job #pause {
+    padding-left: 5px;
+    font-size: 12px;
   }
   #tips {
     font-size: 12px;
     padding: 7px 10px;
   }
-  #hit,
-  #stick {
-    height: clamp(74px, 21vw, 96px);
-  }
-}
-@media (max-width: 620px) and (orientation: portrait) {
-  #tips {
-    bottom: calc(var(--bottom) + 115px);
+  :root {
+    --pad: clamp(106px, 29vw, 128px);
   }
 }
 @media (max-height: 500px) {
   :root {
-    --bottom: 16px;
-  }
-  #hit,
-  #stick {
-    height: 68px;
+    --bottom: max(env(safe-area-inset-bottom), 12px);
+    --pad: clamp(78px, 22vh, 94px);
   }
   #tips {
     padding: 6px 10px;

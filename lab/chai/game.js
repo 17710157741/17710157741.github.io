@@ -161,10 +161,12 @@ function thud(v) {
 function resetInput() {
   keys = {};
   hold = tap = false;
-  walkTo = drag = stick = null;
+  walkTo = drag = null;
+  releaseStick();
   moveX = moveY = 0;
   $("stick").firstElementChild.style.transform = "";
 }
+let overview = 0;
 function start() {
   aim = null;
   freeze = 0;
@@ -172,7 +174,9 @@ function start() {
   const portrait = innerWidth < innerHeight;
   player.set(portrait ? -2.4 : -4.98, 1.62, portrait ? 9 : 7.6);
   heading = Math.atan2(player.x, player.z - 0.33);
+  speed = 0;
   pitch = 0.055;
+  overview = stage[2] > 1 ? 1.92 : 0;
   wallet = 0;
   flash = scoreTime = msgTime = 0;
   won = dirty = false;
@@ -250,7 +254,7 @@ function pause() {
   panel(
     '<div class="end"><h2>' +
       stage[0] +
-      '</h2><small>施工暂停</small></div><p>拆掉 78% 的结构，剩余建筑将整体坍塌。先拆墙脚更容易引发连锁反应。</p><p>点墙面自动走近并挥锤，拖动画面转向。左侧摇杆移动，按住右侧大锤连续敲击。电脑可用 WASD 移动，空格挥锤，B 打开工具铺。</p><div class="row">本次获得　+' +
+      '</h2><small>施工暂停</small></div><p>拆掉 78% 的结构，剩余建筑将整体坍塌。先拆墙脚更容易引发连锁反应。</p><p>点墙面自动走近并挥锤，拖动画面转向。拖动底部摇杆移动，轻点锤子挥击，按住连续敲击。电脑可用 WASD 移动，空格挥锤，B 打开工具铺。</p><div class="row">本次获得　+' +
       wallet +
       '<button id="mute">音效　' +
       (data.muted ? "关" : "开") +
@@ -326,6 +330,8 @@ function movePlayer(dx, dz) {
   let nx = clamp(player.x + dx, -7.07, 7.07),
     nz = clamp(player.z + dz, -9.6, 10.5);
   function valid(x, z) {
+    if (x > 4.44 && x < 7.32 && z > -0.31 && z < 1.53) return false;
+    if (x < -5.02 && z < 0.22 && z > -6.68) return false;
     for (let b of grid.values())
       if (b.y < 4 && Math.abs(b.p.x - x) < B * 0.5 + 0.256 && Math.abs(b.p.z - z) < B * 0.5 + 0.256)
         return false;
@@ -410,6 +416,7 @@ function update(dt) {
   sky.position.copy(player);
   aim = trace();
   if (!walkTo && (!aim || aim.dist > reach())) aim = assist(aim);
+  $("stick").hidden = finished;
   $("reticle").classList.toggle("near", !!aim && aim.dist <= reach());
   if (!action && !walkTo && (tap || hold) && !finished) {
     tap = false;
@@ -482,9 +489,9 @@ function update(dt) {
     : walkTo
       ? "正在靠近"
       : !swings
-        ? "点击墙面走近挥锤　·　拖动转向"
+        ? "拖动摇杆移动　·　轻点挥锤"
         : swings < 4
-          ? "按住大锤连续敲击　·　试试墙脚"
+          ? "长按连击　·　滑动画面转向"
           : !aim && !action && !drag
             ? "拖动转向，寻找剩余墙体"
             : "";
@@ -498,7 +505,20 @@ function update(dt) {
     eye.quaternion.slerp(rot, 1 - c);
     tool.position.y -= c;
   }
-  $("reticle").hidden = finished;
+  if (overview > 0) {
+    if (walkTo || drag || hold || tap || action || moveX || moveY || speed > 0.01 || finished)
+      overview = 0;
+    else {
+      overview = Math.max(0, overview - dt);
+      const k = sat(overview / 1.26),
+        smooth = k * k * (3 - 2 * k);
+      eye.rotation.x += (stage[2] - 1) * 0.177 * smooth;
+      eye.position.z += smooth * (stage[2] === 3 ? 1.7 : 0.6);
+      eye.position.y += smooth * 0.46;
+      eye.updateMatrixWorld();
+    }
+  }
+  $("reticle").hidden = finished || overview > 0.1;
   if (finished && !won && (finishTime -= dt) <= 0) {
     won = true;
     data.order++;
@@ -517,24 +537,46 @@ function size() {
   eye.updateProjectionMatrix();
   handView.updateProjectionMatrix();
 }
+function releaseStick(e) {
+  if (!stick || (e && e.pointerId !== stick.id)) return;
+  clearTimeout(stick.timer);
+  if (e?.type === "pointerup" && stick.mode === "wait") tap = true;
+  if (stick.mode === "hammer") hold = !!keys.Space;
+  stick = null;
+  moveX = moveY = 0;
+  $("stick").classList.remove("moving", "pounding");
+  $("hit").style.transform = "";
+}
 function steer(e) {
-  const r = $("stick").getBoundingClientRect();
-  const x = e.clientX - r.left - r.width / 2,
-    y = e.clientY - r.top - r.height / 2;
-  const factor = Math.max(r.width * 0.33, Math.hypot(x, y));
-  moveX = x / factor;
-  moveY = y / factor;
-  $("stick").firstElementChild.style.transform =
-    "translate(" + moveX * r.width * 0.29 + "px," + moveY * r.height * 0.29 + "px)";
+  if (!stick || stick.id !== e.pointerId) return;
+  const x = e.clientX - stick.x,
+    y = e.clientY - stick.y,
+    r = Math.hypot(x, y);
+  if (stick.mode !== "move") {
+    if (r < stick.dead) return;
+    clearTimeout(stick.timer);
+    if (stick.mode === "hammer") hold = !!keys.Space;
+    stick.mode = "move";
+    walkTo = null;
+    tap = false;
+    $("stick").classList.remove("pounding");
+    $("stick").classList.add("moving");
+  }
+  const f = sat((r - 5) / stick.limit) / Math.max(1, r);
+  moveX = x * f;
+  moveY = y * f;
+  $("hit").style.transform =
+    "translate(" + moveX * stick.limit + "px," + moveY * stick.limit + "px)";
 }
 function bind() {
   addEventListener("resize", size);
   $("world").oncontextmenu = (e) => e.preventDefault();
   $("world").onpointerdown = (e) => {
     if (paused) return;
+    const previewTarget = overview > 0 ? trace(e.clientX, e.clientY) : null;
     wake();
     walkTo = null;
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dist: 0 };
+    drag = { previewTarget, id: e.pointerId, x: e.clientX, y: e.clientY, dist: 0 };
     e.target.setPointerCapture(e.pointerId);
   };
   $("world").onpointermove = (e) => {
@@ -550,32 +592,54 @@ function bind() {
   };
   $("world").onpointerup = (e) => {
     if (drag && e.pointerId === drag.id) {
-      if (drag.dist < 7 && !finished) goTo(trace(e.clientX, e.clientY));
+      if (drag.dist < 7 && !finished) {
+        let hit = drag.previewTarget || trace(e.clientX, e.clientY);
+        if (drag.previewTarget && hit.point.y > player.y + reach() - 0.09) {
+          const b = grid.get(key(hit.b.x, 2, hit.b.z));
+          if (b) hit = { b, point: b.box.clampPoint(player, V()) };
+        }
+        goTo(hit);
+      }
       drag = null;
     }
   };
   $("world").onpointercancel = () => (drag = null);
-  $("stick").onpointerdown = (e) => {
-    stick = e.pointerId;
-    e.currentTarget.setPointerCapture(stick);
+  const pad = $("stick");
+  pad.oncontextmenu = (e) => e.preventDefault();
+  pad.onpointerdown = (e) => {
+    if (stick || paused || finished || e.button !== 0) return;
+    wake();
+    const r = pad.getBoundingClientRect(),
+      cx = r.left + r.width / 2,
+      cy = r.top + r.height / 2;
+    const center = Math.hypot(e.clientX - cx, e.clientY - cy) < 0.316 * r.width;
+    stick = {
+      id: e.pointerId,
+      x: center ? e.clientX : cx,
+      y: center ? e.clientY : cy,
+      limit: r.width * 0.31,
+      dead: Math.max(9, r.width * 0.088),
+      mode: "wait",
+    };
+    pad.setPointerCapture(stick.id);
+    stick.timer = setTimeout(() => {
+      if (stick?.mode !== "wait" || paused) return;
+      stick.mode = "hammer";
+      hold = tap = true;
+      pad.classList.add("pounding");
+    }, 240);
     steer(e);
   };
-  $("stick").onpointermove = (e) => {
-    if (e.pointerId === stick) steer(e);
+  pad.onpointermove = steer;
+  pad.onpointerup = pad.onpointercancel = pad.onlostpointercapture = releaseStick;
+  pad.onclick = (e) => {
+    if (e.detail === 0 && !paused && !finished) {
+      wake();
+      tap = true;
+    }
   };
-  $("stick").onlostpointercapture = () => {
-    stick = null;
-    moveX = moveY = 0;
-    $("stick").firstElementChild.style.transform = "";
-  };
-  $("hit").onpointerdown = (e) => {
-    wake();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    hold = tap = true;
-  };
-  $("hit").onlostpointercapture = () => (hold = false);
   $("shop").onclick = shop;
-  $("job").onclick = $("pause").onclick = pause;
+  $("job").onclick = pause;
   addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
     wake();
@@ -597,9 +661,13 @@ function bind() {
     if (e.code === "Space") hold = false;
   });
   addEventListener("blur", resetInput);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) resetInput();
+  });
 }
 function render() {
   if (staticDirty) bake();
+  breeze(clock);
   renderer.clear();
   renderer.render(scene, eye);
   renderer.clearDepth();

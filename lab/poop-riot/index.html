@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1,maximum-scale=1, user-scalable=no,viewport-fit=cover"
+    />
+    <title>便便大轰炸</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="stage"></canvas>
+    <header>
+      <div class="logo"><span>便便</span>大轰炸<i>!</i></div>
+      <nav>
+        <button id="book" aria-label="招式手册">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20" /></svg
+          ><b id="found">0/3</b>
+        </button>
+        <button id="sound" aria-label="音效">
+          <svg viewBox="0 0 24 24">
+            <path d="M11 4 5 9H2V15H5L11 20Z M15 8Q19 12 15 16M18 5 Q26 12 18 19" />
+          </svg>
+        </button>
+        <button id="wash" aria-label="冲洗重来" title="冲洗重来">
+          <svg viewBox="0 0 24 24"><path d="M4 10A8.3 8.3 0 1 1 5 17 M4 4V10H10" /></svg>
+        </button>
+      </nav>
+    </header>
+    <div id="combo"><b>0</b> 连击</div>
+    <div id="speech">今天也要加班！</div>
+    <div id="tag"></div>
+    <div id="zap"></div>
+    <footer>
+      <div id="strip">
+        <span id="hint">点招式开炮，试试连续换招！</span>
+        <div id="energy">
+          <span>臭气</span>
+          <div><i></i></div>
+          <b>0%</b>
+        </div>
+      </div>
+      <div id="skills"></div>
+    </footer>
+    <div id="fill">正在装填炮弹…</div>
+    <dialog id="guide">
+      <button id="close" aria-label="关闭">×</button>
+      <h2>招式手册</h2>
+      <p>
+        点下方任意招式开炮，点老板可直接发射便便弹。连续命中积攒臭气，满格后能放黄金大招。键盘数字
+        1–8 也能出招。
+      </p>
+      <div id="stats"></div>
+      <h3>隐藏组合技</h3>
+      <p>按顺序连续使出两招，看看老板会变成什么样。</p>
+      <div id="secrets"></div>
+      <p>右上角的重来按钮会冲洗现场、清空蓄力。已发现的组合技和最高连击会保留。</p>
+      <button id="back">继续轰炸</button>
+    </dialog>
+    <script src="three.js"></script>
+    <script src="room.js"></script>
+    <script src="cast.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

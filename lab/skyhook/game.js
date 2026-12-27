@@ -214,7 +214,7 @@ function pause(done = false) {
   if (paused) return;
   paused = true;
   clearControls();
-  $("#label").textContent = "SKYHOOK　 /　 " + (done ? "FINAL" : "1 ON 1");
+  $("#label").textContent = "GOAT　 /　 " + (done ? "FINAL" : "1 ON 1");
   $("h1").textContent = done
     ? (points[0] > points[1] ? "你赢了！" : "电脑获胜") + "　" + points.join(" : ")
     : "比赛暂停";

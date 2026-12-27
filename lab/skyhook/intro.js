@@ -43,16 +43,17 @@ const jersey = draw(1024, 512, (g, w, h) => {
   g.lineTo(614, 0);
   g.stroke();
   g.textAlign = "center";
+  const jerseyNumber = "1";
   for (let x of [0, 512, 1024]) {
     g.fillStyle = "#f8fafc";
     g.font = "italic 1000 65px Arial";
-    g.fillText("ORBIT", x, 170);
+    g.fillText("GOAT", x, 170);
     g.strokeStyle = "#f4f6fd";
     g.lineWidth = 7;
     g.fillStyle = "#a3aab7";
     g.font = "italic 1000 226px Arial";
-    g.strokeText("32", x, 392);
-    g.fillText("32", x, 392);
+    g.strokeText(jerseyNumber, x, 392);
+    g.fillText(jerseyNumber, x, 392);
   }
 });
 const shirt = cloth(

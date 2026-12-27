@@ -76,10 +76,11 @@ small {
   font: 800 10px Arial;
   letter-spacing: 1px;
 }
-.brand small {
-  letter-spacing: 4px;
-  font-style: italic;
-  margin-top: 3px;
+.brand div {
+  font:
+    italic 1000 29px Arial,
+    sans-serif;
+  letter-spacing: -0.5px;
 }
 nav {
   gap: 9px;
@@ -370,10 +371,11 @@ article button {
     --bottom: max(17px, env(safe-area-inset-bottom));
   }
   .brand div {
-    display: none;
+    font-size: clamp(15px, 4.6vw, 23px);
+    color: var(--a);
   }
   .brand svg {
-    height: 31px;
+    display: none;
   }
   .score {
     height: 45px;

@@ -208,7 +208,7 @@ const groundMap = draw(2048, 2048, (g, w, h) => {
   g.font = "italic 900 .58px Arial";
   g.textAlign = "center";
   g.fillStyle = "#fff3dacc";
-  g.fillText("SKYHOOK", 0, -0.96);
+  g.fillText("GOAT", 0, -0.96);
   g.font = "italic 900 1.15px Arial";
   g.fillStyle = "#e2f5ee32";
   g.fillText("HIGH   ABOVE", 0, 9.5);
@@ -257,7 +257,7 @@ const boardAds = draw(2048, 100, (g, w, h) => {
   g.textAlign = "center";
   for (let i = 0; i < 4; i++) {
     g.fillStyle = i % 2 ? "#ff8b4e" : "#55e7d4";
-    g.fillText(i % 2 ? "RISE   //   1V1" : "SKYHOOK", 256 + i * 512, 72);
+    g.fillText(i % 2 ? "RISE   //   1V1" : "GOAT", 256 + i * 512, 72);
   }
 });
 for (let i = 0; i < 4; i++) {

@@ -43,7 +43,7 @@ const ballMap = draw(1024, 512, (g, w, h) => {
   g.fillStyle = "#2e1920";
   g.font = "italic 900 29px Arial";
   g.textAlign = "center";
-  g.fillText("SKY", 366, 212);
+  g.fillText("GOAT", 366, 212);
   g.font = "bold 11px Arial";
   g.fillText("S T R E E T", 366, 228);
 });

@@ -1,8 +1,7 @@
 "use strict";
-// Dimensions belong to the fictional players. Both stand on y=0 for the comparison.
-const HERO_HEIGHT = 2.27,
-  RIVAL_HEIGHT = 1.83,
-  EYE = 2.12;
+const RIVAL_HEIGHT = 1.83,
+  EYE = 2.12,
+  INTRO_LENGTH = 4.2;
 const tall = group(scene, 0, 0, 7.04),
   uniform = group(tall),
   upperBody = group(uniform, 0, 1.176, 0);
@@ -139,19 +138,19 @@ for (let s of [-1, 1]) {
       0.004,
     );
 }
-const opening = $("#opening"),
-  comparison = $("#comparison"),
-  mainLabel = $("#heroHeight"),
-  rivalLabel = $("#rivalHeight");
+const opening = $("#opening");
 const curve = (n) => {
   n = clamp(n);
   return n * n * (3 - 2 * n);
 };
 const gameFov = () => clamp(72 / camera.aspect ** 0.46, 54, 91);
+let lastBeat = -1;
 let intro = false,
   introStart = null;
 function beginIntro() {
   reset();
+  time = 0;
+  lastBeat = -1;
   yawOffset = pitchOffset = 0;
   intro = true;
   introStart = null;
@@ -173,58 +172,51 @@ function endIntro() {
   view(0);
   hud();
 }
-function placeTag(item, p) {
-  p.project(camera);
-  item.style.left = (p.x + 1) * 50 + "%";
-  item.style.top = (1 - p.y) * 50 + "%";
-}
+// Follow the ball handler from behind, then settle into the same pose as the playable camera.
 function openingView(t) {
-  if (t >= 5.45) {
+  if (t >= INTRO_LENGTH) {
     endIntro();
     return;
   }
-  const wide = curve(t / 1.26),
-    orbit = curve((t - 2.96) / 1.94),
-    push = curve((t - 3.68) / 1.54);
-  const settle = curve((t - 4.9) / 0.55);
-  const turn = curve((t - 2.96) / 1.45);
-  const gap = clamp(camera.aspect * 1.52, 1.47, 2.27);
-  const mid = 7.04 - gap * 0.5,
-    distBack = mix(camera.aspect < 0.93 ? 5.41 : 4.29, 6.17, wide);
-  const crop = Math.max(3.69, (gap + 1.67) / camera.aspect);
-  const angle = (1 - orbit) * PI * 0.5;
-  camera.fov = mix((360 / PI) * Math.atan(crop / 12.34), gameFov(), curve((t - 3.4) / 1.84));
+  const portrait = clamp((1.12 - camera.aspect) / 0.67);
+  const dolly = curve((t - 0.58) / 3.12);
+  const orbit = curve(t / 3.27);
+  const settle = curve((t - 3.49) / 0.71);
+  const turn = curve((t - 1.33) / 1.94);
+  const walk = curve((t - 1.09) / 2.13);
+  const back = mix(3.43, 3.98, portrait);
+  const x = mix(3.52, 2.77, portrait);
+  const offset = mix(x, 0.58, orbit) * (1 - curve((t - 3.52) / 0.68));
+  const depth = back * (1 - dolly);
+  const startFov =
+    (2 * Math.atan(Math.max(3.43, 2.99 / camera.aspect) / (2 * Math.hypot(back, x))) * 180) / PI;
+  camera.fov = mix(startFov, gameFov(), curve((t - 0.88) / 2.7));
   camera.updateProjectionMatrix();
-  const cx =
-    distBack * Math.sin(angle) * (1 - push) + 0.69 * orbit * (1 - curve((t - 4.93) / 0.51));
-  const cz = mix(mid + Math.cos(angle) * distBack, 7.04, push);
-  camera.position.set(cx, 1.27 + 1.26 * orbit - 0.41 * curve((t - 5.15) / 0.3), cz);
-  camera.lookAt(
-    mix(0, bot.x * 0.135, orbit * (1 - push)),
-    mix(1.16 + 0.285 * (1 - wide), 1.857, orbit) + 0.4 * push - 0.314 * settle,
-    mix(mid, 4.14, orbit),
+  const rise = curve((t - 0.47) / 2.98);
+  camera.position.set(offset, 1.35 + rise * 1.14 - 0.37 * curve((t - 3.62) / 0.58), 7.04 + depth);
+  const aimYaw = Math.atan2(offset, depth + mix(1.05, 2.9, orbit));
+  const aimPitch = mix(-0.019, -0.183, curve((t - 0.3) / 2.77));
+  camera.rotation.set(
+    mix(aimPitch, Math.atan2(2.07 - EYE, 7.04) - 0.054, settle),
+    aimYaw,
+    0,
+    "YXZ",
   );
   camera.updateMatrixWorld();
   sky.position.copy(camera.position);
-  const labelOpacity = curve((t - 0.79) / 0.45) * (1 - curve((t - 2.92) / 0.38));
-  comparison.style.opacity = labelOpacity;
-  $("#opening progress").value = t / 5.45;
-  placeTag(mainLabel, V(0, HERO_HEIGHT + 0.052, 7.04));
-  placeTag(rivalLabel, V(0, RIVAL_HEIGHT + 0.052, 7.04 - gap));
   const idle = 0.008 * Math.sin(3 * t);
-  tall.rotation.y = mix(2.226, PI, turn);
+  tall.rotation.y = mix(PI - 0.28, PI, turn);
   upperBody.position.y = 1.166 + idle;
-  visage.rotation.y = mix(0.26, 0.061, turn);
+  visage.rotation.y = mix(0.136, 0.061, turn);
   visage.rotation.x = 0.095 - 0.15 * turn;
-  const walk = curve((t - 3.03) / 1.83);
   pose(
-    -0.38 * walk,
-    mix(7.04 - gap, 4.22, walk),
-    mix(0.906, 0.134, walk),
+    mix(0.68, -0.38, walk),
+    mix(5.54, 4.22, walk),
+    mix(-0.426, 0.134, walk),
     0,
     Math.sin(PI * walk * 4) * Math.sin(walk * PI),
-    1 - walk,
-    0.13 + 0.234 * walk,
+    0,
+    0.06 + 0.304 * walk,
     0.37,
     -1,
   );
@@ -232,21 +224,30 @@ function openingView(t) {
   cpu.updateMatrixWorld(true);
   const cpuH = new T.Box3().setFromObject(head).max.y;
   cpu.scale.setScalar(mix(RIVAL_HEIGHT / cpuH, 1, walk));
-  const bounce = clamp((t - 0.26) / 0.94);
-  const dribble = (1 - Math.abs(2 * bounce - 1)) ** 2;
+  const beat = clamp((t - 0.18) / 2.08) * 2;
+  if (lastBeat >= 0 && Math.floor(beat + 0.5) > Math.floor(lastBeat + 0.5)) bounce();
+  lastBeat = beat;
+  const bouncePhase = beat % 1;
+  const dribble = (1 - Math.abs(2 * bouncePhase - 1)) ** 2;
   let loc = V(-0.513, 1.429 + idle - 1.304 * dribble, 0.238);
-  loc.lerp(V(-0.206, 1.842, 0.758), curve((t - 3.71) / 1.45));
+  const gather = curve((t - 2.2) / 1.14);
+  loc.lerp(V(-0.245, 1.92, 0.723), gather);
   for (let a of heroArms) {
     const { hand, s } = a;
     if (s === -1) {
-      hand.position.copy(loc).add(V(-0.062, 0.086, 0.008));
+      hand.position.copy(loc).add(V(-0.062, 0.096, 0.008).lerp(V(-0.116, -0.053, -0.057), gather));
       hand.position.y = Math.max(0.96, hand.position.y);
-      hand.rotation.set(2.11, -0.34, 0.62);
+      hand.rotation.set(
+        mix(2.11, 0.45, gather),
+        mix(-0.34, -1.03, gather),
+        mix(0.62, 0.13, gather),
+      );
     } else {
       hand.position.set(0.344, 1.061 + idle, 0.2);
       hand.rotation.set(2.84, 0.22, -0.32);
-      hand.position.lerp(loc.clone().add(V(0.134, 0, 0)), turn);
-      hand.rotation.x -= turn * 1.9;
+      hand.position.lerp(loc.clone().add(V(0.134, -0.026, -0.058)), gather);
+      hand.rotation.x -= gather * 2.35;
+      hand.rotation.y += gather * 0.68;
     }
     solveArm(a, V(0.245 * s, 1.784 + idle, 0), V(s, -0.29, -1), 0.68);
   }
@@ -259,12 +260,12 @@ function openingView(t) {
   ballShadow.visible = true;
   ballShadow.position.set(ball.position.x, 0.012, ball.position.z);
   ballShadow.material.opacity = 0.68 * (1 - settle);
-  uniform.visible = t < 5.2;
-  visage.visible = t < 5.16;
-  const blend = curve((t - 4.95) / 0.4);
-  for (let a of heroArms) a.root.visible = t < 5.29;
-  for (let a of myHands) a.root.visible = t >= 5.29;
-  if (t > 4.95) {
+  uniform.visible = t < 3.81;
+  visage.visible = t < 3.76;
+  const blend = curve((t - 3.52) / 0.52);
+  for (let a of heroArms) a.root.visible = t < 4.04;
+  for (let a of myHands) a.root.visible = t >= 4.04;
+  if (t > 3.52) {
     hands(camera.worldToLocal(ball.position.clone()), 1, 0, 1, false);
     for (const a of heroArms) {
       const target = myHands.find((r) => r.s === -a.s).hand;

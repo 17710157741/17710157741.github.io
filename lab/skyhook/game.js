@@ -795,9 +795,6 @@ function view(dt) {
   )
     bounce();
 }
-function posHeight() {
-  return "视线 " + camera.position.y.toFixed(2) + " m";
-}
 function hud() {
   setText(ui.us, points[0]);
   setText(ui.them, points[1]);
@@ -805,18 +802,15 @@ function hud() {
   ui.clock.style.color = remaining < 4 ? "#ff814a" : "white";
   setText(ui.turn, offense ? "进攻" : "防守");
   $("#status i").style.background = offense ? "var(--a)" : "var(--b)";
-  const height = posHeight();
   setText(
     ui.range,
-    mode === "dunk" || hop > 0 || mode === "release" || !active
-      ? height
-      : offense
-        ? canDunk()
-          ? "篮下"
-          : zone() === 2
-            ? "两分区"
-            : "一分区"
-        : "距离 " + dist(me, bot).toFixed(1) + " m",
+    offense
+      ? canDunk()
+        ? "篮下"
+        : zone() === 2
+          ? "两分区"
+          : "一分区"
+      : "距离 " + dist(me, bot).toFixed(1) + " m",
   );
   setText(
     ui.action.firstElementChild,

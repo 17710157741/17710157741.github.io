@@ -7,26 +7,17 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover,user-scalable=no"
     />
     <title>高空单挑 · SKYHOOK</title>
-    <link rel="stylesheet" href="style.css?v=020" />
+    <link rel="stylesheet" href="style.css?v=030" />
   </head>
-  <body>
+  <body class="present">
     <canvas id="view"></canvas>
     <div id="opening" hidden>
-      <div id="comparison">
-        <div id="heroHeight" class="tag">我方 <b>2.27</b> m</div>
-        <div id="rivalHeight" class="tag">电脑 <b>1.83</b> m</div>
-        <div id="tape">
-          <div>身高差 <strong>44</strong> cm</div>
-          <div>我的臂展 <strong>2.52</strong> m</div>
-        </div>
-      </div>
       <button id="skip">
         跳过
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
           <path d="M5 5L13 12 5 19M18 5V19" />
         </svg>
       </button>
-      <progress max="1" value="0"></progress>
     </div>
     <header>
       <div class="brand">
@@ -74,8 +65,8 @@
     </div>
     <script src="three.js"></script>
     <script src="court.js"></script>
-    <script src="players.js?v=020"></script>
-    <script src="intro.js?v=020"></script>
-    <script src="game.js?v=020"></script>
+    <script src="players.js?v=030"></script>
+    <script src="intro.js?v=030"></script>
+    <script src="game.js?v=030"></script>
   </body>
 </html>

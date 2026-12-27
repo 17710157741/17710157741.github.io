@@ -467,7 +467,7 @@ article button {
     top: 32%;
   }
 }
-.present :is(#controls, #status, #flash, #hint, #meter, .score, nav) {
+.present :is(#controls, #status, #flash, #hint, #meter, header) {
   display: none;
 }
 #opening {
@@ -491,95 +491,19 @@ article button {
 #skip svg {
   height: 16px;
 }
-#opening progress {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 4px;
-  appearance: none;
-  border: 0;
-  background: #ffffff48;
-}
-#opening progress::-webkit-progress-bar {
-  background: transparent;
-}
-#opening progress::-webkit-progress-value {
-  background: var(--a);
-}
-#comparison {
-  opacity: 0;
-}
-.tag,
-#tape {
-  position: absolute;
-  color: white;
-  background: #0b1528f0;
-  white-space: nowrap;
-  box-shadow: 0 6px 16px #13213b36;
-}
-.tag {
-  font-size: clamp(12px, 1.34vw, 17px);
-  border-bottom: 3px solid var(--a);
-  border-radius: 8px 8px 2px 2px;
-  transform: translate(-50%, -100%);
-  padding: 5px 13px;
-}
-.tag b {
-  font: italic 950 1.53em Arial;
-  color: var(--a);
-  margin-left: 0.21em;
-}
-#rivalHeight {
-  border-color: var(--b);
-}
-#rivalHeight b {
-  color: var(--b);
-}
-#tape {
-  display: flex;
-  align-items: center;
-  bottom: max(4vh, env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  border-radius: 13px;
-  border: 1px solid #fff3;
-  font-size: clamp(12px, 1.5vw, 17px);
-  padding: 12px 0;
-}
-#tape div {
-  padding: 0 1.45em;
-}
-#tape div + div {
-  border-left: 1px solid #fff5;
-}
-#tape strong {
-  font: italic 950 1.56em Arial;
-  margin: 0 0.14em;
-  color: var(--a);
-}
-@media (max-width: 500px) {
-  #tape div {
-    padding: 0 0.96em;
+@keyframes courtHud {
+  from {
+    opacity: 0;
   }
-  .tag {
-    padding: 5px 9px;
-  }
-  .present .brand div {
-    display: block;
-    font-size: 16px;
-  }
-  .present .brand small {
-    letter-spacing: 2px;
+  to {
+    opacity: 1;
   }
 }
-@media (max-height: 500px) {
-  #tape {
-    padding: 6px 0;
-    bottom: 2vh;
-  }
-  .tag {
-    font-size: 11px;
-    padding: 4px 8px;
+body:not(.present) :is(header, #hint, #controls, #status) {
+  animation: courtHud 0.26s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not(.present) :is(header, #hint, #controls, #status) {
+    animation: none;
   }
 }

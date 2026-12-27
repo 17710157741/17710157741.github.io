@@ -7,10 +7,27 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover,user-scalable=no"
     />
     <title>高空单挑 · SKYHOOK</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=020" />
   </head>
   <body>
     <canvas id="view"></canvas>
+    <div id="opening" hidden>
+      <div id="comparison">
+        <div id="heroHeight" class="tag">我方 <b>2.27</b> m</div>
+        <div id="rivalHeight" class="tag">电脑 <b>1.83</b> m</div>
+        <div id="tape">
+          <div>身高差 <strong>44</strong> cm</div>
+          <div>我的臂展 <strong>2.52</strong> m</div>
+        </div>
+      </div>
+      <button id="skip">
+        跳过
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+          <path d="M5 5L13 12 5 19M18 5V19" />
+        </svg>
+      </button>
+      <progress max="1" value="0"></progress>
+    </div>
     <header>
       <div class="brand">
         <svg viewBox="0 0 42 46" fill="none" stroke="currentColor" stroke-width="5">
@@ -51,12 +68,14 @@
         <h1>比赛暂停</h1>
         <p id="stat"></p>
         <div id="guide"></div>
-        <button id="resume">继续比赛</button><button id="restart">重新开局</button>
+        <button id="resume">继续比赛</button><button id="restart">重新开局</button
+        ><button id="replay">重看开场并重新开局</button>
       </article>
     </div>
     <script src="three.js"></script>
     <script src="court.js"></script>
-    <script src="players.js"></script>
-    <script src="game.js"></script>
+    <script src="players.js?v=020"></script>
+    <script src="intro.js?v=020"></script>
+    <script src="game.js?v=020"></script>
   </body>
 </html>

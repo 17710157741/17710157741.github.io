@@ -6,7 +6,11 @@ const skin = mat(0x99533a),
   trim = mat(0xffdda1),
   shoe = mat(0xf8f8e9);
 const playerSkin = mat(0xb36846),
-  sleeve = mat(0x0d2038);
+  sleeve = mat(0x111217),
+  silver = mat(0xbfc6ce),
+  ice = mat(0xfafaff);
+silver.metalness = 0.32;
+silver.roughness = 0.38;
 const ballMap = draw(1024, 512, (g, w, h) => {
   g.fillStyle = "#dd5412";
   g.fillRect(0, 0, w, h);
@@ -177,46 +181,130 @@ function pose(x, z, face, jump, stride, attack, lift, dribble, handSide) {
   cpuShadow.material.opacity = 1 - jump * 0.55;
   longShadow.material.opacity = 0.6;
 }
-const myHands = [];
-for (let s of [-1, 1]) {
-  let hand = group(camera),
-    arm = tube(camera, sleeve, 0.046, 0.072, 1),
-    band = tube(camera, teal, 0.049, 0.052, 1);
-  oval(hand, playerSkin, 0, 0.03, 0, 0.055, 0.084, 0.03);
-  oval(hand, playerSkin, -s * 0.028, 0.012, -0.008, 0.038, 0.06, 0.031);
-  for (let j = 0; j < 4; j++) {
-    const finger = group(hand, s * (j - 1.5) * 0.026, 0.082, 0);
-    finger.rotation.z = s * (1.55 - j) * 0.18;
-    const r = 0.014 - (j === 3 ? 0.002 : 0),
-      h = [0.09, 0.099, 0.088, 0.071][j];
-    oval(finger, playerSkin, 0, 0.022, -0.007, r, 0.039, r).rotation.x = -0.29;
-    oval(finger, playerSkin, 0, h * 0.72, -0.028, r * 0.93, h * 0.35, r * 0.95).rotation.x = -0.65;
+// Both cameras use the same metre-scale shoulder, elbow, wrist and finger rig.
+const upperLength = 0.414,
+  lowerLength = 0.382,
+  shoulderWidth = 0.49;
+const armCloth = draw(256, 512, (g, w, h) => {
+  g.fillStyle = "#191a1e";
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 12000; i++) {
+    g.fillStyle = rand() < 0.5 ? "#ffffff0e" : "#0000001e";
+    g.fillRect(rand() * w, rand() * h, 2, 4);
   }
-  oval(hand, playerSkin, -s * 0.064, 0.04, -0.03, 0.019, 0.062, 0.021).rotation.set(
-    -0.86,
-    0,
-    s * 0.77,
-  );
-  myHands.push({ s, hand, arm, band });
+  g.strokeStyle = "#36373d";
+  g.lineWidth = 3;
+  for (let x = 0; x < w; x += 64) {
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x + 13, 300);
+    g.lineTo(x + 12, h);
+    g.stroke();
+  }
+  for (let y of [195, 238, 281]) {
+    g.beginPath();
+    g.moveTo(0, y - 57);
+    g.lineTo(w / 2, y);
+    g.lineTo(w, y - 57);
+    g.lineWidth = y === 195 ? 12 : 5;
+    g.strokeStyle = y === 195 ? "#bdc1c9" : "#757a82";
+    g.stroke();
+  }
+});
+const lowerFabric = new T.MeshStandardMaterial({ map: armCloth, roughness: 0.65 });
+function createArms(parent) {
+  const arms = [];
+  for (let s of [-1, 1]) {
+    const root = group(parent),
+      hand = group(root);
+    const upper = tube(root, playerSkin, 0.054, 0.074, 1),
+      elbow = oval(root, sleeve, 0, 0, 0, 0.056, 0.056, 0.056);
+    const arm = tube(root, lowerFabric, 0.039, 0.056, 1, 0, 0, 0, 24),
+      band = tube(root, silver, 0.042, 0.044, 1),
+      stripe = tube(root, ice, 0.041, 0.042, 1);
+    const cuff = tube(root, sleeve, 0.056, 0.061, 1);
+    const wristCap = oval(root, playerSkin, 0, 0, 0, 0.039, 0.036, 0.038);
+    const fingers = [];
+    oval(hand, playerSkin, 0, 0.03, 0, 0.055, 0.084, 0.03);
+    oval(hand, playerSkin, -s * 0.028, 0.012, -0.008, 0.038, 0.06, 0.031);
+    for (let j = 0; j < 4; j++) {
+      const finger = group(hand, s * (j - 1.5) * 0.026, 0.082, 0);
+      fingers.push(finger);
+      finger.rotation.z = s * (1.55 - j) * 0.18;
+      const r = 0.014 - (j === 3 ? 0.002 : 0),
+        h = [0.09, 0.099, 0.088, 0.071][j];
+      oval(finger, playerSkin, 0, 0.022, -0.007, r, 0.039, r).rotation.x = -0.29;
+      oval(finger, playerSkin, 0, h * 0.72, -0.028, r * 0.93, h * 0.35, r * 0.95).rotation.x =
+        -0.65;
+    }
+    oval(hand, playerSkin, -s * 0.064, 0.04, -0.03, 0.019, 0.062, 0.021).rotation.set(
+      -0.86,
+      0,
+      s * 0.77,
+    );
+    arms.push({ root, s, hand, upper, arm, band, stripe, cuff, elbow, wristCap, fingers });
+  }
+  return arms;
 }
-function hands(center, grip, action, side, guard) {
+const myHands = createArms(camera);
+function solveArm(rig, shoulder, pole, grasp) {
+  const { hand, arm, band, stripe, upper, elbow, cuff, wristCap, fingers } = rig;
+  const wrist = V(0, -0.045, 0).applyEuler(hand.rotation).add(hand.position);
+  let dir = wrist.clone().sub(shoulder);
+  let reach = clamp(dir.length(), 0.082, upperLength + lowerLength - 0.0001);
+  dir.normalize();
+  let adjacent = (upperLength ** 2 - lowerLength ** 2 + reach ** 2) / (2 * reach);
+  const height = Math.sqrt(Math.max(0, upperLength ** 2 - adjacent ** 2));
+  pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+  const bend = elbow.position
+    .copy(shoulder)
+    .addScaledVector(dir, adjacent)
+    .addScaledVector(pole, height);
+  const end = shoulder.clone().addScaledVector(dir, reach);
+  hand.position.add(end.clone().sub(wrist));
+  wristCap.position.copy(end);
+  link(upper, shoulder, bend);
+  link(cuff, shoulder.clone().lerp(bend, 0.68), bend);
+  link(arm, bend, end);
+  const along = (u) => bend.clone().lerp(end, u);
+  link(band, along(0.782), along(0.866));
+  link(stripe, along(0.897), along(0.925));
+  for (let i = 0; i < 4; i++) fingers[i].rotation.x = 0.15 - grasp * 0.4;
+}
+function hands(center, grip, action, side, guard, contact = null, w = 0, dribble = 0, follow = 0) {
   const f = Math.tan((camera.fov * PI) / 360),
-    rx = Math.min(0.497, f * camera.aspect * 0.4);
-  for (let { s, hand, arm, band } of myHands) {
-    let on = s === side;
-    let free = V(s * rx * (1.18 - 0.8 * action), (-0.94 + 1.27 * action) * f * 0.54, -0.54);
-    let base = V(s * rx, (-0.74 + 0.88 * action) * f * 0.62, -0.62);
-    const hold = center.clone().add(V(s * 0.095, on ? -0.085 : -0.036, 0.068));
-    if (!guard) {
-      base.lerp(hold, on ? grip : grip * action);
-      base.y = Math.max(base.y, -0.92 * f * 0.67);
-    } else base.copy(free);
+    span = clamp(f * camera.aspect * 0.53, 0.21, 0.418);
+  for (let rig of myHands) {
+    const { s, hand } = rig;
+    const on = s === side;
+    const shoulder = V((s * shoulderWidth) / 2, -0.282, -0.045);
+    const free = V(s * span, -0.48 * f * 0.72, -0.773);
+    const target = V(s * 0.14, 0.16 * f, -0.803);
+    const base = free.lerp(target, action);
+    if (follow > 0) base.lerp(V(s * (on ? 0.152 : 0.246), 0.216 * f, -0.852), follow);
+    if (guard) {
+      base.x *= 1.08;
+      if (contact && w > 0) {
+        const point = contact.clone().multiplyScalar(0.815 / -contact.z);
+        point.x += s * 0.077;
+        point.y -= 0.036;
+        base.lerp(point, w);
+      }
+    } else {
+      const hold = center.clone().add(V(s * 0.095, on ? -0.074 : -0.026, 0.061));
+      hold.y = Math.max(hold.y, -0.61 * f);
+      if (dribble > 0 && on) hold.y += clamp(dribble * 8) * 0.111;
+      base.lerp(hold, on ? grip : grip * clamp(action * 1.52));
+    }
     hand.position.copy(base);
-    hand.rotation.set(-0.29 - 0.5 * action, -s * (0.55 + grip * 0.42), s * (on ? 0.09 : 0.27));
-    if (guard) hand.rotation.set(-0.21, -s * 0.22, s * 0.16);
-    let wrist = V(0, -0.032, 0).applyEuler(hand.rotation).add(base);
-    let origin = V(s * (0.21 + rx * 0.36), -0.39, -0.07);
-    link(arm, origin, wrist);
-    link(band, origin.clone().lerp(wrist, 0.79), origin.clone().lerp(wrist, 0.89));
+    let palmTurn = grip * (on ? 1 : action);
+    hand.rotation.set(
+      -0.27 - 0.44 * action - 0.86 * clamp(dribble * 4) * (on ? 1 : 0),
+      -s * (0.28 + palmTurn * 0.73),
+      s * (on ? 0.12 : 0.29),
+    );
+    if (follow > 0) hand.rotation.x -= follow * (on ? 1.52 : 0.48);
+    if (guard) hand.rotation.set(-0.23, -s * 0.29, s * 0.13);
+    solveArm(rig, shoulder, V(s * 0.83, -1, 0.27), palmTurn);
   }
 }

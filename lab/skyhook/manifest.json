@@ -1,1 +1,1 @@
-{"schema_version":1,"game_id":"skyhook","content_version":"0.1.0","min_client_version":"0.1.0","rollout":"production","files":{"cover.webp":{"path":"cover.webp","kind":"image","bytes":156374,"sha256":"538dc8377b1d91f936d54361b3ff83aaf5cd9d74697e95c1d1c93afc65a9a2f6"}}}
+{"schema_version":1,"game_id":"skyhook","content_version":"0.2.0","min_client_version":"0.2.0","rollout":"production","files":{"cover.webp":{"path":"cover.webp","kind":"image","bytes":135888,"sha256":"9ff97e7c1187c8d8cabc85a42bec76b1db99d74dc9d243bd85c5751306895bc0"}}}

@@ -393,6 +393,14 @@ surface.onpointerup =
 addEventListener("keydown", (e) => {
   if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
   if (e.repeat) return;
+  if (intro) {
+    if (["Space", "Enter", "Escape", "KeyW", "KeyS", "KeyD", "KeyA"].includes(e.code)) {
+      wake();
+      endIntro();
+      e.preventDefault();
+    }
+    return;
+  }
   if (e.code === "KeyP" || e.code === "Escape") {
     if (!paused) pause();
     else if (mode !== "end") ui.resume.click();
@@ -656,7 +664,7 @@ function view(dt) {
   let diff = !offense && mode === "flight" ? 0 : targetYaw - oldYaw;
   oldYaw += Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-13 * dt));
   const pos = camera.position;
-  pos.set(me.x, 2.12 + slam * 0.99 + leap + jump() * 0.62 + Math.sin(step) * 0.025 * glide, me.z);
+  pos.set(me.x, EYE + slam * 0.99 + leap + jump() * 0.62 + Math.sin(step) * 0.025 * glide, me.z);
   let pitch = offense
     ? Math.atan2(2.07 - pos.y, Math.max(dist(me), 2.6)) - 0.054
     : Math.atan2(1.59 - pos.y, dist(me, bot));
@@ -713,26 +721,27 @@ function view(dt) {
   let own = offense && (mode === "play" || mode === "release" || mode === "dunk");
   let cpuOwn = !offense && (mode === "play" || mode === "wind" || (mode === "result" && !shot));
   const f = Math.tan((camera.fov * PI) / 360),
-    edge = Math.min(0.23, f * camera.aspect * 0.292);
-  let dribble =
+    edge = Math.min(0.283, f * camera.aspect * 0.364);
+  const dribble =
     active && mode === "play" && !held() ? Math.pow(1 - Math.abs(Math.sin(time * 5.36)), 1.24) : 0;
-  let center = V(edge * side, -0.473 * f * 0.66 - 0.012 - 0.018 * wave, -0.66);
+  let center = V(edge * side, -0.416 * f * 0.801 - 0.012 - 0.018 * wave, -0.801);
   if (Math.abs(pitchOffset) + Math.abs(yawOffset) > 0.005) {
     center
       .applyEuler(new T.Euler(pitch, oldYaw, roll, "YXZ"))
       .applyQuaternion(camera.quaternion.clone().invert());
   }
-  const floorY = (0.12 - pos.y - 0.66 * Math.sin(pitch)) / Math.cos(pitch);
+  const floorY = (0.12 - pos.y - 0.801 * Math.sin(pitch)) / Math.cos(pitch);
   center.y = mix(center.y, floorY, dribble);
   let gather = mode === "release" ? 0.67 + 0.33 * release : lift;
-  center.lerp(V(0.069 * side, 0.098 * f, -0.64), gather);
+  center.lerp(V(0.079 * side, 0.146 * f, -0.683), gather);
+  if (mode === "release") center.lerp(V(0.045 * side, 0.193 * f, -0.817), release);
   let power = offense ? gather : Math.max(jump(), reach * 2.79);
   if (own) {
     if (ball.parent !== camera) camera.add(ball);
     if (mode === "dunk") {
       const loc = camera.worldToLocal(V(0, 3.54 - clamp((phase - 0.39) / 0.12) * 0.49, 0));
       center
-        .lerp(V(0.094 * side, 0.16, -0.54), clamp(phase / 0.23))
+        .lerp(V(0.094 * side, 0.16, -0.76), clamp(phase / 0.23))
         .lerp(loc, clamp((phase - 0.19) / 0.29));
       power = clamp(phase / 0.3);
     }
@@ -746,27 +755,29 @@ function view(dt) {
     ball.position.applyAxisAngle(axis, face).add(cpu.position);
     ball.rotation.x = time * 3;
   } else if (ball.parent !== scene) scene.attach(ball);
-  hands(center, own ? 1 : 0, power, side, !offense);
-  if (shot?.snatch) {
-    const loc = camera.worldToLocal(ball.position.clone());
-    hands(loc, 1, 1, 1, false);
-  }
+  let contact = null,
+    weight = 0;
   if (!offense && (mode === "wind" || shot?.blocked) && swat > 0) {
-    const contact = camera.worldToLocal(ball.position.clone());
-    let w = clamp((0.9 - swat) * 6) * clamp(swat * 5);
-    if (shot?.blocked) w *= clamp(1 - phase * 8);
-    if (contact.z < -0.35)
-      for (let { s, hand, arm, band } of myHands) {
-        let target = contact.clone().multiplyScalar(0.69 / -contact.z);
-        target.x += s * 0.086;
-        target.y -= 0.036;
-        hand.position.lerp(target, w);
-        let wrist = V(0, -0.038, 0).applyEuler(hand.rotation).add(hand.position);
-        let origin = V(s * 0.31, -0.39, -0.07);
-        link(arm, origin, wrist);
-        link(band, origin.clone().lerp(wrist, 0.79), origin.clone().lerp(wrist, 0.89));
-      }
+    const target = camera.worldToLocal(ball.position.clone());
+    if (target.z < -0.35) {
+      contact = target;
+      weight = clamp((0.9 - swat) * 6) * clamp(swat * 5);
+      if (shot?.blocked) weight *= clamp(1 - phase * 8);
+    }
   }
+  if (shot?.snatch) hands(camera.worldToLocal(ball.position.clone()), 1, 1, 1, false);
+  else
+    hands(
+      center,
+      own ? 1 : 0,
+      power,
+      side,
+      !offense,
+      contact,
+      weight,
+      dribble,
+      mode === "flight" && offense ? curve(release) : 0,
+    );
   ballShadow.visible = !own;
   if (!own) {
     ballShadow.position.set(ball.position.x, 0.012, ball.position.z);
@@ -841,7 +852,7 @@ function hud() {
         : "看准举球时机，起跳封盖",
   );
 }
-reset();
+beginIntro();
 let last = 0;
 function frame(ms) {
   const impact =
@@ -850,7 +861,11 @@ function frame(ms) {
     (mode === "result" && phase < 0.13 && (shot?.blocked || (shot?.end && !shot?.v)));
   const dt = (last ? Math.min(0.09, (ms - last) / 1000) : 0.016) * (impact ? 0.44 : 1);
   last = ms;
-  if (!paused) {
+  if (intro) {
+    introStart ??= ms;
+    openingView((ms - introStart) / 1000);
+    renderer.render(scene, camera);
+  } else if (!paused) {
     resolve(dt);
     view(dt);
     hud();

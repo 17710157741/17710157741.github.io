@@ -145,16 +145,19 @@ function iconCards() {
     btn.className = "card";
     btn.innerHTML = '<img alt=""><small>' + P[i].cost + "</small><b>" + P[i].name + "</b>";
     btn.querySelector("img").src = render.domElement.toDataURL();
-    btn.onclick = () => choose(i);
+    btn.querySelector("img").draggable = false;
     $("cards").append(btn);
     buttons.push(btn);
     display.remove(a.root);
+    bindPlantCard(btn, i, a.root);
   }
 }
 function resize() {
   let w = innerWidth,
     h = innerHeight;
+  cancelDrag();
   cam.aspect = w / h;
+  resizePlantView();
   render.setPixelRatio(Math.min(1.7, devicePixelRatio, Math.sqrt(1500000 / w / h)));
   render.setSize(w, h, false);
   cam.updateProjectionMatrix();
@@ -303,6 +306,7 @@ function spawn(type, lane, z = -14) {
   return e;
 }
 function clean() {
+  cancelDrag();
   changeView(false);
   viewBlend = 0;
   backStep = 0;
@@ -394,7 +398,7 @@ function start(isBoss = false) {
   } else {
     place(beds[4], 1, true);
     place(beds[5], 0, true);
-    msg("点守院人切视角 · 选植物后点花圃", 7);
+    msg("拖植物到花圃 · 点守院人切视角", 7);
   }
   hud();
   syncWave();
@@ -857,6 +861,10 @@ function fireAt(x, y, auto = false) {
   return true;
 }
 function choose(i) {
+  if (cardDrag) {
+    cancelDrag();
+    return;
+  }
   if (paused || mode !== "game" || giant?.dead) return;
   wake();
   unfocus();
@@ -864,7 +872,7 @@ function choose(i) {
   selected = selected === i ? -1 : i;
   if (selected >= 0 && dew < P[i].cost) {
     selected = -1;
-    msg("露水不足，等铃兰产露或击退敌人");
+    msg("还差 " + Math.ceil(P[i].cost - dew) + " 滴露水");
   } else if (selected >= 0) msg(P[i].tip, 4);
   else msg("");
   hud();
@@ -908,9 +916,9 @@ function manage(b) {
   };
   $("dismiss").onclick = unfocus;
 }
-function bedAt(x, y) {
+function bedAt(x, y, camera = cam) {
   ndc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
-  ray.setFromCamera(ndc, cam);
+  ray.setFromCamera(ndc, camera);
   const p = ray.ray.intersectPlane(plane, V());
   return p && beds.find((b) => Math.abs(p.x - b.x) <= 1.1 && Math.abs(p.z - b.z) <= 1);
 }
@@ -927,13 +935,7 @@ function tapField(x, y) {
       manage(b);
       return;
     }
-    if (dew >= P[selected].cost) {
-      let i = selected;
-      selected = -1;
-      place(b, i);
-      msg(P[i].name + " 已种下", 1);
-      hud();
-    }
+    plantSelected(b);
     return;
   }
   if (focus) {
@@ -965,7 +967,7 @@ function tick(dt) {
   if ((msgTime -= dt) <= 0) $("message").textContent = "";
   if ((alertTime -= dt) <= 0) $("alert").textContent = "";
   if (held !== null && selected < 0 && !focus) fireAt(aimX, aimY);
-  if (keys.Space) fireAt(0, 0, true);
+  if (keys.Space && !cardDrag) fireAt(0, 0, true);
   let dir = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   goal = Math.max(-2.14, Math.min(2.14, goal + dir * dt * 4));
   heroPos = mix(heroPos, goal, sat(dt * 5));
@@ -1002,24 +1004,23 @@ function paintFrame(dt) {
     t = tickTime;
   const planting = selected >= 0,
     cinema = giant && giant.intro > 0 && !menuMode ? Math.sin((giant.intro / 3.3) * pi) : 0;
-  raised = mix(raised, planting ? 1 : 0, 1 - Math.exp(-dt * 9));
+  const blendSpeed = cardDrag ? 22 : 9;
+  raised = mix(raised, planting ? 1 : 0, 1 - Math.exp(-dt * blendSpeed));
   const homeX = heroPos * 0.21;
   let width = Math.min(1, cam.aspect / 0.9);
-  cam.fov = mix(narrow ? 76 : Math.max(47, 60 - 5 * cam.aspect), narrow ? 66 : 49, raised);
+  cam.fov = mix(narrow ? 76 : Math.max(47, 60 - 5 * cam.aspect), plantingCam.fov, raised);
   cam.updateProjectionMatrix();
   const z = narrow
     ? Math.max(12.54, 3.12 + 4.03 / (cam.aspect * Math.tan((cam.fov * pi) / 360)))
     : 13.34;
   const close = giant && !menuMode ? sat((giant.root.position.z + 10) / 14) : 0;
-  const high = narrow
-    ? Math.max(13.2, 4.91 / (cam.aspect * Math.tan((cam.fov * pi) / 360)))
-    : 11.82;
-  const sh = menuMode ? 0 : shock;
+  const high = plantingCam.position.y;
+  const sh = menuMode || planting ? 0 : shock;
   cam.position.set(
     mix(homeX, 0, raised) + sh * (rand() - 0.5),
     mix((narrow ? 4.91 : 4.02) + 0.031 * Math.sin(t * 1.7) - cinema * 1.41, high, raised) +
       sh * (rand() - 0.5),
-    mix(z, 8.94, raised),
+    mix(z, plantingCam.position.z, raised),
   );
   cam.lookAt(
     mix(menuMode ? Math.sin(t * 0.23) * 0.38 : 0, 0, raised),
@@ -1035,7 +1036,7 @@ function paintFrame(dt) {
   hero.position.set(heroPos, 0.34, narrow ? Math.max(8.3, z - 5.3) : 7.73);
   hero.scale.setScalar(narrow ? 1.18 : 1);
   hero.rotation.y = -heroPos * 0.094;
-  viewBlend = mix(viewBlend, firstPerson && !planting ? 1 : 0, 1 - Math.exp(-dt * 9));
+  viewBlend = mix(viewBlend, firstPerson && !planting ? 1 : 0, 1 - Math.exp(-dt * blendSpeed));
   if (viewBlend > 0.001) {
     const ease = viewBlend * viewBlend * (3 - 2 * viewBlend);
     const eyePos = hero.position
@@ -1077,6 +1078,7 @@ function paintFrame(dt) {
     pulse.scale.setScalar(0.3 + (1.13 - bloomTime) * 18);
     pulse.material.opacity = bloomTime;
   }
+  updatePreview();
   for (let b of beds) {
     b.plot.visible = planting || b.danger;
     b.border.visible = planting && !b.plant;
@@ -1087,6 +1089,10 @@ function paintFrame(dt) {
         : b.plant
           ? 0.08
           : 0.29 + Math.sin(t * 5) * 0.064;
+    }
+    if (cardDrag?.bed === b) {
+      b.plot.material.color.setHex(b.plant ? 0xff4034 : b.danger ? 0xff6913 : 0x64ff83);
+      b.plot.material.opacity = 0.55;
     }
     const p = b.plant;
     if (!p) continue;
@@ -1115,6 +1121,7 @@ function paintFrame(dt) {
   drawWeapon(t);
 }
 function modal(html) {
+  cancelDrag();
   paused = true;
   held = null;
   keys = {};
@@ -1129,7 +1136,7 @@ function help() {
   modal(
     "<h2>" +
       (mode === "menu" ? "守院手册" : "休息一下") +
-      '</h2><p>用露水种植物，守住门前四列花圃。露水随时间补充，露铃兰能加快积累。点已种下的植物可以浇水或回收。</p><p>点击守院人或按 V 切换视角。按住敌人连射，点空地左右移动。击退敌人、拦截飞石各获 1 点熟练度，巨灵每损失四分之一生命再获 2 点。累计 6 / 18 点解锁藤木弓 / 萤火连弩。点左上角武器名切换。</p><p>巨兽出现后，瞄准胸口，点飞石拦截。右下森潮充满后，点击缠住敌人并修复家园。</p><p>键盘 1–4 选种，A / D 移动，空格自动射击最近的敌人，E 释放森潮。</p><button id="back" class="gold">' +
+      '</h2><p>拖动底部植物到花圃，绿框内松手种植，拖回卡栏取消。也可以点选植物再点花圃。露水随时间补充，露铃兰能加快积累。点已种下的植物可以浇水或回收。</p><p>点击守院人或按 V 切换视角。按住敌人连射，点空地左右移动。击退敌人、拦截飞石各获 1 点熟练度，巨灵每损失四分之一生命再获 2 点。累计 6 / 18 点解锁藤木弓 / 萤火连弩。点左上角武器名切换。</p><p>巨兽出现后，瞄准胸口，点飞石拦截。右下森潮充满后，点击缠住敌人并修复家园。</p><p>键盘 1–4 选种，A / D 移动，空格自动射击最近的敌人，E 释放森潮。</p><button id="back" class="gold">' +
       (mode === "menu" ? "知道了" : "继续守家") +
       "</button>" +
       (mode !== "menu" ? '<button id="home">返回门廊</button>' : ""),
@@ -1194,7 +1201,7 @@ $("sound").onclick = () => {
 $("cancel").onclick = () => choose(selected);
 $("ult").onclick = bloom;
 $("view").onpointerdown = (e) => {
-  if (paused || e.button !== 0) return;
+  if (paused || cardDrag || e.button !== 0) return;
   if (
     (mode === "menu" || mode === "game") &&
     selected < 0 &&
@@ -1246,6 +1253,7 @@ addEventListener("keydown", (e) => {
 });
 addEventListener("keyup", (e) => (keys[e.code] = false));
 addEventListener("blur", () => {
+  cancelDrag();
   held = null;
   keys = {};
 });

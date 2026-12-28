@@ -711,3 +711,69 @@ p {
     left: 56%;
   }
 }
+
+.card {
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.card img {
+  -webkit-user-drag: none;
+}
+.card.low {
+  cursor: default;
+}
+#game.dragging .card.sel {
+  cursor: grabbing;
+}
+#game.dragging :is(#message, #cancel) {
+  display: none;
+}
+#game.dragging #dock .card:not(.sel) {
+  opacity: 0.72;
+}
+#dragHint {
+  position: absolute;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  z-index: 4;
+  transform: translate(-50%, -100%);
+  padding: 4px 11px 4px 4px;
+  color: #fff9db;
+  font-size: 13px;
+  border: 1.5px solid var(--hint, #ffd88b);
+  border-radius: 28px;
+  white-space: nowrap;
+  background: #102f29f5;
+  box-shadow: 0 3px 12px #081b1fa6;
+  pointer-events: none;
+}
+#dragHint img {
+  width: 32px;
+  height: 32px;
+  border-radius: 100%;
+  background: #ffffff20;
+}
+#dragHint[data-state="ready"] {
+  --hint: #9ffb9f;
+  color: #d5ffc0;
+}
+#dragHint[data-state="blocked"] {
+  --hint: #ffac82;
+  background: #54271efa;
+  color: #ffe9cd;
+}
+#dragHint[data-state="danger"] {
+  --hint: #ffb151;
+  background: #593109fa;
+}
+@media (max-height: 500px) {
+  #dragHint {
+    font-size: 12px;
+    padding: 3px 9px 3px 3px;
+  }
+  #dragHint img {
+    height: 24px;
+    width: 24px;
+  }
+}

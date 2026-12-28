@@ -19,16 +19,20 @@ function clouds(g, w, h) {
     d = im.data;
   for (let y = 0, k = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      let v = sat(y / (h * 0.5)),
-        a = (x * 16) / w,
-        b = 5 / (1.18 - v),
-        r = 0;
-      for (let f = 1; f <= 32; f *= 2) r += noise2(f * a, f * b) / f;
-      let m = sat((r - 1.024) * 2.7) * sat((1 - v) * 9),
-        haze = v ** 3;
-      d[k++] = 15 + 238 * haze + m * (186 - 172 * haze);
-      d[k++] = 82 + 151 * haze + m * (142 - 133 * haze);
-      d[k++] = 143 + 65 * haze + m * (90 - 84 * haze);
+      const angle = (tau * x) / w,
+        alt = Math.max(0, pi * (0.5 - y / h));
+      const height = Math.sin(alt),
+        radius = (3.9 * Math.cos(alt)) / (0.16 + height);
+      const a = 32 + Math.cos(angle) * radius,
+        b = 32 + Math.sin(angle) * radius;
+      let r = 0;
+      if (y < h / 2) for (let f = 1; f <= 32; f *= 2) r += noise2(f * a, f * b) / f;
+      let m = sat((r - 0.926) * 2.52) * sat(height * 6),
+        haze = (1 - height) ** 3;
+      const sun = Math.pow(sat(0.8 * Math.cos(angle - 5.8) * Math.cos(alt) + 0.6 * height), 18);
+      d[k++] = 51 + 160 * haze + m * (185 - 165 * haze) + sun * 104;
+      d[k++] = 105 + 122 * haze + m * (135 - 119 * haze) + sun * 86;
+      d[k++] = 158 + 79 * haze + m * (84 - 77 * haze) + sun * 59;
       d[k++] = 255;
     }
   g.putImageData(im, 0, 0);
@@ -40,12 +44,12 @@ function sprays(lighter) {
         r = Math.pow(rand(), 0.62) * 117,
         x = 128 + Math.sin(a) * r,
         y = 128 + Math.cos(a) * r;
-      let t = rand() + 0.005 * (130 - y),
-        l = 7 + rand() * 9;
+      let t = rand() + 0.004 * (130 - y),
+        l = 3.2 + rand() * 7.8;
       g.fillStyle =
         "hsl(" +
-        (lighter ? 78 + 12 * rand() : 103 + 25 * rand()) +
-        " 46% " +
+        (lighter ? 80 + 17 * rand() : 100 + 24 * rand()) +
+        " 38% " +
         Math.floor((lighter ? 36 : 24) + 21 * t) +
         "%)";
       g.beginPath();
@@ -112,6 +116,9 @@ function grove(field) {
         );
         m.rotation.set(-0.37, a, 0.31 * rand(), "YXZ");
       }
+      s.y *= 0.57;
+      s.x *= 0.8;
+      s.z *= 0.8;
     }
     if (o.geometry === rock && o.scale.x < 2 && o.position.y > 0.3) {
       const p = o.position,
@@ -133,6 +140,26 @@ function grove(field) {
         );
         m.rotation.set(-0.36, a, rand() * 0.88, "YXZ");
       }
+      s.multiplyScalar(0.71);
+    }
+  }
+  // 林下灌木遮住地平线，留出院子中央的进攻通道。
+  for (let side of [-1, 1]) {
+    for (let n = 0; n < 58; n++) {
+      const x = side * (11 + rand() * 5),
+        z = 5 - n * 0.55;
+      const m = mesh(
+        field,
+        square,
+        canopy[n % 2],
+        x,
+        0.8 + rand(),
+        z,
+        5 + rand() * 4,
+        5 + rand() * 5,
+        1,
+      );
+      m.rotation.y = -side * (0.4 + rand() * 0.84);
     }
   }
   const far = group(field);

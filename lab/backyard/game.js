@@ -161,11 +161,11 @@ function resize() {
 }
 function season(i) {
   sky.material.color.setHex(sunsets[i]);
-  scene.fog.color.setHex([0xffedc2, 0xf5ae7f, 0x607fa1][i]);
+  scene.fog.color.setHex([0xc4d8df, 0xf5b18f, 0x607fa1][i]);
   scene.background.copy(scene.fog.color);
   light.color.setHex([0xfff0c1, 0xffbc74, 0x9ec1ff][i]);
-  light.intensity = [2.6, 2.4, 1.52][i];
-  hemi.intensity = [1.57, 1.3, 1][i];
+  light.intensity = [3.05, 2.7, 1.65][i];
+  hemi.intensity = [1.28, 1.18, 1][i];
   hemi.color.setHex([0xd8efff, 0xf9d9c9, 0x8e9def][i]);
   lamps.forEach((o) => (o.material.opacity = i === 2 ? 1 : 0.56));
 }
@@ -1096,7 +1096,7 @@ function paintFrame(dt) {
   }
   motes.forEach((m, i) => {
     m.position.y = 1.6 + Math.sin(i * 45 + t * 0.46) * 1.41;
-    m.scale.setScalar(0.017 * (1 + Math.sin(t * 1.52 + i)));
+    m.scale.setScalar((state.level === 2 ? 0.017 : 0.008) * (1 + Math.sin(t * 1.52 + i)));
   });
   for (let e of enemies) {
     let giantMode = e === giant;
@@ -1110,8 +1110,9 @@ function paintFrame(dt) {
     );
   }
   $("damage").style.opacity = red;
+  windTime.value = t;
   render.render(scene, cam);
-  drawHands(t);
+  drawWeapon(t);
 }
 function modal(html) {
   paused = true;

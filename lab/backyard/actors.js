@@ -1,13 +1,31 @@
 "use strict";
 // Bake rigid parts once per archetype, preserving separate joints for posing.
 const skins = new Map(),
-  paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.79 });
+  paint = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.79,
+    ...surfaces.hide,
+    bumpScale: 0.006,
+  }),
+  barkArmor = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.89,
+    ...surfaces.rind,
+    bumpScale: 0.018,
+  }),
+  flowerSkin = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.66,
+    ...surfaces.veins,
+    bumpScale: 0.0026,
+  });
 function part(key, parent, make) {
   if (!skins.has(key)) {
     let p = group(null),
       pos = [],
       nor = [],
       col = [],
+      uv = [],
       v = V(),
       m = new T.Matrix3();
     make(p);
@@ -31,6 +49,9 @@ function part(key, parent, make) {
           0.24 * noise2(Math.abs(px + 3) * 18, Math.abs(py + 3) * 28) +
           0.16 * Math.max(0, nor[nor.length - 2]);
         col.push(c.r * factor, c.g * factor, c.b * factor);
+        if (g === leafGeo) uv.push(a.uv.getX(j), a.uv.getY(j));
+        else if (key.startsWith("plant")) uv.push(0.22 + px * 0.43, 0.24 + py * 0.26);
+        else uv.push(px * 1.6 + pz * 0.88, py * 1.56 + pz * 0.32);
       }
     });
     const geo = new T.BufferGeometry();
@@ -40,9 +61,14 @@ function part(key, parent, make) {
       ["color", col],
     ])
       geo.setAttribute(name, new T.Float32BufferAttribute(array, 3));
+    geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     skins.set(key, geo);
   }
-  return mesh(parent, skins.get(key), paint);
+  return mesh(
+    parent,
+    skins.get(key),
+    key.startsWith("plant") ? flowerSkin : key === "gardener" || key === "dirt" ? paint : barkArmor,
+  );
 }
 const blossom = [0x6799ff, 0x4effef, 0x92be28, 0xff682a];
 function flora(id, parent) {
@@ -162,7 +188,7 @@ function monster(type) {
     body = group(root),
     giant = type === "giant",
     guard = type === "guard";
-  const skin = giant ? 0x604638 : type === "rush" ? 0x928553 : 0x718476;
+  const skin = giant ? 0x846048 : type === "rush" ? 0x9d8c65 : 0x78836c;
   const coat = giant ? 0x473b30 : guard ? 0x433e49 : type === "rush" ? 0x8e482c : 0x3c5960;
   const limbs = [];
   shadow(root, 0, 0, 1.85, 1.21);
@@ -170,11 +196,48 @@ function monster(type) {
     egg(p, coat, 0, 1.177, 0, 0.341, 0.49, 0.259);
     egg(p, 0x42322b, 0, 0.857, 0, 0.291, 0.176, 0.231);
     egg(p, skin, 0, 1.646, 0.175, 0.273, 0.303, 0.263);
-    egg(p, coal, 0, 1.563, 0.394, 0.153, 0.089, 0.056);
-    for (let j = 0; j < 5; j++) box(p, 0xd9c899, 0.048 * (j - 2), 1.602, 0.439, 0.032, 0.054, 0.03);
+    // 分裂的树皮面甲、颧骨与枯枝状下颌
+    mesh(p, rock, 0x443329, 0, 1.52, 0.316, 0.171, 0.143, 0.128);
     for (let s of [-1, 1]) {
-      egg(p, skin, s * 0.246, 1.644, 0.137, 0.085, 0.134, 0.066);
-      egg(p, coal, s * 0.105, 1.715, 0.4, 0.103, 0.08, 0.066).rotation.z = s * 0.21;
+      egg(p, coal, s * 0.105, 1.71, 0.398, 0.111, 0.063, 0.056).rotation.z = s * 0.32;
+      mesh(p, rock, skin, s * 0.162, 1.613, 0.352, 0.098, 0.123, 0.082).rotation.z = -s * 0.48;
+      bar(p, 0x60422d, V(0.006 * s, 1.732, 0.455), V(s * 0.236, 1.838, 0.318), 0.044);
+      for (let j = 0; j < 5; j++) {
+        const x = s * (0.018 + j * 0.037),
+          y = 1.681 - j * 0.018;
+        const tint = [0xa17849, 0x805733, 0x583f30, 0x705238, 0x93724f][j];
+        const z = 0.441 - j * 0.009;
+        bar(
+          p,
+          tint,
+          V(x, y, z),
+          V(x * 0.73, 1.44 + 0.025 * j + 0.031 * Math.sin(j * 12.33 + s), z + 0.025),
+          0.029,
+          point,
+        );
+        mesh(
+          p,
+          rock,
+          tint,
+          x * 1.16,
+          1.825 + 0.035 * Math.cos(j),
+          0.346 - j * 0.018,
+          0.047,
+          0.155,
+          0.066,
+        ).rotation.z = -s * 0.17;
+      }
+      for (let j = 0; j < 4; j++) {
+        const x = s * (0.216 + j * 0.019);
+        bar(
+          p,
+          0x5f482d,
+          V(s * 0.18, 1.62, 0.21 - j * 0.046),
+          V(x + 0.12 * s, 1.806 + 0.044 * j, 0.16 - j * 0.065),
+          0.046,
+          point,
+        );
+      }
       box(p, coat, s * 0.154, 1.08, 0.242, 0.11, 0.364, 0.051).rotation.z = s * 0.2;
       for (let j = 0; j < 4; j++)
         mesh(p, low, 0x3e3125, s * 0.06 * j, 1.877, 0.022, 0.126, 0.112, 0.171);
@@ -182,7 +245,20 @@ function monster(type) {
     if (!giant) {
       for (let i = 0; i < 7; i++)
         leaf(p, 0x968340, 0, 1.886, 0.012, i * 2.39, 0.39 + 0.1 * i, 0.251, 0.064);
-      box(p, 0xb39767, 0, 1.284, 0.247, 0.067, 0.395, 0.071).rotation.z = 0.34;
+      for (let j = 0; j < 9; j++) {
+        let a = j * 2.39,
+          y = 1.27 + 0.11 * Math.cos(a);
+        bar(
+          p,
+          0x685540,
+          V(0.29 * Math.sin(a), y + 0.136, 0.205 * Math.cos(a)),
+          V(0.31 * Math.sin(a + 0.35), y - 0.251, 0.26 * Math.cos(a + 0.35)),
+          0.069,
+          point,
+        );
+      }
+      for (let side of [-1, 1])
+        bar(p, 0x906645, V(0.18 * side, 1.84, 0.103), V(0.31 * side, 2.13, 0.052), 0.048, point);
     }
     if (guard || giant) {
       for (let s of [-1, 1]) {
@@ -287,7 +363,8 @@ function monster(type) {
     }
   });
   for (let s of [-1, 1]) {
-    egg(body, amber, s * 0.107, 1.708, 0.459, 0.067, 0.032, 0.029).rotation.z = s * 0.294;
+    egg(body, amber, s * 0.107, 1.705, 0.454, 0.061, 0.018, 0.019).rotation.z = s * 0.34;
+    glow(body, 0xff9634, s * 0.107, 1.705, 0.475, 0.19);
     let leg = group(root, s * 0.167, 0.81, 0),
       arm = group(body, s * 0.374, 1.365, 0);
     part(type + "leg", leg, (p) => {
@@ -338,6 +415,19 @@ function monster(type) {
     egg(body, fire, 0, 1.227, 0.296, 0.127, 0.148, 0.055);
     mesh(body, rock, amber, 0, 1.235, 0.342, 0.092, 0.102, 0.049);
     glow(body, 0xff761c, 0, 1.245, 0.424, 0.86);
+    for (let j = 0; j < 15; j++) {
+      const a = j * 2.4,
+        s = Math.sin(a),
+        c = Math.cos(a);
+      bar(
+        body,
+        fire,
+        V(s * 0.103, 1.233 + c * 0.108, 0.331),
+        V(s * 0.169, 1.233 + c * 0.198, 0.287),
+        0.008,
+        point,
+      );
+    }
   }
   return { root, body, limbs };
 }

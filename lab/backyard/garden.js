@@ -27,9 +27,10 @@ scene.fog = new T.FogExp2(0xf3ddad, 0.024);
 const light = new T.DirectionalLight("#fff0c1", 2.62),
   hemi = new T.HemisphereLight("#d8efff", "#a79676", 1.57);
 scene.add(light, hemi);
-light.position.set(-11, 18, -7);
+light.position.set(-14, 12, -9);
 light.castShadow = true;
-light.shadow.bias = -0.00023;
+light.shadow.bias = -0.00014;
+light.shadow.radius = 2;
 light.shadow.normalBias = 0.021;
 Object.assign(light.shadow.camera, {
   left: -17,
@@ -160,9 +161,10 @@ function batch(p) {
   p.clear();
 }
 const field = group(null),
-  pal = [0x658237, 0x879a3b, 0x446930, 0x849732, 0x416235, 0x77942e],
+  pal = [0x57743a, 0x829449, 0x365735, 0x657835, 0x254930, 0x6a873f],
   bark = 0x5d4029;
 initGrove();
+const surfaces = makeSurfaces();
 const skyTex = texture(2048, 1024, clouds);
 const sky = mesh(
   scene,
@@ -171,14 +173,14 @@ const sky = mesh(
 );
 sky.castShadow = false;
 const lawn = texture(1536, 1536, (g, w, h) => {
-  g.fillStyle = "#77933e";
+  g.fillStyle = "#647c3e";
   g.fillRect(0, 0, w, h);
   for (let i = 0; i < 18000; i++) {
     const x = rand() * w,
       y = rand() * h,
       r = rand() ** 3 * 77 + 4;
     let k = g.createRadialGradient(x, y, 0, x, y, r);
-    k.addColorStop(0, pick(["#eac85442", "#173e2064", "#61952d66", "#bbca4d4a"]));
+    k.addColorStop(0, pick(["#c7ae6340", "#1a381a8a", "#58862d55", "#a9bc6a42"]));
     k.addColorStop(1, "#64943700");
     g.fillStyle = k;
     g.fillRect(x - r, y - r, r * 2, r * 2);
@@ -191,20 +193,29 @@ const lawn = texture(1536, 1536, (g, w, h) => {
 const floor = mesh(scene, square, new T.MeshStandardMaterial({ map: lawn }), 0, 0, -6, 42, 42, 1);
 floor.rotation.x = -pi / 2;
 floor.castShadow = false;
-const woodTex = texture(512, 128, (g, w, h) => {
-  g.fillStyle = "#dbb784";
-  g.fillRect(0, 0, w, h);
-  for (let j = 0; j < 340; j++) {
-    g.fillStyle = pick(["#351c0a23", "#ffe6ab27", "#4f1b0c1c"]);
-    g.fillRect(rand() * w, rand() * h, rand() * 270 + 1, rand() * 2);
-  }
+const planks = relief(1024, 192, (u, v, n) => {
+  const t = v + 0.12 * noise2(4 * u, 3 * v) + 0.04 * Math.sin(13 * u + v * 5);
+  const knot = Math.hypot((u - 0.38) * 5, v - 0.6);
+  return (
+    174 +
+    46 * noise2(8 * u, 108 * t) +
+    18 * Math.sin(t * 152 + Math.exp(-knot * 6) * 70) +
+    41 * (n - 0.5) +
+    20 * noise2(34 * u, 43 * t) -
+    88 * Math.exp(-knot * 17)
+  );
 });
-function timber(color) {
-  return new T.MeshStandardMaterial({ map: woodTex, color });
+function timber(color, vertical = false) {
+  return new T.MeshStandardMaterial({
+    ...(vertical ? surfaces.grain : planks),
+    bumpScale: 0.036,
+    color,
+    roughness: 0.71,
+  });
 }
-const oak = timber(0xd69b69),
-  rail = timber(0xffedcc),
-  post = timber(0x91674f);
+const oak = timber(0xb89069),
+  rail = timber(0xe4cfb4, true),
+  post = timber(0x876144, true);
 const leafGeo = (() => {
   const pos = [],
     uv = [],
@@ -230,7 +241,9 @@ const leafGeo = (() => {
   // Mirrored faces carry their own normals.
   let a = g.toNonIndexed(),
     p = Array.from(a.attributes.position.array),
-    n = Array.from(a.attributes.normal.array);
+    n = Array.from(a.attributes.normal.array),
+    tex = Array.from(a.attributes.uv.array);
+  for (let i = tex.length - 2; i >= 0; i -= 2) tex.push(tex[i], tex[i + 1]);
   for (let i = p.length - 3; i >= 0; i -= 3) {
     p.push(p[i], p[i + 1], p[i + 2]);
     n.push(-n[i], -n[i + 1], -n[i + 2]);
@@ -238,6 +251,7 @@ const leafGeo = (() => {
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.Float32BufferAttribute(p, 3));
   geo.setAttribute("normal", new T.Float32BufferAttribute(n, 3));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(tex, 2));
   return geo;
 })();
 function leaf(p, c, x, y, z, a, lean, length, width) {
@@ -254,12 +268,17 @@ function tuft(p, x, z, s, flowers) {
         h = s * (0.88 + rand() * 0.45);
       let v = V(x + 0.24 * s * Math.sin(a), h, z + 0.24 * s * Math.cos(a));
       bar(p, 0x618439, V(x, 0, z), v, 0.011);
-      mesh(p, low, flowers, ...v.toArray(), s * 0.133, s * 0.165, s * 0.134);
+      const flower = group(p, ...v.toArray());
+      flower.rotation.set(0.58 + Math.sin(i) * 0.45, a, 0, "YXZ");
+      for (let j = 0; j < 7; j++) {
+        const angle = (j * tau) / 7;
+        const petal = mesh(flower, leafGeo, flowers, 0, 0, 0, s * 0.044, s * 0.146, s * 0.073);
+        petal.rotation.set(1.48, angle, 0, "YXZ");
+      }
+      mesh(flower, rock, 0xd99029, 0, 0.009, 0, s * 0.052, s * 0.038, s * 0.052);
     }
 }
 for (let s of [-1, 1]) {
-  for (let i = 0; i < 6; i++)
-    mesh(field, rock, 0x53785c, s * rand() * 32, 1, -34 - rand() * 12, 12, 8 + rand() * 7, 11);
   for (let j = 0; j < 45; j++) {
     let x = s * (2 + rand() * 30),
       z = -19 - rand() * 9,
@@ -331,12 +350,7 @@ for (let s of [-1, 1]) {
     ).rotation.y = (rand() - 0.5) * 0.167;
   }
 }
-for (let i = 0; i < 2800; i++) {
-  let x = rand() * 11 - 5.5,
-    z = rand() * 19 - 14;
-  mesh(field, point, pick(pal), x, 0.052, z, 0.018, 0.11 + rand() * 0.09, 0.019).rotation.z =
-    rand() - 0.5;
-}
+wildGrass();
 for (let x of [-5.55, 5.55]) {
   box(field, post, x, 2.24, -12, 0.29, 4.52, 0.29);
   box(field, oak, x, 4.54, -12, 0.46, 0.17, 0.46);
@@ -359,8 +373,18 @@ for (let i = 0; i < 22; i++) {
     ).rotation.z = pi;
 }
 // Porch and climbing roses
-for (let i = 0; i < 48; i++)
-  box(field, i % 3 ? oak : post, 0, 0.178, 5.95 + i * 0.296, 14, 0.32, 0.282);
+for (let i = 0; i < 48; i++) {
+  const z = 5.95 + i * 0.296;
+  const seam = 2.2 * Math.sin(i * 12.23);
+  for (const s of [-1, 1]) {
+    const len = 7 - seam * s;
+    box(field, oak, seam + (s * len) / 2, 0.178, z, len - 0.012, 0.32, 0.289).rotation.y =
+      s < 0 ? pi : 0;
+    for (const px of [seam + s * 0.094, s * 3.79])
+      for (const offset of [-0.085, 0.085])
+        mesh(field, rod, 0x443a32, px, 0.338, z + offset, 0.014, 0.003, 0.014);
+  }
+}
 const lamps = [],
   slats = [];
 for (let s of [-1, 1]) {
@@ -410,6 +434,26 @@ for (let s of [-1, 1]) {
     bar(field, 0x301f0e, V(x, y, 6.51), V(x, 6.44, 6.51), 0.019);
     egg(field, unlit(0xffda73), x, y, 6.51, 0.081, 0.132, 0.081);
   }
+}
+// 远景的两道山脊分别受空气透视影响
+for (let ridge = 0; ridge < 2; ridge++) {
+  const geo = new T.PlaneGeometry(112, 22, 224, 28),
+    pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      v = (pos.getY(i) + 11) / 22;
+    let h = 0;
+    for (let f = 1; f <= 32; f *= 2)
+      h += noise2(72 + f * (x + 55) * 0.046, 13 + f * v * 1.52 + ridge * 5) / f;
+    pos.setXYZ(i, x, -3 + v * (4 + 5 * ridge + 8.5 * h), -26 - ridge * 11 - v * 6 + h * 5);
+  }
+  geo.computeVertexNormals();
+  const hill = mesh(
+    scene,
+    geo,
+    new T.MeshStandardMaterial({ color: 0x516556, ...surfaces.rind, bumpScale: 0.21 }),
+  );
+  hill.castShadow = false;
 }
 grove(field);
 batch(field);

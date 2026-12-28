@@ -1,15 +1,68 @@
 "use strict";
-// 武器模型使用独立的近景相机，切换横竖屏时保持手部比例。
-const hands = new T.Scene(),
+// 近景只含武器。镜头和场景分开渲染，以免武器穿进门廊。
+const weaponScene = new T.Scene(),
   eye = new T.PerspectiveCamera(54, 1, 0.01, 4);
-const handLight = new T.DirectionalLight(0xffe6bc, 2.4);
-handLight.position.set(-3, 4, 1);
-hands.add(handLight, new T.HemisphereLight(0xfff5e1, 0x95684c, 1.8));
-const handRig = group(hands),
+const keyLight = new T.DirectionalLight(0xffe6bc, 2.55),
+  edgeLight = new T.DirectionalLight(0xffdda3, 2.2);
+keyLight.position.set(-3, 4, 1);
+edgeLight.position.set(1, 2, -2);
+weaponScene.add(keyLight, edgeLight, new T.HemisphereLight(0xcfdff4, 0x95684c, 1.3));
+const weaponRig = group(weaponScene),
   grip = group(rightArm, 0.09, -0.54, -0.245);
-const brass = new T.MeshStandardMaterial({ color: 0xe8a948, metalness: 0.28, roughness: 0.36 }),
+const brass = new T.MeshPhongMaterial({
+    ...surfaces.metal,
+    color: 0xe6b569,
+    specular: 0xffe1ae,
+    shininess: 27,
+    bumpScale: 0.0011,
+  }),
+  walnut = new T.MeshStandardMaterial({
+    ...surfaces.grain,
+    bumpScale: 0.0018,
+    color: 0xb4723f,
+    roughness: 0.48,
+  }),
+  leather = new T.MeshStandardMaterial({
+    ...surfaces.hide,
+    bumpScale: 0.0016,
+    color: 0x68422c,
+    roughness: 0.72,
+  }),
+  greenHide = new T.MeshStandardMaterial({
+    ...surfaces.hide,
+    bumpScale: 0.0013,
+    color: 0x254837,
+    roughness: 0.74,
+  }),
+  steel = new T.MeshPhongMaterial({
+    ...surfaces.metal,
+    color: 0x626461,
+    specular: 0xc2d5ee,
+    shininess: 45,
+    bumpScale: 0.0009,
+  }),
   ember = unlit(0x9dffdb),
   flightGold = unlit(0xffcb53);
+function limbShape(p, vertices, radii, material, ratio = 1) {
+  const path = new T.CatmullRomCurve3(vertices.map((v) => V(...v)));
+  const geo = new T.TubeGeometry(path, 30, 1, 16, false),
+    pos = geo.attributes.position;
+  for (let j = 0; j <= 30; j++) {
+    const t = j / 30,
+      center = path.getPointAt(t),
+      k = t * (radii.length - 1),
+      index = Math.min(radii.length - 2, Math.floor(k));
+    const radius = mix(radii[index], radii[index + 1], k - index);
+    for (let i = 0; i <= 16; i++) {
+      const n = j * 17 + i,
+        offset = V().fromBufferAttribute(pos, n).sub(center).multiplyScalar(radius);
+      offset.z *= ratio;
+      pos.setXYZ(n, center.x + offset.x, center.y + offset.y, center.z + offset.z);
+    }
+  }
+  geo.computeVertexNormals();
+  return mesh(p, geo, material);
+}
 const upAxis = V(0, 1, 0);
 function stretchString(m, a, b) {
   m.position.copy(a).lerp(b, 0.5);
@@ -20,16 +73,16 @@ function makeGear(parent, id, detail) {
   const g = group(parent),
     cord = [],
     loaded = group(g);
-  const wood = 0x8b4721,
-    wrap = 0x144841,
-    dark = 0x4c291e;
+  const wood = walnut,
+    wrap = greenHide,
+    dark = leather;
   const stick = (a, b, r, c = wood) => bar(g, c, V(...a), V(...b), r, rod);
   function string(x, y, z) {
     const a = V(x, y, z),
       m = mesh(
         g,
         rod,
-        id === 0 ? 0xffb636 : 0xffe3a8,
+        id === 0 ? 0xd79c4f : 0xede2c5,
         0,
         0,
         0,
@@ -39,26 +92,72 @@ function makeGear(parent, id, detail) {
       );
     cord.push({ a, m });
   }
-  stick([0, -0.165, 0], [0, -0.026, 0], 0.024, wrap);
-  for (const y of [-0.164, -0.045]) stick([0, y, 0], [0, y + 0.016, 0], 0.027, brass);
-  if (detail)
-    for (let y = -0.14; y < -0.05; y += 0.014)
-      stick([0, y, 0], [0, y + 0.005, 0], 0.0255, 0x287a61);
+  if (id !== 2 || !detail) {
+    const butt = detail ? -0.45 : -0.165;
+    stick([0, butt, 0], [0, -0.026, 0], 0.024, wrap);
+    for (const y of [butt, -0.045]) stick([0, y, 0], [0, y + 0.013, 0], 0.027, brass);
+    if (detail) {
+      for (let i = 0; i < 15; i++) {
+        const y = -0.05 - 0.019 * i;
+        stick([-0.001, y, 0], [0.001, y - 0.018, 0], 0.0255, i % 3 ? greenHide : leather);
+      }
+      for (let y of [-0.055, -0.142, -0.152, -0.248])
+        stick([0, y, 0], [0, y + 0.003, 0], 0.027, brass);
+    }
+  }
   if (id === 0) {
     stick([0, -0.05, 0], [0, 0.01, 0], 0.025);
     for (const s of [-1, 1]) {
-      stick([0, -0.014, 0], [s * 0.085, 0.054, 0], 0.023);
-      egg(g, wood, s * 0.085, 0.054, 0, 0.023);
-      stick([s * 0.085, 0.054, 0], [s * 0.104, 0.145, 0], 0.021);
+      limbShape(
+        g,
+        [
+          [0, -0.026, 0],
+          [s * 0.022, 0.002, 0],
+          [s * 0.073, 0.041, 0],
+          [s * 0.093, 0.079, 0],
+          [s * 0.104, 0.145, 0],
+        ],
+        [0.018, 0.025, 0.02, 0.017, 0.021],
+        wood,
+        0.87,
+      );
+      if (detail)
+        for (let k = 0; k < 4; k++) {
+          let a = V(s * (0.096 + k * 0.001), 0.091 + k * 0.005, 0);
+          bar(
+            g,
+            k % 2 ? leather : brass,
+            a,
+            a.clone().add(V(s * 0.001, 0.004, 0)),
+            0.019 + k * 0.0006,
+            rod,
+          );
+        }
       stick([s * 0.097, 0.112, 0], [s * 0.103, 0.138, 0], 0.024, wrap);
       stick([s * 0.102, 0.138, 0], [s * 0.104, 0.148, 0], 0.024, brass);
       egg(g, brass, s * 0.104, 0.148, 0, 0.021, 0.01, 0.021);
       string(s * 0.101, 0.128, 0.004);
     }
     egg(g, brass, 0, 0.001, 0.02, 0.018, 0.018, 0.008);
-    egg(g, wrap, 0, 0.001, 0.027, 0.011, 0.011, 0.005);
+    egg(g, steel, 0, 0.001, 0.027, 0.011, 0.011, 0.005);
+    box(g, brass, 0, 0.001, 0.032, 0.011, 0.002, 0.001).rotation.z = 0.51;
     egg(loaded, dark, 0, 0, 0.013, 0.043, 0.023, 0.009);
-    egg(loaded, 0xb5b7a3, 0, 0, -0.004, 0.022);
+    egg(loaded, steel, 0, 0, -0.004, 0.022);
+    if (detail)
+      for (const s of [-1, 1]) {
+        egg(loaded, brass, s * 0.03, 0, 0.019, 0.0046, 0.0046, 0.002);
+        for (let j = -2; j < 3; j++)
+          box(
+            loaded,
+            0xcead7a,
+            0.009 * j,
+            s * (0.015 - 0.00062 * j * j),
+            0.02 - 0.00028 * j * j,
+            0.005,
+            0.0015,
+            0.0014,
+          );
+      }
   } else {
     const cross = id === 2;
     for (const s of [-1, 1]) {
@@ -76,19 +175,49 @@ function makeGear(parent, id, detail) {
             [0, s * 0.36, 0.092],
             [0, s * 0.405, 0.075],
           ];
-      for (let j = 1; j < limb.length; j++) {
-        const a = limb[j - 1],
-          b = limb[j],
-          r = 0.022 - j * 0.003;
-        stick(a, b, r, cross ? wrap : wood);
-        egg(g, brass, ...b, r * 1.12);
-        if (detail)
-          stick([a[0], a[1], a[2] + r], [b[0], b[1], b[2] + r], 0.0035, cross ? ember : brass);
+      limbShape(
+        g,
+        limb,
+        cross ? [0.024, 0.02, 0.013, 0.008] : [0.021, 0.019, 0.015, 0.011, 0.005],
+        cross ? steel : wood,
+        0.73,
+      );
+      const tip = limb.at(-1);
+      egg(g, brass, ...tip, 0.009);
+      if (detail) {
+        const edge = limb.map(([x, y, z], i) => [x, y, z + 0.014 - 0.003 * i]);
+        limbShape(g, edge, [0.0035, 0.002, 0.0015], brass);
       }
       string(...limb.at(-1));
     }
     if (cross) {
-      box(g, dark, 0, -0.032, 0.049, 0.075, 0.062, 0.5);
+      box(g, wood, 0, -0.032, 0.049, 0.075, 0.062, 0.5);
+      if (detail) {
+        limbShape(
+          g,
+          [
+            [0, -0.03, 0.168],
+            [0, -0.04, 0.28],
+            [0, -0.064, 0.4],
+            [0, -0.094, 0.53],
+          ],
+          [0.036, 0.039, 0.037, 0.046],
+          wood,
+        );
+        for (let i = 0; i < 7; i++) {
+          const z = 0.31 + i * 0.014;
+          bar(
+            g,
+            i % 3 ? leather : brass,
+            V(0, -0.046 - i * 0.003, z),
+            V(0, -0.049 - i * 0.003, z + 0.013),
+            0.04,
+            rod,
+          );
+        }
+        for (const s of [-1, 1])
+          for (let i = 0; i < 5; i++) egg(g, brass, s * 0.036, -0.02, -0.102 + i * 0.064, 0.006);
+      }
       box(g, brass, 0, -0.018, 0.034, 0.081, 0.013, 0.404);
       for (let s of [-1, 1]) box(g, wrap, s * 0.026, -0.004, 0.032, 0.018, 0.022, 0.416);
       for (let i = 0; i < 4; i++) box(g, brass, 0, -0.032, 0.176 + i * 0.03, 0.08, 0.066, 0.013);
@@ -116,30 +245,10 @@ function makeGear(parent, id, detail) {
   draw(0.65);
   return { g, draw };
 }
-const heldGear = rules.weapons.map((_, i) => makeGear(handRig, i, true));
+const heldGear = rules.weapons.map((_, i) => makeGear(weaponRig, i, true));
 const carriedGear = rules.weapons.map((_, i) => makeGear(grip, i, false));
 grip.scale.setScalar(1.48);
 grip.position.y -= 0.03;
-// 护腕、手套、扣住握把的手指
-bar(handRig, jacket, V(0.195, -0.32, 0.27), V(0.068, -0.15, 0.064), 0.074);
-bar(handRig, 0x163e36, V(0.093, -0.183, 0.095), V(0.062, -0.14, 0.056), 0.067, rod);
-bar(handRig, brass, V(0.081, -0.166, 0.081), V(0.075, -0.157, 0.072), 0.07, rod);
-egg(handRig, 0x733e21, 0.043, -0.102, 0.021, 0.056, 0.065, 0.05);
-for (let i = 0; i < 4; i++) {
-  let finger = egg(
-    handRig,
-    0x92502a,
-    -0.012,
-    -0.062 - i * 0.025,
-    0.016,
-    0.034 - i * 0.002,
-    0.015,
-    0.025,
-  );
-  finger.rotation.z = -0.12;
-}
-egg(handRig, 0xb66c35, 0.016, -0.063, 0.043, 0.05, 0.021, 0.019).rotation.z = 0.39;
-
 let firstPerson = false,
   viewBlend = 0,
   backStep = 0;
@@ -205,13 +314,16 @@ function pickedGardener(x, y) {
     return true;
   });
 }
-function drawHands(t) {
+function drawWeapon(t) {
   const r = $("reticle");
   r.hidden = viewBlend < 0.9 || mode !== "game";
   grip.rotation.set(-rightArm.rotation.x + 0.15, 0, -0.24);
   if (viewBlend < 0.5) return;
   const aspect = cam.aspect,
     id = state.gear;
+  keyLight.color.copy(light.color);
+  keyLight.intensity = light.intensity * 0.9;
+  edgeLight.color.copy(hemi.color);
   eye.aspect = aspect;
   eye.updateProjectionMatrix();
   const f = sat(1 - sling / rules.weapons[id].rate);
@@ -222,9 +334,9 @@ function drawHands(t) {
   const x = Math.min(0.29, 0.176 * aspect) * (id === 2 ? 0.63 : 1);
   const tx = held === null ? 0.5 : aimX / innerWidth,
     ty = held === null ? 0.5 : aimY / innerHeight;
-  handRig.position.set(
+  weaponRig.position.set(
     x + 0.007 * Math.sin(t * 1.9) + (tx - 0.5) * 0.045,
-    -0.16 -
+    (id === 0 ? -0.193 : -0.158) -
       0.042 * (1 - size) +
       0.006 * Math.sin(t * 2.7) +
       heroShot * 0.035 -
@@ -232,8 +344,8 @@ function drawHands(t) {
       (0.5 - ty) * 0.054,
     -0.8 + heroShot * 0.07,
   );
-  handRig.scale.setScalar(size);
-  handRig.rotation.set(
+  weaponRig.scale.setScalar(size);
+  weaponRig.rotation.set(
     (id === 0 ? -0.14 : 0.04) + heroShot * 0.18 + (0.5 - ty) * 0.32,
     x * 0.75 + (0.5 - tx) * 0.65,
     id === 2 ? -0.038 : id === 1 ? -0.24 : -0.15,
@@ -243,7 +355,7 @@ function drawHands(t) {
   r.style.width = r.style.height = 21 + heroShot * 16 + "px";
   render.autoClear = false;
   render.clearDepth();
-  render.render(hands, eye);
+  render.render(weaponScene, eye);
   render.autoClear = true;
 }
 $("perspective").onclick = switchView;

@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"
     />
     <title>我的后院</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=110" />
   </head>
   <body>
     <canvas id="view"></canvas>
@@ -47,6 +47,9 @@
           <span>家园 <b id="hp"></b></span><i><u id="hpBar"></u></i>
         </div>
       </div>
+      <button id="weapon" aria-label="切换武器"></button>
+      <button id="perspective" title="切换视角 (V)">第一人称</button>
+      <div id="reticle" hidden></div>
       <div id="wave"></div>
       <div id="bossbar" hidden>
         <span>枯 森 巨 灵</span><i><u id="bigHp"></u></i>
@@ -78,10 +81,11 @@
     <div id="overlay" hidden><section id="dialog"></section></div>
     <div id="loading">正在唤醒后院…</div>
     <script src="three.js"></script>
-    <script src="balance.js"></script>
+    <script src="balance.js?v=110"></script>
     <script src="grove.js"></script>
     <script src="garden.js"></script>
-    <script src="actors.js"></script>
-    <script src="game.js"></script>
+    <script src="actors.js?v=110"></script>
+    <script src="weapons.js?v=110"></script>
+    <script src="game.js?v=110"></script>
   </body>
 </html>

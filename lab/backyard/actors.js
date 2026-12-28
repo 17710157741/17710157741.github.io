@@ -407,6 +407,4 @@ part("gardener", torso, (p) => {
 bar(rightArm, jacket, V(0, 0, 0), V(0.11, -0.341, 0), 0.119);
 bar(rightArm, skinTone, V(0.11, -0.332, 0), V(0.09, -0.539, -0.234), 0.092);
 egg(rightArm, 0x83522c, 0.09, -0.545, -0.245, 0.094);
-for (let s of [-1, 1])
-  bar(rightArm, 0x794622, V(0.09, -0.521, -0.212), V(0.094 + s * 0.149, -0.781, -0.272), 0.035);
 shadow(hero, 0, 0, 1.5, 1.2).position.y = 0.354;

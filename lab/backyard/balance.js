@@ -42,7 +42,11 @@ const rules = {
     rush: { hp: 70, speed: 1.6, power: 10, rate: 0.87, bounty: 10 },
     guard: { hp: 245, speed: 0.76, power: 23, rate: 1.33, bounty: 22 },
   },
-  sling: { power: 18, rate: 0.46, weak: 2.25 },
+  weapons: [
+    { name: "弹弓", unlock: 0, power: 18, rate: 0.46, weak: 2.25, speed: 31 },
+    { name: "藤木弓", unlock: 6, power: 34, rate: 0.6, weak: 2.5, speed: 43 },
+    { name: "萤火连弩", unlock: 18, power: 17, rate: 0.23, weak: 2, speed: 52 },
+  ],
   bloom: { cost: 100, damage: 86, stop: 2.9, heal: 82, repair: 78 },
   giant: {
     hp: 3290,

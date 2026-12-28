@@ -2,10 +2,12 @@
 const P = rules.plants,
   buttons = [],
   sunsets = [0xffffff, 0xffb978, 0x6469ac];
-const state = { level: 0, best: 0, muted: false };
+const state = { level: 0, best: 0, muted: false, skill: 0, gear: 0 };
 try {
   Object.assign(state, JSON.parse(localStorage.backyardV1 || "{}"));
 } catch {}
+state.skill = Math.max(0, Math.min(rules.weapons.at(-1).unlock, state.skill | 0));
+state.gear = Math.max(0, Math.min(state.gear | 0, weaponRank()));
 function save() {
   try {
     localStorage.backyardV1 = JSON.stringify(state);
@@ -301,6 +303,10 @@ function spawn(type, lane, z = -14) {
   return e;
 }
 function clean() {
+  changeView(false);
+  viewBlend = 0;
+  backStep = 0;
+  showGear();
   for (let b of beds) {
     uproot(b);
     b.danger = false;
@@ -388,7 +394,7 @@ function start(isBoss = false) {
   } else {
     place(beds[4], 1, true);
     place(beds[5], 0, true);
-    msg("选下方植物，再点花圃落种", 6);
+    msg("点守院人切视角 · 选植物后点花圃", 7);
   }
   hud();
   syncWave();
@@ -436,7 +442,12 @@ function charge(n) {
 }
 function hurt(e, n) {
   if (!e || e.dead) return;
+  const before = e.hp;
   e.hp -= n;
+  if (e === giant) {
+    const steps = Math.ceil((before * 4) / e.max) - Math.ceil((Math.max(0, e.hp) * 4) / e.max);
+    if (steps > 0) train(steps * 2);
+  }
   e.recoil = 1;
   if (e.hp > 0) return;
   e.dead = 0.001;
@@ -453,6 +464,7 @@ function hurt(e, n) {
     unwarn();
     shout("巨灵倒下了！", 3);
   } else {
+    train();
     dew += rules.enemies[e.type].bounty;
     charge(5);
     sound(317, 67, 0.29, 0.12, "triangle");
@@ -519,8 +531,25 @@ function projectile(from, e, id, weak = false) {
     ...p.toArray(),
     id === 3 ? 0.18 : 0.105,
   );
-  const speed = id === 3 ? 13 : id === 0 ? 19 : 31;
-  things.push({ p, m, to, e, id, weak, t: 0, duration: Math.max(0.09, to.distanceTo(p) / speed) });
+  const weapon = rules.weapons[state.gear];
+  if (id < 0 && state.gear > 0) {
+    m.geometry = rod;
+    m.material = state.gear === 1 ? flightGold : ember;
+    m.scale.set(0.037, 0.63, 0.037);
+    m.quaternion.setFromUnitVectors(upAxis, to.clone().sub(p).normalize());
+  }
+  const speed = id === 3 ? 13 : id === 0 ? 19 : weapon.speed;
+  things.push({
+    p,
+    m,
+    to,
+    e,
+    id,
+    weak,
+    weapon,
+    t: 0,
+    duration: Math.max(0.09, to.distanceTo(p) / speed),
+  });
 }
 function shots(dt) {
   for (let i = things.length - 1; i >= 0; i--) {
@@ -547,7 +576,7 @@ function shots(dt) {
       burst(to, 0xff9a27, 13);
       sound(390, 66, 0.27, 0.25, "air");
     } else {
-      hurt(e, id < 0 ? rules.sling.power * (a.weak ? rules.sling.weak : 1) : P[id].power);
+      hurt(e, id < 0 ? a.weapon.power * (a.weak ? a.weapon.weak : 1) : P[id].power);
       burst(to, id === 0 ? 0x92d8ff : 0xffde90, 4);
       if (a.weak) {
         charge(3);
@@ -784,6 +813,7 @@ function fireAt(x, y, auto = false) {
       scene.remove(r.m);
       rocks.splice(rocks.indexOf(r), 1);
       charge(17);
+      train();
       sling = 0.24;
       heroShot = 1;
       boom(0.49);
@@ -808,12 +838,22 @@ function fireAt(x, y, auto = false) {
       }
     }
   if (!target) return false;
-  const p = hero.position.clone().add(V(0.39, 1.48, -0.31));
+  const p =
+    viewBlend > 0.8
+      ? cam.localToWorld(V(0.23, -0.16, -1.16))
+      : hero.position.clone().add(V(0.39, 1.48, -0.31));
   projectile(p, target, -1, weak);
   heroShot = 1;
-  sling = rules.sling.rate;
+  sling = rules.weapons[state.gear].rate;
   lastAim = target;
-  sound(562, 92, 0.18, 0.16, "triangle");
+  if (state.gear === 0) sound(562, 92, 0.18, 0.16, "triangle");
+  else if (state.gear === 1) {
+    sound(340, 68, 0.29, 0.17, "triangle");
+    sound(3300, 440, 0.22, 0.115, "air");
+  } else {
+    sound(840, 186, 0.084, 0.093, "triangle");
+    sound(4400, 830, 0.105, 0.13, "air");
+  }
   return true;
 }
 function choose(i) {
@@ -992,12 +1032,36 @@ function paintFrame(dt) {
     ),
     mix(-5.1, 0, raised),
   );
-  cam.updateMatrixWorld();
-  sky.position.copy(cam.position);
   hero.position.set(heroPos, 0.34, narrow ? Math.max(8.3, z - 5.3) : 7.73);
   hero.scale.setScalar(narrow ? 1.18 : 1);
   hero.rotation.y = -heroPos * 0.094;
-  hero.visible = raised < 0.67;
+  viewBlend = mix(viewBlend, firstPerson && !planting ? 1 : 0, 1 - Math.exp(-dt * 9));
+  if (viewBlend > 0.001) {
+    const ease = viewBlend * viewBlend * (3 - 2 * viewBlend);
+    const eyePos = hero.position
+      .clone()
+      .add(V(0, 1.89 * hero.scale.y + 0.021 * Math.sin(t * 2.7), -0.06));
+    // 守院人遇到贴门的敌人时后撤，给两侧留出视野。
+    let closest = -10;
+    for (const enemy of enemies)
+      if (enemy !== giant && !enemy.dead) closest = Math.max(closest, enemy.root.position.z);
+    const viewFov = Math.max(66, Math.min(116, (2 * Math.atan(0.76 / cam.aspect) * 180) / pi));
+    const reach = 4.05 / (cam.aspect * Math.tan((viewFov * pi) / 360));
+    backStep = mix(backStep, Math.max(0, closest + reach + 0.28 - eyePos.z), 1 - Math.exp(-dt * 5));
+    eyePos.z += backStep;
+    const yaw = Math.atan2(eyePos.x, eyePos.z - 3.4);
+    const pitch = giant
+      ? 0.052 + close * 0.22 + cinema * 0.068 - 0.18 * sat((closest - 2) / 3.3)
+      : -0.109;
+    const facing = new T.Quaternion().setFromEuler(new T.Euler(pitch, yaw, 0, "YXZ"));
+    cam.position.lerp(eyePos, ease);
+    cam.quaternion.slerp(facing, ease);
+    cam.fov = mix(cam.fov, viewFov, ease);
+    cam.updateProjectionMatrix();
+  }
+  cam.updateMatrixWorld();
+  sky.position.copy(cam.position);
+  hero.visible = raised < 0.67 && viewBlend < 0.51;
   torso.rotation.set(
     0.039 * Math.sin(t * 1.9) - heroShot * 0.109,
     0.12 * Math.sin(t * 0.95),
@@ -1047,6 +1111,7 @@ function paintFrame(dt) {
   }
   $("damage").style.opacity = red;
   render.render(scene, cam);
+  drawHands(t);
 }
 function modal(html) {
   paused = true;
@@ -1063,7 +1128,7 @@ function help() {
   modal(
     "<h2>" +
       (mode === "menu" ? "守院手册" : "休息一下") +
-      '</h2><p>用露水种植物，守住门前四列花圃。露水随时间补充，露铃兰能加快积累。点已种下的植物可以浇水或回收。</p><p>按住敌人用弹弓连射。点空地左右移动。巨兽出现后，瞄准胸口，点飞石拦截。右下森潮充满后，点击缠住敌人并修复家园。</p><p>键盘 1–4 选种，A / D 移动，空格自动射击最近的敌人，E 释放森潮。</p><button id="back" class="gold">' +
+      '</h2><p>用露水种植物，守住门前四列花圃。露水随时间补充，露铃兰能加快积累。点已种下的植物可以浇水或回收。</p><p>点击守院人或按 V 切换视角。按住敌人连射，点空地左右移动。击退敌人、拦截飞石各获 1 点熟练度，巨灵每损失四分之一生命再获 2 点。累计 6 / 18 点解锁藤木弓 / 萤火连弩。点左上角武器名切换。</p><p>巨兽出现后，瞄准胸口，点飞石拦截。右下森潮充满后，点击缠住敌人并修复家园。</p><p>键盘 1–4 选种，A / D 移动，空格自动射击最近的敌人，E 释放森潮。</p><button id="back" class="gold">' +
       (mode === "menu" ? "知道了" : "继续守家") +
       "</button>" +
       (mode !== "menu" ? '<button id="home">返回门廊</button>' : ""),
@@ -1128,7 +1193,17 @@ $("sound").onclick = () => {
 $("cancel").onclick = () => choose(selected);
 $("ult").onclick = bloom;
 $("view").onpointerdown = (e) => {
-  if (mode !== "game" || paused || e.button !== 0) return;
+  if (paused || e.button !== 0) return;
+  if (
+    (mode === "menu" || mode === "game") &&
+    selected < 0 &&
+    pickedGardener(e.clientX, e.clientY)
+  ) {
+    if (mode === "menu") start(false);
+    switchView();
+    return;
+  }
+  if (mode !== "game") return;
   const shoot = selected < 0 && !focus;
   aimX = e.clientX;
   aimY = e.clientY;
@@ -1166,6 +1241,7 @@ addEventListener("keydown", (e) => {
   }
   if ("1234".includes(e.key)) choose(+e.key - 1);
   if (e.code === "KeyE") bloom();
+  if (e.code === "KeyV") switchView();
 });
 addEventListener("keyup", (e) => (keys[e.code] = false));
 addEventListener("blur", () => {

@@ -604,3 +604,110 @@ p {
     max-width: 30vw;
   }
 }
+
+#weapon,
+#perspective {
+  position: absolute;
+  top: calc(var(--top) + 56px);
+  padding: 8px 13px;
+  border-radius: 20px;
+  font-size: 14px;
+  background: #0c302bf2;
+}
+#weapon {
+  left: var(--pad);
+  color: var(--gold);
+}
+#weapon small {
+  margin-left: 7px;
+  color: #d5fced;
+  font: 700 12px system-ui;
+}
+#perspective {
+  right: var(--pad);
+}
+#reticle {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  border: 2px solid #fff9db;
+  border-radius: 50%;
+  box-shadow:
+    0 0 3px #162620,
+    inset 0 0 3px #162620;
+  display: grid;
+  place-items: center;
+}
+#reticle:after {
+  content: "";
+  height: 4px;
+  width: 4px;
+  border-radius: 50%;
+  background: #ffdf8d;
+  box-shadow: 0 0 3px black;
+}
+@media (max-width: 820px) {
+  #weapon,
+  #perspective {
+    font-size: 12px;
+    padding: 8px 10px;
+    top: calc(var(--top) + 50px);
+  }
+  #weapon small {
+    display: block;
+    margin: 0;
+    font-size: 10px;
+  }
+  #weapon {
+    padding: 5px 10px;
+    border-radius: 12px;
+  }
+}
+@media (max-width: 520px) {
+  #bossbar {
+    min-width: 0;
+    width: calc(100vw - 194px);
+    padding: 5px 9px;
+  }
+}
+@media (max-width: 360px) {
+  #weapon,
+  #perspective {
+    padding: 6px;
+    font-size: 11px;
+  }
+  #wave {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 821px) {
+  #alert {
+    top: calc(var(--top) + 103px);
+  }
+}
+@media (max-height: 500px) {
+  #message {
+    top: calc(var(--top) + 57px);
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 48vw;
+  }
+  #alert {
+    top: calc(var(--top) + 100px);
+    left: var(--pad);
+    max-width: 28vw;
+    transform: none;
+    width: max-content;
+  }
+}
+@media (min-width: 521px) and (max-width: 685px) and (max-height: 500px) {
+  #bossbar {
+    min-width: 140px;
+  }
+  #wave,
+  #bossbar {
+    left: 56%;
+  }
+}

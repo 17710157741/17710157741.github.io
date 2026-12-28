@@ -77,14 +77,26 @@ export function createTridentSystem({ lead, groundAt, waterAt, sound }) {
     let pitch = shell ? state.gunPitch : j.pitch
     let yaw = j.yaw
     const speed = shell ? (secondary ? 260 : 230) : torpedo ? (secondary ? 95 : 125) : secondary ? 220 : 330
-    const muzzle = shell ? 30 : 18
-    const shot = { x: j.x + Math.sin(yaw) * muzzle, y: j.y - Math.cos(yaw) * muzzle, z: j.z + (shell ? 13 : 2),
+    const muzzle = shell ? 8 + Math.cos(pitch) * 23 : torpedo ? 31 : 18
+    const tube = torpedo ? (shots.filter(s => s.kind === 'torpedo').length & 1 ? -5 : 5) : 0
+    const shot = { x: j.x + Math.sin(yaw) * muzzle + Math.cos(yaw) * tube,
+      y: j.y - Math.cos(yaw) * muzzle + Math.sin(yaw) * tube,
+      z: j.z + (shell ? 12.5 + Math.sin(pitch) * 23 : 2),
       speed, life: shell ? 7 : torpedo ? 9 : secondary ? 5 : 2.3, age: 0,
       friendly: true, mode: state.mode, kind, gravity: shell ? 28 : 0,
       homing: !shell && (secondary || torpedo) && target && state.locks > 0.55 ? target : null,
       damage: shell ? (secondary ? 7 : 4) : secondary ? 3 : torpedo ? 2 : 1,
       size: shell ? (secondary ? 8 : 6) : torpedo ? (secondary ? 4 : 3) : secondary ? 3 : 1.5,
-      blastRadius: shell ? (secondary ? 58 : 40) : torpedo ? 25 : 0 }
+      blastRadius: shell ? (secondary ? 58 : 40) : torpedo ? 25 : 0,
+      trail: [], trailClock: 0 }
+    const origin = { x: shot.x, y: shot.y, z: shot.z }
+    if (shell || torpedo) {
+      const clearance = shell ? 14 : 19
+      shot.x += Math.sin(yaw) * Math.cos(pitch) * clearance
+      shot.y -= Math.cos(yaw) * Math.cos(pitch) * clearance
+      shot.z += Math.sin(pitch) * clearance
+      shot.trail.push({ ...origin, age: 0 })
+    }
     if (shell && target) {
       const flightTime = clamp(Math.hypot(target.x - shot.x, target.y - shot.y) / speed, 0.2, 5)
       const aim = target.mode === 'air' ? {
@@ -104,7 +116,7 @@ export function createTridentSystem({ lead, groundAt, waterAt, sound }) {
     }
     shots.push(shot)
     state.recoil = shell ? 1 : torpedo ? 0.35 : 0.12
-    effects.push({ x: shot.x, y: shot.y, z: shot.z, t: 0, life: shell ? 0.24 : 0.12, kind: torpedo ? 'bubble' : 'muzzle', size: shell ? 15 : 4 })
+    effects.push({ ...origin, t: 0, life: shell ? 0.24 : 0.12, kind: torpedo ? 'bubble' : 'muzzle', size: shell ? 15 : 4 })
     sound(shell ? 'blast' : torpedo || secondary ? 'missile' : 'gun')
   }
 
@@ -224,6 +236,15 @@ export function createTridentSystem({ lead, groundAt, waterAt, sound }) {
       const previous = { x: shot.x, y: shot.y, z: shot.z }
       shot.x += shot.vx * dt; shot.y += shot.vy * dt; shot.z += shot.vz * dt
       shot.vz -= (shot.gravity || 0) * dt
+      if (shot.kind === 'shell' || shot.kind === 'torpedo') {
+        shot.trailClock -= dt
+        if (shot.trailClock <= 0) {
+          shot.trail.push({ ...previous, age: shot.age })
+          shot.trailClock += shot.kind === 'torpedo' ? 0.065 : 0.04
+        }
+        const life = shot.kind === 'torpedo' ? 1.6 : 0.8
+        while (shot.trail.length && shot.age - shot.trail[0].age > life) shot.trail.shift()
+      }
       let hit = false
       if (shot.friendly) {
         for (const target of targets) {

@@ -1,5 +1,5 @@
 
-import { shellOf } from './voxel-sprite.js?v=0.3.0'
+import { shellOf } from './voxel-sprite.js?v=0.3.1'
 
 // The same small palette and voxel pitch as the source jet, with painted panels and bevels.
 const BODY = { shadow: 2, dark: 3, side: 4, face: 5, edge: 6, glint: 7 }

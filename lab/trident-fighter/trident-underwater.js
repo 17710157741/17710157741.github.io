@@ -1,5 +1,5 @@
 
-import { seabedAt } from './trident-system.js?v=0.3.0'
+import { seabedAt } from './trident-system.js?v=0.3.1'
 
 const rgba = (r, g, b) => (0xff000000 | b << 16 | g << 8 | r) >>> 0
 

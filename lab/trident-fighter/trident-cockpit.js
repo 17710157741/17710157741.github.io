@@ -1,5 +1,5 @@
 
-import { Sheet } from './cockpit.js?v=0.3.0'
+import { Sheet } from './cockpit.js?v=0.3.1'
 
 const rgb = (r, g, b) => (0xff000000 | b << 16 | g << 8 | r) >>> 0
 const GREEN = [rgb(3, 15, 17), rgb(8, 36, 31), rgb(13, 70, 49), rgb(31, 119, 70), rgb(99, 221, 130)]

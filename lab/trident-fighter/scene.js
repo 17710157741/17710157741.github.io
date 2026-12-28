@@ -12,23 +12,25 @@ import {
   JET_W, JET_L, JET_H, JET_PALETTE, decodeJet,
   JET_PIVOT_K, JET_PIVOT_Y, JET_ENGINE_A, JET_ENGINE_Y, JET_ENGINE_R, JET_NOZZLE_K,
   JET_WINGTIP_A, JET_WINGTIP_K, JET_WINGTIP_Y,
-} from './jet-model.js?v=0.3.0'
+} from './jet-model.js?v=0.3.1'
 
-import { PILOT_W, PILOT_L, PILOT_H, PILOT_PIVOT, PILOT_SILL, PILOT_RISER, PILOT_SEAT_BASE, decodePilot } from './pilot-model.js?v=0.3.0'
+import { PILOT_W, PILOT_L, PILOT_H, PILOT_PIVOT, PILOT_SILL, PILOT_RISER, PILOT_SEAT_BASE, decodePilot } from './pilot-model.js?v=0.3.1'
 
-import { createVoxelPainter, shellOf } from './voxel-sprite.js?v=0.3.0'
+import { createVoxelPainter, shellOf } from './voxel-sprite.js?v=0.3.1'
 
-import { createPost } from './post.js?v=0.3.0'
+import { createPost } from './post.js?v=0.3.1'
 
-import { createTridentSystem } from './trident-system.js?v=0.3.0'
+import { createTridentSystem } from './trident-system.js?v=0.3.1'
 
-import { createTridentModels } from './trident-models.js?v=0.3.0'
+import { createTridentModels } from './trident-models.js?v=0.3.1'
 
-import { drawUnderwater } from './trident-underwater.js?v=0.3.0'
+import { drawUnderwater } from './trident-underwater.js?v=0.3.1'
 
-import { buildVehicleCockpit, drawVehicleCockpit } from './trident-cockpit.js?v=0.3.0'
+import { createProjectileModels } from './trident-projectiles.js?v=0.3.1'
 
-import { buildCockpit, drawCockpit } from './cockpit.js?v=0.3.0'
+import { buildVehicleCockpit, drawVehicleCockpit } from './trident-cockpit.js?v=0.3.1'
+
+import { buildCockpit, drawCockpit } from './cockpit.js?v=0.3.1'
 
 
  
@@ -1238,6 +1240,7 @@ export function createScene(initial) {
   const trident = p.trident ? createTridentSystem({ lead: () => jets[0], groundAt,
     waterAt: (x, y) => matMap[(((y | 0) & NM) << NSHIFT) | ((x | 0) & NM)] < 4, sound }) : null
   const tridentModels = p.trident ? createTridentModels() : null
+  const projectileModels = p.trident ? createProjectileModels() : null
 
   const roundsMax = () => clamp(Math.round(p.ammo), 0, 9999)
   const missilesMax = () => clamp(Math.round(p.missiles), 0, 99)
@@ -4633,11 +4636,22 @@ export function createScene(initial) {
     })
   }
 
-  function drawTridentModel(entity, model, palettes, scale = 1, fade = 1) {
+  function drawTridentModel(entity, model, palettes, scale = 1, fade = 1, minimumForward = 0) {
     if (fade < 0.004) return
     if (!project(entity.x, entity.y, entity.z) || prM < 0.06) return
-    const px = prX, py = prY, depth = prV
+    let px = prX, py = prY
+    const depth = prV
     const gs = stand(scale, entity.yaw, entity.pitch || 0, 0)
+    // Keep ammunition silhouettes legible when the chase camera looks down their axis.
+    const projectedForward = Math.hypot(pose[3], pose[4])
+    if (minimumForward && projectedForward < minimumForward * gs) {
+      const oldX = pose[3], oldY = pose[4]
+      const factor = minimumForward * gs / Math.max(0.001, projectedForward)
+      if (projectedForward < gs * 0.05) { pose[3] = 0; pose[4] = -minimumForward * gs }
+      else { pose[3] *= factor; pose[4] *= factor }
+      px += (pose[3] - oldX) * model.rearLength
+      py += (pose[4] - oldY) * model.rearLength
+    }
     painter.begin(px, py, model.reach * gs)
     painter.add(model, pose, px, py, 0, lightIn)
     if (fade < 1) backdrop.set(fb)
@@ -4659,6 +4673,37 @@ export function createScene(initial) {
     }
   }
 
+  function drawProjectile(shot) {
+    const torpedo = shot.kind === 'torpedo'
+    const trailLife = torpedo ? 1.6 : 0.8
+    const trail = shot.trail || []
+    let last = null
+    for (let i = 0; i < trail.length; i++) {
+      const sample = trail[i]
+      const age = Math.max(0, shot.age - sample.age)
+      const fade = Math.max(0, 1 - age / trailLife)
+      if (fade <= 0) continue
+      const rise = torpedo ? age * 3 : age * 1.2
+      const drift = torpedo ? Math.sin(i * 2.4) * age * 1.8 : Math.sin(i * 3.7) * age
+      if (!project(sample.x + drift, sample.y, sample.z + rise)) continue
+      const radius = Math.max(0.65, (torpedo ? 0.8 + age * 1.6 : 0.7 + age * 2.5) * prM)
+      if (torpedo) {
+        ball(prX, prY, radius, 0xffe6edce, prV, Math.round(160 * fade), false)
+        ball(prX - radius * 0.3, prY - radius * 0.3, Math.max(0.4, radius * 0.35), 0xffffffff, prV - 1, Math.round(200 * fade), false)
+      } else {
+        ball(prX, prY, radius, 0xff727575, prV, Math.round(105 * fade), false)
+        if (last && age < 0.24) thread(last.x, last.y, prX, prY, 0xff9ad4ff, prV - 1, Math.round(160 * fade))
+      }
+      last = { x: prX, y: prY }
+    }
+    if (!project(shot.x, shot.y, shot.z)) return
+    const visibleScale = Math.max((torpedo ? 0.85 : 0.95) * shot.size / (torpedo ? 3 : 6), 0.55 / prM)
+    const yaw = Math.atan2(shot.vx, -shot.vy)
+    const pitch = Math.atan2(shot.vz, Math.hypot(shot.vx, shot.vy))
+    drawTridentModel({ x: shot.x, y: shot.y, z: shot.z, yaw, pitch },
+      projectileModels[shot.kind], projectileModels.palettes, visibleScale, 1, 0.65)
+  }
+
   function drawTridentCombat() {
     const underwater = trident.state.mode === 'sea'
     for (const target of trident.targets) {
@@ -4675,27 +4720,35 @@ export function createScene(initial) {
       }
     }
     for (const shot of trident.shots) {
+      if ((shot.mode === 'sea') !== underwater) continue
+      if (shot.kind === 'shell' || shot.kind === 'torpedo') {
+        drawProjectile(shot)
+        continue
+      }
       if ((shot.mode === 'sea') !== underwater || !project(shot.x, shot.y, shot.z)) continue
       const color = shot.friendly ? (underwater ? 0xffffe576 : 0xff9bdbff) : 0xff5368ff
       const x = prX, y = prY, size = Math.max(1, shot.size * prM), depth = prV
-      const length = shot.kind === 'shell' ? 45 : shot.kind === 'torpedo' ? 24 : 9
+      const length = 9
       const velocity = Math.hypot(shot.vx, shot.vy, shot.vz) || 1
       if (project(shot.x - shot.vx / velocity * length, shot.y - shot.vy / velocity * length, shot.z - shot.vz / velocity * length)) {
         thread(prX, prY, x, y, color, depth - 3, 150)
-        if (shot.kind === 'torpedo') {
-          for (let i = 1; i < 5; i++) ball(x + (prX - x) * i / 4, y + (prY - y) * i / 4, Math.max(1, size * 0.45), 0xfff0d99b, depth, 160 - i * 22, false)
-        }
       }
-      if (shot.kind === 'shell') {
-        ball(x, y, size + 1, 0xff24384d, depth - 2, 256, false)
-        ball(x, y, size, 0xff4b9dff, depth - 3, 256, false)
-        ball(x - size * 0.2, y - size * 0.2, size * 0.45, 0xffc7efff, depth - 4, 256, false)
-      } else ball(x, y, size, color, depth - 2, 256, false)
+      ball(x, y, size, color, depth - 2, 256, false)
     }
     for (const effect of trident.effects) {
       if (!project(effect.x, effect.y, effect.z)) continue
       const k = effect.t / effect.life
       const radius = Math.max(1, effect.size * k * prM)
+      if (effect.kind === 'transform') {
+        const x = prX, y = prY, depth = prV
+        for (let i = 0; i < 16; i++) {
+          const a = i * Math.PI / 8, b = a + Math.PI / 16
+          thread(x + Math.cos(a) * radius, y + Math.sin(a) * radius * 0.45,
+            x + Math.cos(b) * radius, y + Math.sin(b) * radius * 0.45,
+            0xffe6ffd0, depth - 3, Math.round((1-k)*120))
+        }
+        continue
+      }
       const color = effect.kind === 'bubble' ? 0xfff1dfa3 : effect.kind === 'transform' ? 0xffe6ffd0 : 0xff72ceff
       ball(prX, prY, radius, color, prV - 3, Math.round((1-k)*160), false)
     }

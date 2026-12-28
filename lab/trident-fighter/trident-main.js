@@ -1,9 +1,9 @@
 
-import { createScene, DEFAULT_PARAMS } from './scene.js?v=0.3.0'
+import { createScene, DEFAULT_PARAMS } from './scene.js?v=0.3.1'
 
-import { createSound } from './sound.js?v=0.3.0'
+import { createSound } from './sound.js?v=0.3.1'
 
-import { MODE_NAMES } from './trident-system.js?v=0.3.0'
+import { MODE_NAMES } from './trident-system.js?v=0.3.1'
 
 const $ = (id) => document.getElementById(id)
 const sceneCanvas = $('scene'), sceneContext = sceneCanvas.getContext('2d')

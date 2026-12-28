@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN" data-lab>
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0b171c"><title>极域战机 · TRIDENT</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="./game.css?v=0.3.0">
+</head>
+<body>
+<main id="game" tabindex="0" aria-label="极域战机三栖作战">
+<canvas id="scene" aria-label="游戏画面"></canvas><canvas id="overlay" aria-hidden="true"></canvas>
+<div id="hud" hidden>
+<header class="topbar"><div class="identity"><span class="brand">TRIDENT</span><span class="divider"></span><span id="mode">空中 · 战机</span><span class="live-dot"></span></div><div class="toolbar"><button id="view" title="切换跟随、第一人称和俯视视角">跟随 C</button><button id="sound">声音 开</button><button id="help">操作 H</button><button id="pause">暂停 P</button></div></header>
+<section class="mission-panel"><span class="eyebrow">联合作战 / ARCHIPELAGO</span><h2 id="mission">清除空中无人机</h2><div class="mission-progress" id="mission-progress"><span>空域</span><span>岛屿</span><span>深海</span></div><p><span id="objective-count">0 / 3</span><span id="score">0000 PT</span></p></section>
+<div id="notice" role="status"></div>
+<div class="telemetry"><div class="status-row"><span>装甲</span><div class="bar"><i id="hull-fill"></i></div><b id="hull">100</b></div><div class="status-row"><span>推进</span><div class="bar energy"><i id="energy-fill"></i></div><b id="energy">100</b></div><div class="readouts"><div><strong id="speed">000</strong><small>速度 KM/H</small></div><div><strong id="height">070</strong><small id="height-label">高度 M</small></div><div><strong id="weapon">机炮</strong><small id="cooldown">导弹就绪 K</small></div></div></div>
+<div class="bottom-hint" id="bottom-hint">W/S 升降 · A/D 转向 · Shift 加速 · J 射击 · K 导弹</div>
+<div class="radar-panel"><canvas id="radar" width="180" height="180" aria-label="战术雷达"></canvas><span id="nav">目标导航</span></div>
+<div id="touch-controls"><div class="dpad"><button data-key="KeyW" class="up">↑</button><button data-key="KeyA" class="left">←</button><button data-key="KeyS" class="down">↓</button><button data-key="KeyD" class="right">→</button></div><div class="actions"><button data-key="KeyE">起飞<br>上浮</button><button data-key="ShiftLeft">加速</button><button data-key="KeyK">导弹</button><button data-key="KeyJ" class="fire">开火</button></div></div>
+</div>
+<section id="welcome" class="scrim"><a class="lab-return" href="/#lab">返回游戏实验室</a><div class="intro"><span class="eyebrow">TRIDENT / 三栖作战原型</span><h1>极域战机<span>越过海陆边界</span></h1><p class="lead">一架载具，三种战场。<br>从云端俯冲岛屿，再潜入深海。</p><div class="mode-cards"><div><span class="mode-symbol">✦</span><strong>战机</strong><small>自由飞行 · 机炮 / 导弹</small></div><div><span class="mode-symbol">▰</span><strong>战车</strong><small>接地变形 · 履带 / 重炮</small></div><div><span class="mode-symbol">◈</span><strong>潜艇</strong><small>入水变形 · 潜航 / 鱼雷</small></div></div><button id="start" class="primary">开始作战 <span>↗</span></button><p class="intro-note">W / S 升降 · A / D 转向 · J 开火 · K 导弹<br>接地、入水自动变形，按 W / ↑ 即可从战车起飞。</p></div><div class="intro-caption">群岛行动<span>程序生成地形 / 像素体素渲染</span></div></section>
+<section id="pause-panel" class="scrim centered" hidden><div class="modal"><span class="eyebrow">TRIDENT</span><h2>行动暂停</h2><p>接地自动变战车，入水自动变潜艇。<br>战车默认前进，按 W / ↑ 起飞，S 减速；潜艇按住 E 升空。</p><div class="control-list"><span>W / S</span><span>战机升降 · 战车起飞/减速 · 潜艇升潜</span><span>A / D</span><span>转向</span><span>Shift</span><span>加速，消耗推进能量</span><span>J / 左键</span><span>机炮 / 对空巨炮 / 鱼雷</span><span>K / 右键</span><span>导弹 / 重型炮弹 / 追踪鱼雷</span><span>C</span><span>跟随 / 第一人称 / 俯视视角</span></div><button id="resume" class="primary">继续行动</button><button id="restart-pause" class="text-button">重新开始</button></div></section>
+<section id="result" class="scrim centered" hidden><div class="modal"><span class="eyebrow">MISSION REPORT</span><h2 id="result-title">任务完成</h2><p id="result-description"></p><strong id="result-score"></strong><button id="restart" class="primary">再次出击 ↗</button></div></section>
+<div id="loading">正在生成群岛与三栖载具…</div>
+</main><script type="module" src="./trident-main.js?v=0.3.0"></script>
+</body></html>

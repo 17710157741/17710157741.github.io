@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <title>我的后院</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="vignette"></div>
+    <div id="damage"></div>
+    <div id="marks"></div>
+    <div id="lobby">
+      <div id="title">
+        <div class="twig">✦　庭 院 守 卫 战　✦</div>
+        <h1>我的后院</h1>
+      </div>
+      <div id="modes">
+        <button class="gold" id="start">开始守家</button><button id="bossMode">巨兽挑战</button
+        ><button id="level"></button>
+      </div>
+    </div>
+    <div id="game" hidden>
+      <div id="top">
+        <div class="resource">
+          <svg viewBox="0 0 32 36">
+            <path
+              d="M16 1 Q29 17 29 22 A13 13 0 0 1 3 22 Q3 16 16 1"
+              fill="#6de6f8"
+              stroke="#dcfdff"
+              stroke-width="2"
+            />
+            <path
+              d="M9 21q0 6 6 7"
+              fill="none"
+              stroke="#fff"
+              stroke-width="3"
+              stroke-linecap="round"
+            /></svg
+          ><b id="dew"></b>
+        </div>
+        <div class="home">
+          <span>家园 <b id="hp"></b></span><i><u id="hpBar"></u></i>
+        </div>
+      </div>
+      <div id="wave"></div>
+      <div id="bossbar" hidden>
+        <span>枯 森 巨 灵</span><i><u id="bigHp"></u></i>
+      </div>
+      <div id="alert"></div>
+      <div id="message"></div>
+      <div id="dock">
+        <div id="cards"></div>
+        <button id="ult">
+          <svg viewBox="0 0 48 48">
+            <path
+              d="M24 37Q8 26 24 6Q40 26 24 37M20 39Q3 36 4 17Q18 20 20 39M28 39Q45 36 44 17Q30 20 28 39Z"
+              fill="currentColor"
+            /></svg
+          ><b id="power"></b>
+        </button>
+      </div>
+      <button id="cancel" hidden>取消</button>
+      <div id="manage" hidden></div>
+    </div>
+    <nav>
+      <button id="sound" aria-label="音效">
+        <svg viewBox="0 0 32 32">
+          <path d="M4 13H10L17 7V25L10 19H4Z M22 11Q28 16 22 21 M25 6Q35 16 25 26" />
+        </svg></button
+      ><button id="pause" aria-label="暂停" hidden>Ⅱ</button
+      ><button id="help" aria-label="玩法">?</button>
+    </nav>
+    <div id="overlay" hidden><section id="dialog"></section></div>
+    <div id="loading">正在唤醒后院…</div>
+    <script src="three.js"></script>
+    <script src="balance.js"></script>
+    <script src="grove.js"></script>
+    <script src="garden.js"></script>
+    <script src="actors.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>

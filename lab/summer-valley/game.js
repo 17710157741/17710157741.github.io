@@ -1,7 +1,7 @@
-const T=THREE, scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.05,550)
+const T=THREE, scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.13,4900)
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
 world.append(renderer.domElement)
-scene.fog=new T.Fog(0xacced4,64,158)
+scene.fog=new T.Fog(0xa7cfc2,110,310)
 const sun=new T.DirectionalLight(0xffefd0,2.1)
 sun.position.set(-6,10,4)
 scene.add(sun,new T.HemisphereLight(0xfffaff,0x9dbbc4,1.84))
@@ -49,7 +49,7 @@ function project(material){
  }
  return material
 }
-const skyDome=new T.Mesh(new T.SphereGeometry(425,72,48),new T.ShaderMaterial({
+const skyDome=new T.Mesh(new T.SphereGeometry(4400,72,48),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,uniforms:{picture:paint},
  vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`uniform sampler2D picture;varying vec3 ray;
@@ -59,10 +59,11 @@ const skyDome=new T.Mesh(new T.SphereGeometry(425,72,48),new T.ShaderMaterial({
  float f=abs(a);
  float u=.49+sign(a)*(.477-abs(mod(f*1.034,.954)-.477));
  float h=n.y/max(.01,length(n.xz));
- float v=.49+h*.73*(1.+.14*sin(a*5.));
+ float v=.85+abs(mod(.78*h+.02,.28)-.14);
+ v+=.015*sin(a*9.+h*5.);
  vec3 c=texture2D(picture,vec2(u,clamp(v,.49,.997))).rgb;
- c=mix(c,vec3(.41,.62,.65),smoothstep(.0,.17,-h));
- gl_FragColor=vec4(mix(c,vec3(.039,.34,.65),smoothstep(.88,1.17,v)),1.);
+ c=mix(c,vec3(.41,.62,.65),1.-smoothstep(.05,.42,h));
+ gl_FragColor=vec4(mix(c,vec3(.039,.34,.65),smoothstep(.52,.96,h)),1.);
  #include <colorspace_fragment>
  }`
 }))
@@ -156,6 +157,13 @@ for(let i=0;i<32000;i++){
  }
 }
 for(let z=-190;z<190;z+=.6)if(!wet(0,z))dab(1.6*sin((z-19)*.089),.008,z,1.9+rand()*.3,.016,.68,0xefd595)
+// Fence rails divide the lower meadows.
+for(const s of [-1,1])for(let i=0;i<34;i++){
+ const a=s*(5.6+sin(i*.18)),b=29+i*1.7
+ dab(a,.41,b,.11,.86,.12,0x765435)
+ for(const h of [.31,.72])dab(a,h,b+.85,.075,.09,1.78,0xb38a5b,0,box,-s*.105*cos(i*.18))
+ for(let k=0;k<8;k++)dab(a+s*rand()*3,.23,b+rand()*1.7,.26,.48,.19,pick([0xffdb40,0xfff1a3,0xf5c62a]),rand(),leaf)
+}
 for(const [geo,list] of batches){
  const material=project(new T.MeshLambertMaterial())
  const cells=new Map()
@@ -240,9 +248,12 @@ onblur=()=>{keys={};release()}
 onpointerdown=e=>{if(phase==='play'&&e.target===renderer.domElement)down=[e.clientX,e.clientY]}
 onpointermove=e=>{if(down)stick=[clamp((e.clientX-down[0])/73,1),clamp((down[1]-e.clientY)/73,1)]}
 onpointerup=onpointercancel=release
+let boosting=false
+boost.onpointerdown=e=>{boosting=true;boost.setPointerCapture(e.pointerId)}
+boost.onlostpointercapture=()=>boosting=false
 home.onclick=()=>fly()
 function fly(){
- phase='play';home.hidden=tip.hidden=false
+ phase='play';boost.hidden=home.hidden=tip.hidden=false
  time=x=yaw=pitch=roll=0;y=2;z=11;release()
 }
 function ease(v){v=max(0,min(1,v));return v*v*(3-2*v)}
@@ -254,13 +265,14 @@ function steer(dt){
  roll+=(turn*.71-roll)*smooth
  pitch+=(lift*1.04-pitch)*smooth
  yaw+=roll*dt*1.85
- const speed=(keys.shift?16:keys[' ']?2.5:8)*(.2+.8*ease(time/1.7))
+ const cruise=ease((Math.hypot(x,z)-82)/175)
+ const speed=(keys.shift||boosting?62:keys[' ']?2.5:8+24*cruise)*(.2+.8*ease(time/1.7))
  prevPos.set(x,y,-z)
  x+=sin(yaw)*cos(pitch)*dt*speed
  z+=cos(yaw)*cos(pitch)*dt*speed
  y+=sin(pitch)*dt*speed
  const radius=Math.hypot(x,z)
- if(radius>176){
+ if(radius>1600){
  const back=Math.atan2(-x,-z)-yaw
  yaw+=clamp(Math.atan2(sin(back),cos(back)),1.5)*dt*2
  }
@@ -270,7 +282,14 @@ function steer(dt){
  ground=max(ground,h*1.15+2-max(0,d-15)*.71)
  }
  for(const [a,b,h] of obstacles)ground=max(ground,(h+1.4)*ease((max(5,h*.54)+4-Math.hypot(x-a,z-b))/4))
- y=min(60,max(y,ground))
+ 
+ if(radius>190){
+ for(const ahead of [0,6,14,24]){
+ const ht=terrain(x+sin(yaw)*ahead,z+cos(yaw)*ahead)
+ ground=max(ground,ht+5+14*(1-ease((ht-148)/28))*ease((ht+1)/7)-ahead*.32)
+ }
+ }
+ y=min(690,max(y,ground))
  if(!unlocked&&z>=19&&prevPos.z>-19&&abs(x)<2.4){unlocked=true;chime()}
 }
 function goals(dt){
@@ -289,6 +308,11 @@ function goals(dt){
  }
  const next=rings.find(r=>!r.userData.got)
  hud.hidden=phase!=='play'
+ if(Math.hypot(x,z)>125){
+ const area= Math.hypot(x,z)>1570?'返航边界':z>1000?'山后湖区':z>610?'雪山之巅':z>250?'雪山南坡':'夏山林海'
+ hud.textContent=area+'　'+Math.round(y)+' m'
+ return
+ }
  if(!unlocked){hud.textContent=abs(x)>3||z>20?'回桥头再过桥解锁花环':'沿木桥飞向对岸';return}
  if(!next){hud.textContent='✿ 9 / 9　夏山漫游';return}
  const d=next.position,angle=Math.atan2(d.x-x,-d.z-z)-yaw
@@ -315,18 +339,22 @@ function frame(now){
  goals(dt)
  const focal=.73*min(1,camera.aspect/.7962)*(1-spread)+(.76+.17*sin(u*Math.PI))*spread
  camera.fov=2*Math.atan(.5/focal)*180/Math.PI;camera.updateProjectionMatrix()
- const follow=pitch*.68
+ const follow=pitch*.68-.32*ease((y-175)/240)
  camera.position.set(x-sin(yaw)*5.2*cos(follow),max(1.05,y+.26+1.24*u-4*sin(follow)),5.2*cos(yaw)*cos(follow)-z)
- camera.rotation.set(follow-.107*u,-yaw,-roll*.18,'YXZ')
+ camera.rotation.set(follow-.033*u,-yaw,-roll*.18,'YXZ')
+ camera.position.y=max(camera.position.y,terrain(camera.position.x,-camera.position.z)+2)
  skyDome.position.copy(camera.position)
  plane.position.set(x,y+.045*sin(now*.003),-z)
  plane.rotation.set(pitch,-yaw,-roll,'YXZ')
  plane.scale.setScalar(intro?ease((time-5.3)/2):1)
  dust.visible=!intro;dust.position.x=sin(now*.0006)
- for(const m of chunks)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+155
+ for(const m of chunks)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+320
  renderer.render(scene,camera)
  requestAnimationFrame(frame)
 }
+
+
+
 
 
 

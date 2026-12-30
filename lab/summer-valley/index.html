@@ -1,13 +1,48 @@
-<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>飞入夏山 · Summer Valley</title>
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>飞入夏山 · Summer Valley</title>
 <style>
-*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#102e36;color:ivory;font:16px system-ui;touch-action:none;user-select:none}canvas,#start,#world{position:absolute;inset:0;width:100%;height:100%}#world{overflow:hidden}#sky,#art{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}#start{cursor:pointer;background:#102e36;overflow:hidden}#art{height:min(100%,125.60vw)}#hud,#tip,#end{position:absolute;background:#103d49d9;backdrop-filter:blur(12px);border:1px solid #ffffff50;border-radius:28px;padding:10px 19px}#hud{top:18px;left:18px}#tip,#end{left:50%;transform:translateX(-50%);white-space:nowrap}#tip{bottom:5%;font-size:14px}#end{top:50%;transform:translate(-50%,-50%);text-align:center;padding:32px}button,a{cursor:pointer;color:#154052;background:#ffedab;border:none;border-radius:25px;padding:11px 16px;font:inherit;text-decoration:none}a{background:transparent;color:ivory}h1{font:32px serif;letter-spacing:4px}p{margin:20px 0 32px}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#102e36;color:#fffdf1;font:14px/1.35 "Microsoft Yahei",system-ui;touch-action:none;user-select:none;--space:clamp(13px,3vw,28px)}
+canvas,#start,#world{position:absolute;inset:0;width:100%;height:100%}
+#world{overflow:hidden}
+#art{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;height:min(100%,125.60vw)}
+#start{cursor:pointer;background:#102e36;overflow:hidden}
+#controls{position:absolute;inset:0;pointer-events:none;text-shadow:0 1px 5px #002832d9;letter-spacing:1px}
+#controls:has(#hud:not([hidden])){background:linear-gradient(180deg,#032f4b52,transparent 16%,transparent 84%,#052f473b)}
+button,#hud,#tip{position:absolute;display:flex;gap:8px;align-items:center}
+button{color:inherit;pointer-events:auto;font:inherit;text-shadow:inherit;letter-spacing:inherit;padding:9px 13px;border:1px solid #fff6;border-radius:20px;background:#0a34465c;cursor:pointer;backdrop-filter:blur(8px)}
+button:hover,button:active{background:#124353ad}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#hud{top:calc(var(--space) + 10px);left:var(--space);font-weight:600}
+#hud:before{content:'';width:8px;height:8px;transform:rotate(45deg);background:#ffde78;border:1px solid #fff9db;box-shadow:0 1px 7px #5339156e}
+#tip{left:50%;bottom:calc(var(--space) + 10px);transform:translateX(-50%);font-size:13px;white-space:nowrap;font-weight:600}
+#home{top:var(--space);right:var(--space)}
+#boost{bottom:var(--space);right:var(--space)}
+#viewMode{left:var(--space);bottom:var(--space);padding:10px}
+[hidden],.clean #hud,.clean #home,.clean #tip{display:none!important}
+#controls.clean{background:none!important}
+.clean button{opacity:0;background:none;backdrop-filter:none}
+.clean button:hover,.clean button:active{opacity:1}
+@media(max-width:600px){button span{display:none}button{padding:10px}#boost svg{width:23px;height:23px}#tip{font-size:12px}}
 </style>
 <div id="world"></div>
-<div id="hud" hidden></div><div id="tip" style="pointer-events:none;left:45%" hidden>方向键或拖动控制飞行</div>
-<button hidden id="home" style="position:absolute;right:14px;top:18px;background:#103d49d9;color:white;font-size:14px">回到桥头</button><button id="boost" hidden style="position:absolute;bottom:18px;right:18px;background:#103d49d9;color:white;font-size:14px">按住加速</button><div id="end" hidden>ＳＵＭＭＥＲ　ＶＡＬＬＥＹ<h1></h1><p></p><button onclick="fly()">再飞一次</button><button onclick="location.reload()">回到画前</button><br><br><a href="/#lab">游戏实验室</a></div>
-<div id="start" onclick="this.dataset.pending=1" role="button" aria-label="点击进入画中" tabindex="0"><img id="art" src="painting.webp?v=2"></div>
-<script src="three.js"></script><script src="game.js?v=3"></script><script src="mountains.js?v=3"></script></html>
-
-
-
+<div id="controls">
+ <div id="hud" hidden></div>
+ <div id="tip" hidden>方向键或拖动控制飞行</div>
+ <button hidden id="home" aria-label="回到桥头" title="回到桥头 · R"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.6 8.6 0 1 1 2.5 8"/></svg><span>回到桥头</span></button>
+ <button hidden id="boost" aria-label="按住加速" title="按住加速 · Shift"><svg viewBox="0 0 24 24"><path d="m6 5 7 7-7 7m8-14 7 7-7 7"/></svg><span>按住加速</span></button>
+ <button hidden id="viewMode" aria-label="隐藏或显示提示" title="隐藏或显示提示 · H"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+</div>
+<div id="start" onclick="this.dataset.pending=1" role="button" aria-label="点击进入画中" tabindex="0"><img id="art" src="painting.webp?v=2" alt="雪山下的木桥和村庄"></div>
+<script src="three.js"></script>
+<script src="cottages.js?v=4"></script>
+<script src="grove.js?v=4"></script>
+<script src="brook.js?v=4"></script>
+<script src="flight.js?v=4"></script>
+<script src="game.js?v=4"></script>
+<script src="mountains.js?v=4"></script>
+</html>
 

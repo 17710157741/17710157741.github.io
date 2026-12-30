@@ -5,5 +5,6 @@
 <div id="world"><img id="sky" src="painting.webp"></div>
 <div id="hud" hidden></div><div id="tip" hidden>左右拖动或按 ← →　穿过金色花环</div>
 <div id="end" hidden>ＳＵＭＭＥＲ　ＶＡＬＬＥＹ<h1></h1><p></p><button onclick="fly()">再飞一次</button><button onclick="location.reload()">回到画前</button><br><br><a href="/#lab">游戏实验室</a></div>
-<div id="start" role="button" aria-label="点击进入画中" tabindex="0"><img id="art" src="painting.webp"></div>
+<div id="start" onclick="this.dataset.pending=1" role="button" aria-label="点击进入画中" tabindex="0"><img id="art" src="painting.webp"></div>
 <script src="three.js"></script><script src="game.js"></script></html>
+

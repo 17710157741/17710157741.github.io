@@ -9,6 +9,7 @@ const {sin,cos,abs,min,max}=Math, clamp=(x,n)=>max(-n,min(n,x))
 let seed=97
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 const pick=a=>a[Math.floor(rand()*a.length)]
+const chunks=[]
 const box=new T.BoxGeometry(),leaf=new T.DodecahedronGeometry(.55), batches=new Map()
 function dab(x,y,z,w,h,d,color,angle=0,geo=box,turn=0){
  const obj=new T.Object3D()
@@ -66,9 +67,15 @@ for(let i=0;i<21500;i++){
  }
 }
 for(const [geo,list] of batches){
- const m=new T.InstancedMesh(geo,new T.MeshLambertMaterial(),list.length)
- list.forEach(([matrix,c],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,new T.Color(c))})
+ const material=new T.MeshLambertMaterial()
+ for(let startZ=-20;startZ<280;startZ+=20){
+ const part=list.filter(([matrix])=>{const d=-matrix.elements[14];return d>=startZ&&d<startZ+20})
+ if(!part.length)continue
+ const m=new T.InstancedMesh(geo,material,part.length)
+ chunks.push({m,startZ})
+ part.forEach(([matrix,c],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,new T.Color(c))})
  scene.add(m)
+ }
 }
 const plane=new T.Group()
 scene.add(plane)
@@ -119,6 +126,7 @@ function begin(){
  requestAnimationFrame(frame)
 }
 start.onclick=begin
+if(start.dataset.pending)begin()
 onkeydown=e=>{keys[e.key.toLowerCase()]=true;if(e.key==='Enter'||e.key===' ')begin()}
 onkeyup=e=>keys[e.key.toLowerCase()]=false
 onblur=()=>{keys={};down=null}
@@ -135,7 +143,7 @@ function fly(){
 }
 function ease(v){v=max(0,min(1,v));return v*v*(3-2*v)}
 function frame(now){
- const dt=min(.08,(now-last)/1000);last=now;time+=dt
+ const dt=min(phase==="intro"?0.5:.12,(now-last)/1000);last=now;time+=dt
  const intro=phase==='intro'
  if(intro){
  const a=ease(time/3.8),b=ease((time-1.6)/2.5)
@@ -175,7 +183,9 @@ function frame(now){
  sky.style.marginLeft=(-x*w*.004)+'px'
  dust.position.x=sin(now*.0006)
  rings.forEach((r,i)=>{r.rotation.z=now*.00037;r.visible=z< -r.position.z+3 && -r.position.z-z<64})
+ for(const {m,startZ} of chunks)m.visible=startZ===140||startZ+25>z-7&&startZ<z+90
  renderer.render(scene,camera)
  if(phase!=='done')requestAnimationFrame(frame)
 }
+
 

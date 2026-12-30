@@ -103,7 +103,7 @@ function plantGrove(){
    c=mix(c,vec3(.62,.752,.146),smoothstep(.654,.934,t));
    c=mix(c,vec3(.95,.91,.46),smoothstep(.94,1.22,t));
    float d=distance(cameraPosition,site);
-   c=mix(c,vec3(.28,.58,.68),smoothstep(27.,235.,d)*.84);
+   c=mix(c,vec3(.28,.58,.68),smoothstep(26.,438.,d)*.79);
    vec2 p=vec2(.49,.49)+(site.xy-vec2(0.,2.26))*vec2(.917,.73)/max(.01,-site.z);
    float edge=smoothstep(.0,.21,min(min(p.x,p.y),min(1.-p.x,1.-p.y)));
    c=mix(c,texture2D(picture,p).rgb,edge*(1.-smoothstep(.05,.94,develop)));
@@ -129,45 +129,95 @@ function plantGrove(){
  scene.add(mesh)
 }
 function meadow(){
- const verts=[],colors=[]
- const C=new T.Color()
- function point(x,y,z,c){verts.push(x,y,-z);colors.push(c.r,c.g,c.b)}
- function blade(x,y,z,w,h,dx,dz,c){
-  point(x-w,y,z,C.copy(c).multiplyScalar(.45));point(x+w,y,z+.01,C)
-  point(x+dx,y+h,z+dz,c)
+ // Paint a small set of clumps in one atlas. Vary only the placement and scale
+ // of the clumps in the world so the flowers sway with their own stems.
+ const atlas=document.createElement('canvas')
+ atlas.width=atlas.height=768
+ const ctx=atlas.getContext('2d')
+ let state=373
+ const r=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+ function stroke(x,y,dx,dy,w,tone){
+  const k=w/Math.hypot(dx,dy),u=dy*k,v=-dx*k
+  ctx.fillStyle=tone
+  ctx.beginPath();ctx.moveTo(x,y)
+  ctx.lineTo(x+dx*.38+u,y+dy*.38+v)
+  ctx.lineTo(x+dx+u*.44,y+dy+v*.44)
+  ctx.lineTo(x+dx-u*.4,y+dy-v*.4)
+  ctx.lineTo(x+dx*.56-u*.94,y+dy*.56-v*.94)
+  ctx.closePath();ctx.fill()
  }
- const shades=[0x72a63c,0xaac14a,0xf5df60,0x49894a,0xbbd848].map(c=>new T.Color(c))
- const petals=[0xfffcee,0xffd426,0xf98446,0xffed81].map(c=>new T.Color(c))
- for(let i=0;i<22500;i++){
-  const x=rand()*63-31.5,z=rand()*90-5
-  const path=abs(x-1.6*sin((z-19)*.089))
-  if(wet(x,z)||path<1||z<19)continue
-  const h=(.145+rand()*.35)*min(1,path-.75)
-  const p=sin(x*1.63+sin(z*2.7))+.8*sin(z*.94-x*.7)
-  const shade=p>.45?shades[1]:pick(shades)
-  for(let j=0;j<4;j++)blade(x+rand()*.32,-.04,z+rand()*.3,.023,h*(.45+rand()*.55),(rand()-.34)*.21,(rand()-.5)*.24,shade)
-  if(p>.63&&rand()<.74||rand()<.047||abs(x)>6&&abs(x)<9&&sin(z*.69)>.03){
-   const H=h+.109
-   blade(x,-.025,z,.016,H,.05,0,shades[3])
-   const flower=p>1.3?petals[1]:pick(petals)
-   for(let j=0;j<5;j++){
-    const angle=j*1.256,size=.044+rand()*.076
-    const a=cos(angle)*size,b=sin(angle)*size
-    point(x+.05,H-.051,z,petals[1])
-    point(x+.05+a-.46*b,H,z+b+.46*a,flower)
-    point(x+.05+a+.46*b,H+.02,z+b-.46*a,flower)
+ const greens=['#498c47','#739e42','#a2c34d','#b2cc48','#d0db61','#e0e874']
+ for(let j=0;j<16;j++){
+  ctx.save();ctx.translate(j%4*192,Math.floor(j/4)*192)
+  const kind=Math.floor(j/4)
+  for(let n=0;n<57;n++){
+   const x=22+r()*148,h=(1-Math.abs(x-90)/166)*(.38+r()*.62)
+   stroke(x,187,(r()-.5)*34,-h*(kind?116:159),1.8+r()*4,greens[Math.floor(r()*5.96)])
+  }
+  const count=kind?3+Math.floor(6*r()):0
+  for(let n=0;n<count;n++){
+   const x=29+r()*133,y=27+r()*62,size=8+r()*13
+   stroke(x-7,187,7,y-190,1.98,'#5e8e44')
+   stroke(x-4,y+50,(r()-.5)*47,-29,5,'#93b942')
+   const white=kind===2||r()<.13,accent=kind===3&&n<3
+   for(let p=0;p<7;p++){
+    const a=6.28*(p+r()*.28)/7
+    stroke(x,y,size*cos(a),size*.55*sin(a)-size*.18,size*.34,
+     accent?(p%2?'#ff8b4b':'#ffb25d'):white?(p%2?'#fff5ce':'#fffcef'):(p%2?'#ffce17':'#ffe64f'))
    }
+   stroke(x-size*.32,y,size*.71,-1,size*.24,white?'#ffb41b':'#f49317')
+  }
+  ctx.restore()
+ }
+ const tex=new T.CanvasTexture(atlas)
+ tex.colorSpace=T.SRGBColorSpace
+ const verts=[],colors=[],uv=[],indices=[]
+ function clump(x,z,w,h,angle,kind,tint){
+  const dx=w*cos(angle)*.5,dz=w*sin(angle)*.5
+  const i=verts.length/3,cell=Math.floor(r()*4)
+  const u=cell*.25+.003,v=(3-kind)*.25+.003
+  verts.push(x-dx,-.037,-z-dz,x+dx,-.037,-z+dz,x+dx,h,-z+dz,x-dx,h,-z-dz)
+  uv.push(u,v,u+.244,v,u+.244,v+.244,u,v+.244)
+  indices.push(i,i+1,i+2,i,i+2,i+3)
+  for(let j=0;j<4;j++){
+   const k=tint*(j<2?.64:1.13)
+   colors.push(k,k,k)
   }
  }
+ for(let i=0;i<13700;i++){
+  const near=i<8300,x=(r()-.5)*(near?22:63),z=18+r()*(near?45:68)
+  const path=abs(x-1.6*sin((z-19)*.089))
+  if(wet(x,z)||path<1.12||z<19)continue
+  const patch=.72*sin(z*.56+.98*cos(x*.62))+.56*cos(.83*x+.29*z)+.27*sin(x*1.5-z*1.4)
+  const stripe=abs(x)>5.8&&abs(x)<9.7
+  const blooms=patch+r()*.89+(stripe?.57:0)>.93
+  const kind=blooms?(sin(z*.42+x*.35)>.68?2:r()<.13?3:1):0
+  const h=(.27+r()*.24)*(kind?1.29:.87)*min(1,path-.65)
+  const angle=(r()-.5)*2.86,tint=.88+.16*patch+r()*.19
+  clump(x,z,kind?.92:1.08,h,angle,kind,tint)
+  if(r()<.59)clump(x+.09,z+.07,1.05,h*.82,angle+1.57,0,tint)
+ }
  const geometry=new T.BufferGeometry()
+ geometry.setIndex(indices)
  geometry.setAttribute('position',new T.Float32BufferAttribute(verts,3))
  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geometry.computeVertexNormals()
- const mat=project(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),true)
+ const mat=project(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:tex,alphaTest:.39}),true)
+ // Shade the upward-facing canopy uniformly from either side of a clump.
+ const compile=mat.onBeforeCompile
+ mat.onBeforeCompile=shader=>{
+  compile(shader)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+   '#include <map_fragment>\ndiffuseColor.rgb/=mix(.21,1.,diffuseColor.a);').replace('#include <normal_fragment_begin>',
+   '#include <normal_fragment_begin>\nnormal=normalize(viewMatrix[1].xyz);')
+ }
  const field=new T.InstancedMesh(geometry,mat,1)
- field.receiveShadow=true
+ field.receiveShadow=false
  scene.add(field)
 }
+
+
 
 
 

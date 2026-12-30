@@ -15,7 +15,7 @@ const terrain=(()=>{
  const lerp=(a,b,t)=>a+(b-a)*t
  function relief(x,z){
    const distance=Math.hypot(x,z)
-   if(distance<197)return -1.3
+   if(distance<178)return -1.3
    const broad=noise(x,z,210),hill=noise(x,z,91),detail=noise(x,z,44),rock=noise(x,z,18)
    const north=762+38*noise(x,230,110)+20*noise(x,15,51)
    const u=max(0,min(.999,.49+.917*x/north))
@@ -36,7 +36,8 @@ const terrain=(()=>{
    h=lerp(h,min(h,(coast-1.)*80),ease((1.49-coast)/.53))
    const island=20-24*Math.hypot((x+87)/105,(z-1200)/39)+7*detail
    h=max(h,island,-24)
-   return -1.3+ease((distance-197)/95)*(h+1.3)
+   const toe=194+14*detail+7*hill+4*rock
+   return -1.3+ease((distance-toe)/98)*(h+1.3)
  }
  const land=new T.PlaneGeometry(2*extent,2*extent,N*2,N*2)
  land.rotateX(-Math.PI/2)
@@ -101,31 +102,56 @@ const terrain=(()=>{
       vec3 fir=mix(vec3(.016,.11,.119),vec3(.09,.36,.19),sun);
       vec3 meadow=mix(vec3(.058,.223,.171),vec3(.55,.728,.194),sun);
       vec3 lower=mix(fir,meadow,smoothstep(.26,.65,ink+.16*(n.y-.75)));
-      lower=mix(lower,fir*.61,smoothstep(.02,.46,canopy)*.82); lower=mix(lower,vec3(.79,.734,.45),.8*(1.-smoothstep(.2,2.4,site.y)));
-      vec3 stone=mix(vec3(.029,.125,.25),vec3(.192,.422,.58),sun);
-      vec3 col=mix(lower,stone,smoothstep(103.,164.,site.y+92.*(1.-n.y)+61.*(wash.r-.5)));
-      // Narrow hanging snow fields break at steep rock faces.
-      float line=site.y+5.+143.*(n.y-.76)+165.*(ink-.51)+66.*(wash.g-.53)-sun*35.+47.*(grit.g-.5);
-      float snow=smoothstep(230.,246.,line);
-      vec3 ice=mix(vec3(.272,.542,.741),vec3(1.,.884,.734),smoothstep(.02,.77,sun));
-      col=mix(col,ice,snow);
-      vec2 slab=site.xy+site.z*vec2(.24,-.58)+mark.rg*5.;
-      float rockInk=texture2D(brush,slab*.011).g;
-      float tooth=texture2D(brush,slab*.12).b;
-      col*=(.71+.25*ink+.1*grit.g+.19*rockInk+.14*tooth)*cloud;
+      lower=mix(lower,fir*.61,smoothstep(.02,.46,canopy)*.82); lower=mix(lower,vec3(.79,.734,.45),.8*(1.-smoothstep(.2,2.4,site.y))*smoothstep(600.,870.,-site.z));
+      // The shortest strokes run across the cliff, while broad veins follow the fold.
+      // Keep the rock coordinates independent of the global paint projection.
+      vec2 slab=vec2(site.x+.21*site.z,site.y+.41*site.z-.26*site.x);
+      slab=mix(slab,site.xz*vec2(1.,.92)+site.y*vec2(.28,-.12),.38)+wash.rg*18.;
+      slab+=mark.rg*4.8+grit.rg*.67;
+      vec2 facets=vec2(site.x+.52*site.z,site.y*.91-.28*site.x-.48*site.z);
+      vec3 flakes=texture2D(brush,facets*vec2(.0038,.0076)).rgb;
+      vec3 vein=texture2D(brush,slab*vec2(.0013,.00081)).rgb;
+      vec3 chip=texture2D(brush,(slab+7.*vein.rr)*vec2(.007,.005)).rgb;
+      float tooth=texture2D(brush,slab*.077).b;
+      // Use individual opaque marks taken from the canvas's left-hand summit.
+      vec2 sampleUV=abs(2.*fract(slab*vec2(.0021,.0018)+wash.gr*.28+vein.gr*.032)-1.);
+      vec3 pigment=texture2D(picture,vec2(.281,.646)+sampleUV*vec2(.226,.147)).rgb;
+      float ivory=smoothstep(.22,.57,pigment.r);
+      float cleft=.26*vein.g+.14*vein.b+.19*mark.g+.14*chip.g+.08*tooth+.19*flakes.g;
+      float ledge=smoothstep(.452,.487,cleft+.16*(n.x-.15));
+      float splinter=smoothstep(.575,.613,chip.g+.31*(tooth-.5));
+      float face=dot(n,normalize(vec3(-.8,.65,.23)))+.41*(cleft-.5);
+      float direct=smoothstep(.12,.29,face)*(1.-shadow*.86);
+      vec3 stone=mix(vec3(.015,.083,.177),vec3(.052,.227,.403),direct);
+      stone+=vec3(.044,.094,.1)*ledge+vec3(.027,.062,.074)*splinter;
+      stone*=.83+.41*vein.r;
+      float belt=site.y+83.*(1.-n.y)+61.*(wash.r-.5)+29.*(cleft-.5);
+      vec3 col=mix(lower,stone,smoothstep(103.,164.,belt));
+      // Warm blocky snow interrupted by shaded gullies and exposed blue rock.
+      float line=site.y+107.*(n.y-.74)+113.*(ink-.51)+56.*(wash.g-.53)-sun*27.+93.*(cleft-.5);
+      float snow=smoothstep(236.,242.,line+63.*ivory-29.*(1.-ledge)+66.*(flakes.r-.5));
+      float streak=ivory*smoothstep(158.,219.,line);
+      vec3 ice=mix(vec3(.246,.452,.606),vec3(1.,.836,.691),smoothstep(.15,.43,face+.3*ivory)*(1.-shadow*.87));
+      ice+=vec3(.071,.12,.128)*splinter;
+      ice*=.85+.22*flakes.g+.08*smoothstep(.55,.65,flakes.b);
+      col=mix(col,ice,max(snow,streak*.82));
+      col*=(.73+.25*ink+.13*grit.g+.12*chip.g+.14*tooth)*(.27+.73*cloud);
+
       // Preserve the artist's snow shapes from the bridge, revealing relief on approach.
       vec2 p=vec2(.49,.49)+(site.xy-vec2(0.,2.26))*vec2(.917,.73)/max(1.,-site.z);
       float front=smoothstep(175.,515.,dist)*smoothstep(165.,362.,-site.z)*(1.-smoothstep(770.,847.,-site.z));
       front*=smoothstep(0.,.09,min(p.x,1.-p.x))*(1.-smoothstep(110.,608.,length(cameraPosition)));
       col=mix(col,texture2D(picture,p).rgb*(.87+.2*sun),front);
-      float mist=1.-exp(-dist*.00068);
+      float mist=1.-exp(-dist*.00058);
       col=mix(col,vec3(.334,.599,.79),mist*(1.-front*.69));
       col=mix(col,vec3(.584,.772,.855),smoothstep(1300.,2700.,dist));
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`
  })
-  // Share attributes but cull ranges outside the frustum, even on mobile.
+  const canopy=new Float32Array(w*w)
+ land.setAttribute('stand',new T.BufferAttribute(canopy,1))
+ // Share attributes but cull ranges outside the frustum, even on mobile.
  for(let tz=0;tz<w-1;tz+=64)for(let tx=0;tx<w-1;tx+=64){
   const cell=new T.BufferGeometry(),indices=new Uint32Array(64*64*6)
   let bottom=Infinity,top=-Infinity
@@ -151,14 +177,24 @@ const terrain=(()=>{
       vec3 wash=texture2D(brush,r.xz*.0014).rgb;
       vec3 wave=texture2D(brush,r.xz*vec2(.0031,.0097)+wash.rg*.081+vec2(.001,.002)*seconds).rgb;
       float ripple=texture2D(brush,r.xz*vec2(.017,.041)+vec2(.006,-.012)*seconds).b;
-      float glint=wave.b*.64+.36*ripple;
-      vec3 c=mix(vec3(.007,.106,.236),vec3(.015,.42,.536),smoothstep(.21,.81,wash.r));
-      c*=.81+.35*wave.g;
-      c=mix(c,vec3(.106,.691,.58),smoothstep(.19,.89,shallow));
-      float fresnel=pow(1.-abs(v.y)/max(dist,.1),3.);
-      c=mix(c,vec3(.52,.755,.855),fresnel*(.26+wash.g));
-      c=mix(c,vec3(1.,.93,.74),smoothstep(.645,.794,glint)*(1.-smoothstep(122.,560.,dist)*.7));
-      c=mix(c,vec3(.49,.7,.81),smoothstep(180.,1550.,dist));
+      // Reflected shoreline and sky, broken up into long moving brush marks.
+      vec3 wind=texture2D(brush,r.xz*vec2(.00091,.00104)+wash.gr*.01+vec2(.001,-.00066)*seconds).rgb;
+      float Fresnel=1.-abs(v.y)/max(dist,.1);
+      vec2 reflected=r.xz-v.xz/max(1.,v.y)*61.+(wave.rg-.5)*18.+(wind.b-.5)*84.;
+      float isLand=smoothstep(.82,.974,texture2D(basin,.5+reflected/4617.).r);
+      vec3 c=mix(vec3(.007,.103,.207),vec3(.015,.359,.51),smoothstep(.21,.81,wash.r));
+      c=mix(c,vec3(.043,.573,.505),smoothstep(.28,.906,shallow));
+      c*=.81+.21*wave.g+.22*wind.b;
+      c=mix(c,vec3(.012,.139,.23),isLand*(.38+.32*Fresnel));
+      float slash=smoothstep(.574,.626,wind.b+.28*(wave.b-.46));
+      c+=vec3(.079,.175,.176)*slash*(.41+wind.r);
+      c=mix(c,vec3(.52,.755,.855),Fresnel*Fresnel*(.32+wash.g));
+      float glint=wave.b*.72+.28*ripple;
+      float path=pow(max(0.,dot(normalize(v),normalize(vec3(.34,.79,.64)))),16.);
+      c=mix(c,vec3(1.,.94,.76),smoothstep(.632-.09*path,.772-.119*path,glint)*(.5+.47*path));
+      c=mix(c,vec3(.88,.965,.935),smoothstep(.694,.735,wind.b+.26*(wave.r-.5))*(.31+.64*path));
+      c=mix(c,vec3(.49,.7,.81),smoothstep(269.,1850.,dist));
+
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
@@ -191,17 +227,22 @@ const terrain=(()=>{
    for(let j=0;j<22;j++){
      const x=a+(rng()-.5)*68,z=b+(rng()-.5)*68,h=height(x,z)
      if(h<1||h>151+noise(x,z,113)*17)continue
-     const size=(4+rng()*8)*(1-.37*ease(h/140))
+     const size=(3+Math.pow(rng(),1.72)*12)*(1-.24*ease(h/140))
      stands.push([x,h-.1,-z,size,rng()])
    }
  }
-  // Bake soft crown shadows at the scale of the terrain grid.
- const canopy=new Float32Array(w*w)
+ // A windswept copse marks the island when looking down over the pass.
+ for(let i=0;i<124;i++){
+   const x=-79+rng()*73-36,z=1202+rng()*32-16,h=height(x,z)
+   if(h>2)stands.push([x,h-.1,-z,6+12*rng(),rng()*.7])
+ }
+ // Bake soft crown shadows at the scale of the terrain grid.
+ 
  for(const [x,h,z,size] of stands){
    const i=Math.round((x+size*.23)/step+N),j=Math.round(z/step+N)
-   canopy[i+j*w]+=size*.064
+   canopy[i+j*w]+=size*.033
  }
- land.setAttribute('stand',new T.BufferAttribute(canopy,1))
+ 
  const forest=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
  forest.instanceCount=stands.length
  forest.setAttribute('trunk',new T.InstancedBufferAttribute(new Float32Array(stands.flatMap(a=>a.slice(0,4))),4))
@@ -215,9 +256,9 @@ const terrain=(()=>{
       vec3 v=cameraPosition-trunk.xyz;
       float dist=length(v);
       vec3 right=normalize(vec3(v.z,.0001,-v.x));
-      vec3 branch=trunk.xyz+trunk.w*(right*position.x*.57+vec3(0.,uv.y-.06,0.));
+      vec3 branch=trunk.xyz+trunk.w*(right*position.x*.57+vec3(0.,uv.y-.078,0.));
       uvTree=vec2((floor(tint*4.)+uv.x)*.25,uv.y);
-      colorTree=mix(vec3(.006,.091,.083),vec3(.132,.367,.138),tint)*(.36+1.04*uv.y);
+      colorTree=mix(vec3(.006,.091,.083),vec3(.132,.367,.138),tint)*(.34+1.08*uv.y);
       fog=.52*smoothstep(100.,520.,dist)+.48*smoothstep(460.,1300.,dist);
       gl_Position=projectionMatrix*viewMatrix*vec4(branch,1.);
     }`,
@@ -226,7 +267,7 @@ const terrain=(()=>{
    uniform sampler2D atlas;
    void main(){
      vec4 branch=texture2D(atlas,uvTree);
-     if(branch.a<.46)discard;
+     if(branch.a<.39)discard;
      gl_FragColor=vec4(mix(colorTree*(.19+1.31*branch.r),vec3(.324,.562,.662),fog),1.);
      #include <colorspace_fragment>
    }`
@@ -235,6 +276,11 @@ const terrain=(()=>{
 
  return height
 })()
+
+
+
+
+
 
 
 

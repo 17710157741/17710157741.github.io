@@ -1,7 +1,7 @@
 const T=THREE, scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.13,4900)
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
 world.append(renderer.domElement)
-scene.fog=new T.Fog(0xa7cfc2,110,310)
+scene.fog=new T.Fog(0x95c6d6,125,555)
 const sun=new T.DirectionalLight(0xffedc4,2.52)
 sun.target.position.set(0,0,-29)
 sun.position.set(43,64,3)
@@ -36,9 +36,9 @@ paint.value.colorSpace=T.SRGBColorSpace
 function project(material,grass=false){
  material.customProgramCacheKey=()=>grass?'meadow':'painted'
  material.onBeforeCompile=shader=>{
- Object.assign(shader.uniforms,{picture:paint,develop:blend,clock:windClock})
+ Object.assign(shader.uniforms,{picture:paint,develop:blend,clock:windClock,fields:plots,shadeMap:lightMap,aircraft:gliderLight})
  shader.vertexShader='varying vec3 site; uniform float clock;\n'+shader.vertexShader.replace('#include <project_vertex>',(grass?'transformed.x+=.22*transformed.y*sin(transformed.z*.81+transformed.x*.38+clock*2.7);\n':'')+'#include <project_vertex>\nsite=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;')
- shader.fragmentShader='varying vec3 site;uniform sampler2D picture;uniform float develop;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+ shader.fragmentShader='varying vec3 site;uniform sampler2D picture,shadeMap,fields; uniform vec4 aircraft; uniform float clock;uniform float develop;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
  float depth=-site.z;
  vec2 p=vec2(.49,.49)+(site.xy-vec2(0.,2.26))*vec2(.917,.73)/max(.01,depth);
  float edge=smoothstep(.0,.21,min(min(p.x,p.y),min(1.-p.x,1.-p.y)))*step(.01,depth);
@@ -50,10 +50,16 @@ function project(material,grass=false){
  if(site.y<.012&&site.y>-.04&&diffuseColor.g>diffuseColor.r){
   vec2 field=abs(fract(site.xz*.021+grain*.015)*2.-1.);
   vec3 turf=texture2D(picture,vec2(.33,.433)+field*vec2(.13,.058)).rgb;
-  float bands=sin(q.y*.91+1.4*sin(q.x*.74)+.31*q.x)+.62*cos(q.x*.89+q.y*2.);
+    float bands=sin(q.y*.37+1.4*sin(q.x*.64)+.31*q.x)+.74*cos(q.x*.65+q.y*1.4);
+  vec2 ground=vec2(site.x,depth);
+  vec2 bend=vec2(sin(ground.y*.095)+.47*sin(ground.x*.17),cos(ground.x*.067)+.39*sin(ground.y*.157));
+  vec3 grassInk=texture2D(fields,.5+(ground+2.6*bend+.38*turf.rg)/512.).rgb;
+  vec3 farm=grassInk*(.95+.13*stroke+.15*turf.g);
   outgoingLight*=mix(vec3(.32,.68,.67),vec3(1.19,1.08,.82),smoothstep(-.8,1.4,bands+.48*turf.g));
   outgoingLight*=vec3(.62)+.76*turf;
   outgoingLight*=.75+.27*smoothstep(.1,2.,abs(q.y+9.)-9.);
+    float range=smoothstep(6.,33.,abs(site.x)+.22*abs(depth-34.));
+  outgoingLight=mix(outgoingLight,farm,range*.88+.12);
   float path=abs(site.x-1.6*sin((depth-19.)*.089));
   float road=1.-smoothstep(.75,1.14,path+.28*(stroke-.55));
   outgoingLight=mix(outgoingLight,vec3(.86,.64,.398)*(.79+.39*stroke),road*(1.-smoothstep(130.,172.,abs(depth))));
@@ -65,6 +71,23 @@ function project(material,grass=false){
    float shade=smoothstep(0.,2.8,depth)*(1.-smoothstep(3.,11.,depth+site.x*1.6));
    outgoingLight*=mix(vec3(1.),vec3(.18,.32,.38)+spots*.42,shade);
  }
+  if(site.y<3.){
+  vec2 ground=vec2(site.x,depth);
+  vec2 mapUV=(ground+vec2(72.,40.))/144.;
+  float area=smoothstep(0.,.068,min(min(mapUV.x,mapUV.y),min(1.-mapUV.x,1.-mapUV.y)));
+  vec2 shade=texture2D(shadeMap,mapUV+vec2(.0011*sin(clock+q.y*2.),.0004*cos(clock-q.x))).rg;
+  float leafShade=(1.-shade.r)*(.92-.43*stroke);
+  float occlusion=(1.-shade.g)*.62+leafShade;
+  outgoingLight*=mix(vec3(1.),vec3(.31,.53,.74),min(1.,area*occlusion*(1.-smoothstep(.32,3.,site.y))));
+  vec2 shadow=ground-aircraft.xy+vec2(.44,-.38)*(aircraft.z-site.y);
+  vec2 heading=vec2(sin(aircraft.w),cos(aircraft.w));
+  float along=dot(shadow,heading),across=abs(dot(shadow,vec2(heading.y,-heading.x)));
+
+  float outline=max(max(across+.55*along-.49,-.41-along),-.18*across-along-.32);
+  float blur=.037+.02*aircraft.z;
+  float wingShade=(1.-smoothstep(-blur,blur,outline))*(1.-smoothstep(2.,11.,aircraft.z));
+  outgoingLight*=mix(vec3(1.),vec3(.36,.44,.55),wingShade);
+ }
  float fade=smoothstep(.0,1.,develop*1.35-.32*clamp(depth/35.,0.,1.));
  outgoingLight=mix(outgoingLight,ink,edge*(1.-fade));
  #include <opaque_fragment>`)
@@ -72,27 +95,7 @@ function project(material,grass=false){
  return material
 }
 
-const skyDome=new T.Mesh(new T.SphereGeometry(4400,72,48),new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,uniforms:{picture:paint},
- vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`uniform sampler2D picture;varying vec3 ray;
- void main(){
- vec3 n=normalize(ray);
- float a=atan(n.x,-n.z);
- float f=abs(a);
- float u=.49+sign(a)*(.477-abs(mod(f*1.034,.954)-.477));
- float h=n.y/max(.01,length(n.xz));
- float v=.846+abs(mod(.74*h-.305+.139,.278)-.139);
- v+=.014*sin(a*9.+h*5.);
- vec3 c=texture2D(picture,vec2(.008+u*.86,clamp(v,.49,.997))).rgb;
- c=mix(c,vec3(.425,.704,.875),1.-smoothstep(.065,.415,h));
- float sun=pow(max(0.,dot(n,normalize(vec3(.8,.63,-.44)))),8.);
- c=mix(c,vec3(.022,.29,.58),smoothstep(.565,.744,h));
- c+=sun*vec3(.41,.289,.125);
- gl_FragColor=vec4(c,1.);
- #include <colorspace_fragment>
- }`
-}))
+const skyDome=skies(paint,windClock)
 scene.add(skyDome)
 function river(x){return 9+15*sin(x*.047)*sin(x*.024)}
 function wet(x,z){return abs(z-river(x))<10}
@@ -162,6 +165,7 @@ for(const s of [-1,1])for(let i=0;i<34;i++){
  for(const h of [.31,.72])dab(a,h,b+.85,.075,.09,1.78,0xb38a5b,0,box,-s*.105*cos(i*.18))
  if(i%6===1)hedge(a+s*1.3,b,1.05)
 }
+lightMap.value=valleyLight();plots.value=pastures()
 plantGrove()
 for(const [geo,list] of batches){
  const material=project(new T.MeshLambertMaterial())
@@ -180,6 +184,7 @@ for(const [geo,list] of batches){
 
 const plane=paperGlider(),flockStep=summerFlight()
 scene.add(plane)
+const confetti=scatterPetals(),vapour=wingVapour()
 const route=[[0,2,36],[0,2,51],[24,8,79],[53,12,65],[68,6,25],[57,8,-20],[10,15,-38],[-30,8,-23],[-36,7,17]]
 const rings=route.map(([x,y,d],i)=>{
  const group=new T.Group()
@@ -310,7 +315,7 @@ function goals(dt){
  const n=r.userData.normal
  const a=n.dot(prevPos)-n.dot(r.position),b=n.dot(current)-n.dot(r.position)
  if(a*b<=0&&a!==b&&prevPos.clone().lerp(current,a/(a-b)).distanceTo(r.position)<2.15){
- r.visible=false;r.userData.got=true;score++;chime()
+ r.visible=false;r.userData.got=true;score++;chime();confetti.launch(current,yaw)
  }
  }
  const next=rings.find(r=>!r.userData.got)
@@ -351,7 +356,7 @@ function frame(now){
  const focal=.73*min(1,camera.aspect/.7962)*(1-spread)+(.76+.17*sin(u*Math.PI))*spread
  camera.fov=2*Math.atan(.5/focal)*180/Math.PI;camera.updateProjectionMatrix()
  const valleyBelow=y-terrain(x+sin(yaw)*88,z+cos(yaw)*88)
- const tilt=.07*ease((y-140)/140)+.48*ease((valleyBelow-18)/216)-.17*ease((-valleyBelow-13)/65)
+ const tilt=.07*ease((y-140)/140)+.48*ease((valleyBelow-18)/216)-.53*ease((-valleyBelow-4)/63)
  bankView+=(tilt-bankView)*(1-Math.exp(-dt*3.1))
  const follow=max(-1.04,pitch*.68-bankView*(1.-abs(pitch)*.52))
  camera.position.set(x-sin(yaw)*5.2*cos(follow),max(1.05,y+.26+1.24*u-4*sin(follow)),5.2*cos(yaw)*cos(follow)-z)
@@ -359,11 +364,18 @@ function frame(now){
  camera.position.y=max(camera.position.y,terrain(camera.position.x,-camera.position.z)+2)
  skyDome.position.copy(camera.position)
  plane.position.set(x,y+.045*sin(now*.003),-z)
- plane.rotation.set(pitch,-yaw,-roll,'YXZ')
+ plane.rotation.set(pitch-.54*min(0,bankView),-yaw,-roll,'YXZ')
  plane.scale.setScalar(intro?ease((time-5.3)/2):1)
+ confetti.step(dt)
+ vapour(plane,!intro&&(boosting||keys.shift||abs(roll)>.44&&y>9),dt)
  dust.visible=!intro;dust.position.x=sin(now*.0006)
- for(const m of chunks)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+320
- flockStep(now*.001,u);windClock.value=now*.001;updateBrook(now*.001)
+ for(const m of chunks)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+540
+ flockStep(now*.001,u);gliderLight.value.set(x,z,plane.scale.x<.6?99:y,yaw);windClock.value=now*.001;updateBrook(now*.001)
  renderer.render(scene,camera)
  requestAnimationFrame(frame)
 }
+
+
+
+
+

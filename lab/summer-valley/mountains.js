@@ -136,6 +136,27 @@ const terrain=(()=>{
       ice*=.85+.22*flakes.g+.08*smoothstep(.55,.65,flakes.b);
       col=mix(col,ice,max(snow,streak*.82));
       col*=(.73+.25*ink+.13*grit.g+.12*chip.g+.14*tooth)*(.27+.73*cloud);
+      // Cast the viaduct's stone piers and open arches onto the hillside.
+      if(site.y<78. && site.x>20. && site.x<474. && site.z< -236. && site.z> -380.){
+       vec2 p=site.xz-vec2(190.,-480.);
+       vec2 ray=normalize(vec2(-.84,.32));
+       float b=dot(p,ray);
+       float discriminant=b*b-dot(p,p)+44100.;
+       if(discriminant>0.){
+        float shadowWeight=0.;
+        for(int i=0;i<2;++i){
+         float t=-b+(i==0?-1.:1.)*sqrt(discriminant);
+         vec2 hit=p+t*ray;
+         float angle=210.*atan(hit.x,hit.y);
+         float dy=site.y+.857*t;
+         float arc=length(vec2(mod(angle+18.,36.)-18.,max(0.,dy-55.)));
+         float stone=max(smoothstep(13.,16.,arc),smoothstep(158.,161.,abs(angle)));
+         float span=smoothstep(-188.,-185.,angle)*(1.-smoothstep(197.,200.,angle));
+         shadowWeight=max(shadowWeight,span*stone*smoothstep(-5.,3.,t)*(1.-smoothstep(74.,79.,dy)));
+        }
+        col*=mix(vec3(1.),vec3(.39,.55,.72),shadowWeight);
+       }
+      }
 
       // Preserve the artist's snow shapes from the bridge, revealing relief on approach.
       vec2 p=vec2(.49,.49)+(site.xy-vec2(0.,2.26))*vec2(.917,.73)/max(1.,-site.z);

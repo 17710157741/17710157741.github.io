@@ -27,7 +27,7 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 .clean button{opacity:0;background:none;backdrop-filter:none}
 .clean button:hover,.clean button:active{opacity:1}
 @media(max-width:600px){button span{display:none}button{padding:10px}#boost svg{width:23px;height:23px}#tip{font-size:12px}}
-</style>
+</style><link rel="stylesheet" href="postcards.css?v=6">
 <div id="world"></div>
 <div id="controls">
  <div id="hud" hidden></div>
@@ -35,15 +35,40 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
  <button hidden id="home" aria-label="回到桥头" title="回到桥头 · R"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.6 8.6 0 1 1 2.5 8"/></svg><span>回到桥头</span></button>
  <button hidden id="boost" aria-label="按住加速" title="按住加速 · Shift"><svg viewBox="0 0 24 24"><path d="m6 5 7 7-7 7m8-14 7 7-7 7"/></svg><span>按住加速</span></button>
  <button hidden id="viewMode" aria-label="隐藏或显示提示" title="隐藏或显示提示 · H"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+ <button id="postBook" hidden title="夏山明信片 · M" aria-label="夏山明信片"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>明信片</span><b id="countCards"></b></button>
+ <button id="stamp" hidden aria-live="polite"></button>
+ <div id="follow" hidden><small>领航中</small><span id="guideLabel"></span><button id="stopGuide">停止</button></div>
 </div>
+<dialog id="drawer" aria-labelledby="bookTitle">
+ <div id="paper">
+  <header><div><small>SUMMER VALLEY　 /　 POST</small><h2 id="bookTitle">夏山明信片</h2></div>
+   <button id="closeBook" title="继续飞行" aria-label="继续飞行"><svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg></button>
+  </header>
+  <div id="overview">
+   <div id="pages"></div>
+   <footer><span id="albumProgress"></span><p id="footnote"></p><button id="cancelFlight">停止领航</button></footer>
+  </div>
+  <div id="focusCard" hidden>
+   <img id="cardPicture" alt="夏山风景">
+   <section><p id="cardNote"></p><b id="stampDate"></b></section>
+   <footer><button id="backBook">返回图册</button><button id="download">保存图片</button><button id="toStop">带我飞过去</button></footer>
+  </div>
+ </div>
+</dialog>
 <div id="start" onclick="this.dataset.pending=1" role="button" aria-label="点击进入画中" tabindex="0"><img id="art" src="painting.webp?v=2" alt="雪山下的木桥和村庄"></div>
 <script src="three.js"></script>
-<script src="cottages.js?v=5"></script>
-<script src="daylight.js?v=5"></script><script src="grove.js?v=5"></script>
-<script src="brook.js?v=5"></script>
-<script src="flight.js?v=5"></script>
-<script src="game.js?v=5"></script>
-<script src="mountains.js?v=5"></script>
+<script src="cottages.js?v=6"></script>
+<script src="daylight.js?v=6"></script><script src="grove.js?v=6"></script>
+<script src="brook.js?v=6"></script>
+<script src="flight.js?v=6"></script>
+<script src="postcards.js?v=6"></script>
+<script src="windmill.js?v=6"></script>
+<script src="balloons.js?v=6"></script>
+<script src="rail.js?v=6"></script>
+<script src="beacon.js?v=6"></script>
+<script src="game.js?v=6"></script>
+<script src="mountains.js?v=6"></script>
 </html>
+
 
 

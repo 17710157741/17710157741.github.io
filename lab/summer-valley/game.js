@@ -33,6 +33,39 @@ function dab(x,y,z,w,h,d,color,angle=0,geo=box,turn=0){
 // Reproject the painting from the eye at the bridge entrance.
 const paint={value:new T.Texture(art)},blend={value:0}
 paint.value.colorSpace=T.SRGBColorSpace
+// Match the exact canvas framing on the first frame. The paint gives way
+// along its own brush marks, keeping the vanishing point visible longest.
+const opening=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+ transparent:true,depthTest:false,depthWrite:false,
+ uniforms:{picture:paint,extent:{value:new T.Vector2()},progress:{value:0}},
+ vertexShader:`
+  uniform vec2 extent;
+  varying vec2 uvArt;
+  void main(){uvArt=.5+.5*position.xy*extent;gl_Position=vec4(position.xy,0.,1.);}
+ `,
+ fragmentShader:`
+  varying vec2 uvArt;
+  uniform sampler2D picture;
+  uniform float progress;
+  void main(){
+   vec2 p=uvArt;
+   vec3 color=texture2D(picture,p).rgb;
+   vec2 edge=min(p,1.-p);
+   float margin=min(edge.x,edge.y);
+   if(margin<0.) discard;
+   float pigments=dot(textureLod(picture,p,3.).rgb,vec3(.37,.45,.18));
+   vec2 d=(p-vec2(.5,.426))*vec2(.96,.84);
+   float reveal=1.-length(d)*1.66;
+   reveal=min(reveal,.12+margin*2.35);
+   reveal+=.089*(pigments-.35)+.021*sin(32.*p.x+18.*p.y)+.018*sin(p.y*49.-23.*p.x);
+   float mask=smoothstep(progress-.145,progress+.145,reveal);
+   mask*=mix(1.,smoothstep(0.,.065,margin),smoothstep(-.19,.12,progress));
+   gl_FragColor=vec4(color,mask);
+   #include <colorspace_fragment>
+  }
+ `
+}))
+opening.frustumCulled=false;opening.renderOrder=10000;opening.visible=false;scene.add(opening)
 function project(material,grass=false){
  material.customProgramCacheKey=()=>grass?'meadow':'painted'
  material.onBeforeCompile=shader=>{
@@ -100,14 +133,14 @@ scene.add(skyDome)
 function river(x){return 9+15*sin(x*.047)*sin(x*.024)}
 function wet(x,z){return abs(z-river(x))<10}
 buildBridge()
-const obstacles=[]
+const obstacles=[],distantObstacles=[]
 
 seed=517;house(11.9,25);house(8.6,28);house(-9,55);house(-16,59)
 for(let i=0;i<13;i++){
- tree(-9.8-rand()*14,21+rand()*18,6+rand()*6.3)
+ tree(-17-rand()*14,21+rand()*13,6+rand()*6.3)
  tree(14+rand()*13,30+rand()*14,7+rand()*6)
 }
-tree(-9.6,21.8,9.3);tree(17.2,25,11)
+tree(-12.4,21.8,8.2);tree(17.2,25,11)
 for(let i=0;i<8;i++){
  tree(6+rand()*12,-3-rand()*8,8+rand()*6)
  tree(-7-rand()*10,-4-rand()*9,7+rand()*7)
@@ -165,6 +198,7 @@ for(const s of [-1,1])for(let i=0;i<34;i++){
  for(const h of [.31,.72])dab(a,h,b+.85,.075,.09,1.78,0xb38a5b,0,box,-s*.105*cos(i*.18))
  if(i%6===1)hedge(a+s*1.3,b,1.05)
 }
+const millStep=buildWindmill()
 lightMap.value=valleyLight();plots.value=pastures()
 plantGrove()
 for(const [geo,list] of batches){
@@ -220,6 +254,7 @@ const motes=new T.BufferGeometry()
 motes.setAttribute('position',new T.Float32BufferAttribute(Array.from({length:300},(_,i)=>rand()*[40,8,-240][i%3]-(i%3?0:20)),3))
 const dust=new T.Points(motes,new T.PointsMaterial({color:0xfffbc7,size:.065}))
 scene.add(dust)
+let landmarks=[],elapsed=0
 let phase='still',time=0,last=0,x=0,z=0,score=0,down=null,keys={},sound
 function chime(){
  if(!sound)return
@@ -238,6 +273,7 @@ async function begin(){
  phase='loading'
  if(document.readyState==='loading')await new Promise(resolve=>window.addEventListener('DOMContentLoaded',resolve,{once:true}))
  await art.decode();paint.value.image=await createImageBitmap(art,{imageOrientation:"flipY"});paint.value.needsUpdate=true
+ landmarks=[buildBalloons(),buildRail(),buildBeacon()]
  phase='intro';time=0;last=performance.now()
  if(window.AudioContext)sound=new AudioContext()
  requestAnimationFrame(frame)
@@ -248,6 +284,10 @@ if(start.dataset.pending)begin()
 let y=2,yaw=0,pitch=0,roll=0,unlocked=false,stick=[0,0],age=0
 const prevPos=new T.Vector3(),v=new T.Vector3()
 onkeydown=e=>{
+ if(e.key.toLowerCase()==='m'&&!e.repeat){drawer.open?closeDrawer():openBook();return}
+ if(drawer.open)return
+ if(e.key==='Escape')clearGuide()
+ if(e.key===' '&&phase==='play'){e.preventDefault();if(guide)clearGuide()}
  keys[e.key.toLowerCase()]=true
  if(e.key.toLowerCase()==='h'&&!e.repeat)viewMode.click()
  if(e.key==='Enter'||e.key===' ')begin()
@@ -265,24 +305,28 @@ boost.onlostpointercapture=()=>boosting=false
 home.onclick=()=>fly()
 viewMode.onclick=()=>controls.classList.toggle('clean')
 function fly(){
- phase='play';viewMode.hidden=boost.hidden=home.hidden=tip.hidden=false
- time=x=yaw=pitch=bankView=roll=0;y=2;z=11;release()
+ phase='play';postBook.hidden=viewMode.hidden=boost.hidden=home.hidden=tip.hidden=false
+ clearGuide();stampTime=0;stamp.hidden=true;time=x=yaw=pitch=bankView=roll=0;y=2;z=11;release()
 }
 function ease(v){v=max(0,min(1,v));return v*v*(3-2*v)}
 function steer(dt){
  const key=(a,b)=>Number(!!(keys[a]||keys[b]))
  const turn=clamp(key('arrowright','d')-key('arrowleft','a')+stick[0],1)
  const lift=clamp(key('arrowup','w')-key('arrowdown','s')+stick[1],1)
+ if(guide&&(turn||lift))clearGuide()
+ prevPos.set(x,y,-z)
+ if(guide)guidedMotion(dt)
+ else {
  const smooth=1-Math.exp(-dt*5)
  roll+=(turn*.71-roll)*smooth
  pitch+=(lift*1.04-pitch)*smooth
  yaw+=roll*dt*1.85
  const cruise=ease((Math.hypot(x,z)-82)/175)
  const speed=(keys.shift||boosting?62:keys[' ']?2.5:8+24*cruise)*(.2+.8*ease(time/1.7))
- prevPos.set(x,y,-z)
  x+=sin(yaw)*cos(pitch)*dt*speed
  z+=cos(yaw)*cos(pitch)*dt*speed
  y+=sin(pitch)*dt*speed
+ }
  const radius=Math.hypot(x,z)
  if(radius>1600){
  const back=Math.atan2(-x,-z)-yaw
@@ -301,6 +345,12 @@ function steer(dt){
  ground=max(ground,ht+5+14*(1-ease((ht-148)/28))*ease((ht+1)/7)-ahead*.32)
  }
  }
+  for(const [a,b,h,r,base] of distantObstacles){
+  if(base!==undefined&&y<base-1.6)continue
+  const gap=Math.hypot(a-x,b-z)-r
+  if(gap<8)ground=max(ground,(h+2)*ease(1-gap/8))
+ }
+ if(z>228&&z<398&&x>-12&&x<392)ground=railClearance(x,z,max(y,ground),ground)
  y=min(690,max(y,ground))
  if(!unlocked&&z>=19&&prevPos.z>-19&&abs(x)<2.4){unlocked=true;chime()}
 }
@@ -320,6 +370,8 @@ function goals(dt){
  }
  const next=rings.find(r=>!r.userData.got)
  hud.hidden=phase!=='play'
+ visit(dt)
+ if(guide){hud.textContent='拖动或按方向键接管';return}
  if(Math.hypot(x,z)>125){
  const area= Math.hypot(x,z)>1570?'返航边界':z>1000?'山后湖区':z>610?'雪山之巅':z>250?'雪山南坡':'夏山林海'
  hud.textContent=area+'　'+Math.round(y)+' m'
@@ -333,27 +385,35 @@ function goals(dt){
  hud.textContent='✿ '+score+'/9　'+dir+' '+Math.round(current.distanceTo(d))+' m'+(abs(d.y-y)>2?(d.y>y?' 升高':' 降低'):'')
 }
 function frame(now){
+ if(drawer.open||document.hidden){last=now;requestAnimationFrame(frame);return}
  const dt=min(phase==='intro'?.36:.18,(now-last)/1000);last=now;time+=dt
  if(phase==='intro'&&time>=8){
   renderer.domElement.style.clipPath='none';blend.value=1;start.hidden=true;fly()
  }
- const intro=phase==='intro',u=intro?ease((time-2.2)/5.8):1
- const spread=intro?ease((time-.64)/4.3):1
+ elapsed+=dt
+ const intro=phase==='intro',u=intro?ease((time-2.96)/5.04):1
+ const spread=intro?ease((time-.38)/4.7):1
+ opening.visible=intro&&time<4.64
  if(intro){
  const w=min(innerWidth,innerHeight*.7962),h=w/.7962
  const dx=(innerWidth-w)*.5*(1-spread),dy=(innerHeight-h)*.5*(1-spread)
  renderer.domElement.style.clipPath='inset('+dy+'px '+dx+'px)'
- start.style.opacity=1-ease(time/1.95)
+ start.style.opacity=1-ease(time/.42)
  start.style.background='transparent'
- blend.value=ease((time-1.1)/5.7)
- z=5.2+5.8*u*u*u;y=2
+ blend.value=.71+.29*ease((time-.46)/3.96)
+ // Keep the lens ahead of the terrain grid line at zero while framing the canvas.
+ z=5.28+.3*spread+5.42*u*u*u;y=2
  }else{
  const count=max(1,Math.ceil(dt/.04))
  for(let i=0;i<count;i++){steer(dt/count);goals(dt/count)}
- tip.hidden=time>5
+ tip.hidden=time>5||!!guide
  }
  if(intro)goals(dt)
- const focal=.73*min(1,camera.aspect/.7962)*(1-spread)+(.76+.17*sin(u*Math.PI))*spread
+ const focal=.73*min(1,camera.aspect/.7962)*(1-spread)+(.76+.17*sin(u*Math.PI))*spread+.088*sin(spread*Math.PI)
+ if(opening.visible){
+  opening.material.uniforms.extent.value.set(camera.aspect/art.naturalWidth*art.naturalHeight/focal*.73,.73/focal)
+  opening.material.uniforms.progress.value=-.26+time*.34
+ }
  camera.fov=2*Math.atan(.5/focal)*180/Math.PI;camera.updateProjectionMatrix()
  const valleyBelow=y-terrain(x+sin(yaw)*88,z+cos(yaw)*88)
  const tilt=.07*ease((y-140)/140)+.48*ease((valleyBelow-18)/216)-.53*ease((-valleyBelow-4)/63)
@@ -370,10 +430,14 @@ function frame(now){
  vapour(plane,!intro&&(boosting||keys.shift||abs(roll)>.44&&y>9),dt)
  dust.visible=!intro;dust.position.x=sin(now*.0006)
  for(const m of chunks)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+540
- flockStep(now*.001,u);gliderLight.value.set(x,z,plane.scale.x<.6?99:y,yaw);windClock.value=now*.001;updateBrook(now*.001)
+ millStep(elapsed)
+ for(const animate of landmarks)animate(elapsed,u)
+ flockStep(elapsed,u);gliderLight.value.set(x,z,plane.scale.x<.6?99:y,yaw);windClock.value=elapsed;updateBrook(elapsed)
  renderer.render(scene,camera)
  requestAnimationFrame(frame)
 }
+
+
 
 
 

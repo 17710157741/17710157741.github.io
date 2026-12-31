@@ -1,0 +1,65 @@
+#postBook{top:var(--space);right:calc(var(--space) + 124px);background:#173f4cc9}
+#postBook b{font:600 13px/1.2 system-ui}
+#postBook svg{color:#ffdc80}
+#follow{position:absolute;top:calc(var(--space) + 47px);right:var(--space);display:flex;align-items:center;gap:12px;padding:7px 8px 7px 14px;background:#124555db;border-radius:22px;font-size:13px}
+#follow small{font-size:11px;color:#fff4b0}
+#stopGuide{position:static;padding:3px 8px;font-size:12px;background:none}
+#stamp{position:absolute;top:12%;left:50%;transform:translateX(-50%);background:#fff8e6;border:none;border-radius:3px;padding:6px 21px 6px 6px;text-shadow:none;color:#194449;gap:15px;box-shadow:0 6px 21px #0f393738}
+#stamp img{width:85px;height:53px;object-fit:cover}
+#stamp small{color:#ad512e;letter-spacing:1.5px;font-size:11px}
+#stamp strong{display:block;text-align:left;font:600 16px/1.6 "Microsoft Yahei",sans-serif}
+.clean #postBook,.clean #stamp,.clean #follow{display:none!important}
+#drawer{width:min(820px,94vw);max-height:92dvh;background:none;box-shadow:0 16px 70px #112c35a1;color:#19484b;border:none;border-radius:8px;padding:0;overscroll-behavior:contain}
+#drawer::backdrop{background:#12313ea3;backdrop-filter:blur(7px)}
+#drawer,#drawer *{touch-action:pan-y}
+#paper{background:radial-gradient(ellipse at 38% 5%,#fffdf3,#efe6cb);padding:clamp(16px,3vw,32px);border-top:5px solid transparent;border-image:repeating-linear-gradient(120deg,#bc5634 0 20px,#fcf8df 20px 34px,#376776 34px 54px,#fcf8df 54px 68px) 5}
+#paper button{position:relative;display:inline-flex;justify-content:center;text-shadow:none;background:none;backdrop-filter:none;color:#18484b;border:1px solid #39666155;cursor:pointer}
+#paper button:hover,#paper button:focus-visible{background:#d9e3ce}
+#paper button:focus-visible{outline:2px solid #14777e}
+#paper header,#paper footer,#paper section{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#paper h2{font:600 clamp(21px,3.8vw,32px)/1.34 "STSong","SimSun",serif;letter-spacing:3px;margin:3px 0}
+#paper header small,#albumProgress{font:600 11px Georgia,serif;color:#b24b2b;letter-spacing:3px}
+#paper header{padding-bottom:12px;border-bottom:1px dashed #41645b72}
+#paper #closeBook{padding:10px}
+#pages{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,2vw,18px);margin:18px 0}
+#pages button.print{display:block;text-align:left;padding:7px;border:0;border-radius:2px;background:#fffef6;box-shadow:0 3px 6px #3a392420;transition:transform .16s ease}
+#pages .print:hover{transform:translateY(-3px) rotate(-1deg)}
+.print img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;filter:saturate(.62) contrast(.86)}
+.visited img{filter:none}
+.print div{display:flex;align-items:center;justify-content:space-between;padding:9px 3px 4px;gap:3px}
+.print b{font-size:14px;letter-spacing:1px}
+.print small{font-size:11px;color:#51747b}
+.print.visited small,#stampDate{color:#ad482c;font-weight:600}
+#paper #toStop{background:#185456;color:#fff;padding-inline:20px}
+#paper #toStop:hover{background:#257473}
+#albumProgress{font-size:19px;white-space:nowrap;letter-spacing:1px}
+#paper p{font-size:14px;line-height:1.65;margin:10px 0}
+#cardPicture{display:block;width:100%;max-height:49dvh;object-fit:contain;margin:14px auto 0}
+#stampDate{font:600 14px monospace;white-space:nowrap;transform:rotate(-5deg);border:1.5px solid currentColor;padding:5px}
+#paper footer{margin-top:12px;flex-wrap:wrap}
+#download{margin-left:auto}
+@media(max-width:850px),(max-height:510px){
+ #controls:has(#follow:not([hidden])) #stamp{top:calc(var(--space) + 91px)}
+ #stamp{top:max(12%,calc(var(--space) + 48px))}
+}
+@media(max-height:460px){
+ #controls:has(#follow:not([hidden])) #stamp{top:calc(var(--space) + 46px);left:var(--space);transform:none}
+ #stamp img{width:53px;height:36px}
+ #stamp strong{font-size:13px}
+}
+@media(max-width:600px){
+ #postBook{right:calc(var(--space) + 46px);gap:4px;padding:10px 9px}
+ #postBook b{font-size:11px}#hud{font-size:12px;letter-spacing:0;gap:4px}
+ #postBook span{display:none}
+ #tip{max-width:62vw;white-space:normal;text-align:center}
+ #pages{grid-template-columns:repeat(2,1fr)}
+ #pages .print b{font-size:12px;letter-spacing:0}
+ #pages .print small{font-size:10px;letter-spacing:0}
+ #pages .print div{padding:7px 0 2px}
+ #paper footer{gap:7px}
+ #paper button,#paper #toStop{font-size:12px;padding:9px 10px}
+ #paper p{font-size:12px}
+ #stamp{white-space:nowrap;top:18%}
+ #stamp img{width:63px;height:46px}
+ #stampDate{font-size:11px}
+}

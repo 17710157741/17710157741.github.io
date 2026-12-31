@@ -27,7 +27,8 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 .clean button{opacity:0;background:none;backdrop-filter:none}
 .clean button:hover,.clean button:active{opacity:1}
 @media(max-width:600px){button span{display:none}button{padding:10px}#boost svg{width:23px;height:23px}#tip{font-size:12px}}
-</style><link rel="stylesheet" href="postcards.css?v=6">
+</style><link rel="stylesheet" href="postcards.css?v=7">
+<link rel="stylesheet" href="airmail.css?v=7">
 <div id="world"></div>
 <div id="controls">
  <div id="hud" hidden></div>
@@ -37,6 +38,10 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
  <button hidden id="viewMode" aria-label="隐藏或显示提示" title="隐藏或显示提示 · H"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
  <button id="postBook" hidden title="夏山明信片 · M" aria-label="夏山明信片"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>明信片</span><b id="countCards"></b></button>
  <button id="stamp" hidden aria-live="polite"></button>
+ <button hidden id="postOffice" title="夏山邮局 · P" aria-label="夏山邮局"><svg viewBox="0 0 24 24"><path d="M4 13v-2a6 6 0 0 1 6-6h5a6 6 0 0 1 6 6v6H4v-4zm8 4v5m4-5v-6a6 6 0 0 0-6-6m-3 6h6M3 5v4m0-4h4V2H3z"/></svg>邮局<i></i></button>
+ <div id="dispatch" hidden><span id="mailRoute"></span><button id="mailGuide"></button><button id="mailExit" aria-label="取消送信" title="取消送信">×</button></div>
+ <div id="wind" hidden><div id="meter"><div id="windPrompt">指针进入金色区时投信</div><div id="dial"><i></i><b></b></div></div><button id="dropMail">投信 <kbd>F</kbd></button></div>
+ <div id="receipt" hidden aria-live="polite"><div id="replySeal"></div><div><small id="deliveryMark"></small><h3 id="replyHead"></h3><p id="replyNote"></p><footer><button id="carryOn">自由飞行</button><button id="nextLetter">下一封信</button></footer></div></div>
  <div id="follow" hidden><small>领航中</small><span id="guideLabel"></span><button id="stopGuide">停止</button></div>
 </div>
 <dialog id="drawer" aria-labelledby="bookTitle">
@@ -55,20 +60,41 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
   </div>
  </div>
 </dialog>
+<dialog id="office" aria-labelledby="officeName">
+ <section id="mailPage">
+  <header><div><small>SUMMER VALLEY　 /　 AIR MAIL</small><h2 id="officeName">夏山邮局</h2></div><span id="deliveryCount"></span><button id="closeOffice" aria-label="关闭邮局"><svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg></button></header>
+  <div id="mailGrid">
+   <nav id="inbox" aria-label="选择信件"></nav>
+   <article id="stationery">
+    <figure><img alt="" id="mailPhoto"><figcaption id="letterHead"></figcaption></figure>
+    <div id="letterPaper"><small id="dear"></small><p id="letterBody"></p><div id="signOff"></div>
+     <footer><span id="mailInfo"></span><button id="accept">领信出发</button></footer>
+    </div>
+   </article>
+  </div>
+  <div id="hangar"><div><strong>纸飞机</strong><small id="paintName"></small></div><div id="liveries"></div><p id="paintHint"></p></div>
+ </section>
+</dialog>
 <div id="start" onclick="this.dataset.pending=1" role="button" aria-label="点击进入画中" tabindex="0"><img id="art" src="painting.webp?v=2" alt="雪山下的木桥和村庄"></div>
 <script src="three.js"></script>
-<script src="cottages.js?v=6"></script>
-<script src="daylight.js?v=6"></script><script src="grove.js?v=6"></script>
-<script src="brook.js?v=6"></script>
-<script src="flight.js?v=6"></script>
-<script src="postcards.js?v=6"></script>
-<script src="windmill.js?v=6"></script>
-<script src="balloons.js?v=6"></script>
-<script src="rail.js?v=6"></script>
-<script src="beacon.js?v=6"></script>
-<script src="game.js?v=6"></script>
-<script src="mountains.js?v=6"></script>
+<script src="cottages.js?v=7"></script>
+<script src="daylight.js?v=7"></script><script src="grove.js?v=7"></script>
+<script src="brook.js?v=7"></script>
+<script src="flight.js?v=7"></script>
+<script src="postcards.js?v=7"></script>
+<script src="windmill.js?v=7"></script>
+<script src="balloons.js?v=7"></script>
+<script src="rail.js?v=7"></script>
+<script src="beacon.js?v=7"></script>
+<script src="lavender.js?v=7"></script>
+<script src="cableway.js?v=7"></script>
+<script src="observatory.js?v=7"></script>
+<script src="airmail.js?v=7"></script>
+<script src="postal-flight.js?v=7"></script>
+<script src="game.js?v=7"></script>
+<script src="mountains.js?v=7"></script>
 </html>
+
 
 
 

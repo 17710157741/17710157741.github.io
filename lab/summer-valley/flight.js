@@ -85,6 +85,7 @@ function scatterPetals(){
 // Two short vapour ribbons reveal turns when gliding quickly.
 function wingVapour(){
  const length=23
+ const dyes=[[.99,.97,.82],[.8,.51,1.],[1.,.51,.22],[.26,.84,1.]]
  const tracks=[-1,1].map(s=>{
   const positions=new Float32Array(length*6),uv=[],idx=[]
   for(let i=0;i<length;i++){
@@ -97,9 +98,9 @@ function wingVapour(){
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setIndex(idx)
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({
-   uniforms:{strength:{value:0}},transparent:true,side:T.DoubleSide,depthWrite:false,
+   uniforms:{strength:{value:0},ink:{value:new T.Vector3()}},transparent:true,side:T.DoubleSide,depthWrite:false,
    vertexShader:'varying vec2 p; void main(){p=uv; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-   fragmentShader:'varying vec2 p;uniform float strength;void main(){float a=sin(p.x*3.14159)*(1.-p.y)*strength;gl_FragColor=vec4(.99,.97,.82,a);}'
+   fragmentShader:'varying vec2 p;uniform float strength;uniform vec3 ink;void main(){float core=sin(p.x*3.14159);float a=core*(1.-p.y)*strength;gl_FragColor=vec4(mix(ink,vec3(1.,.99,.89),.72*pow(max(0.,core),11.)),a);}'
   }))
   mesh.frustumCulled=false;scene.add(mesh)
   return {s,mesh,positions,path:[]}
@@ -107,7 +108,9 @@ function wingVapour(){
  let power=0,clock=0
  const point=new T.Vector3()
  return (plane,fast,dt)=>{
-  clock+=dt;power+=((fast?.61:0)-power)*(1-Math.exp(-dt*5))
+  const suit=phase==='play'?airPost.trail:0
+  const amount=mailFlight.busy?0:suit?.85:fast?.61:0
+  clock+=dt;power+=(amount-power)*(1-Math.exp(-dt*5))
   plane.updateMatrixWorld()
   for(const {s,mesh,positions,path} of tracks){
    point.set(s*.768,.165,.48).applyMatrix4(plane.matrixWorld)
@@ -117,9 +120,10 @@ function wingVapour(){
    mesh.visible=power>.008&&path.length>1
    if(!mesh.visible)continue
    mesh.material.uniforms.strength.value=power
+   mesh.material.uniforms.ink.value.fromArray(dyes[suit])
    for(let i=0;i<length;i++){
     const p=path[min(path.length-1,i)],age=clock-p.time
-    const width=.016*max(0,1-age/.25)
+    const width=(suit?.045:.016)*max(0,1-age/(suit?.42:.25))
     for(let j=0;j<2;j++){
      const off=i*6+j*3
      positions[off]=p.point.x;positions[off+1]=p.point.y+(2*j-1)*width;positions[off+2]=p.point.z

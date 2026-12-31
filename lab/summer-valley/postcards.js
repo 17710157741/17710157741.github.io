@@ -15,6 +15,7 @@ const countCards=()=>valleyStops.filter(s=>earned[s.id]).length
 function updateCount(){find('countCards').textContent=countCards()+' / 6'}
 function clearGuide(){guide=null;approach=null;find('follow').hidden=true}
 function flyTowards(s){
+ mailFlight.end()
  guide=s;guideClock=0
  approach=s.id==='rail'?[149,52,232]:null
  if(s.id==='bridge'&&!unlocked&&(abs(x)>2||z>=19||z<5))approach=[0,5,-12]
@@ -101,7 +102,7 @@ function viewCard(s){
  find('stampDate').textContent=earned[s.id]?dateOf(s):'尚未抵达'
 }
 function openBook(){
- if(phase!=='play'||drawer.open)return
+ if(phase!=='play'||drawer.open||airPost.opened||mailFlight.busy)return
  refreshBook();drawer.showModal()
  keys={};release();boosting=false
 }

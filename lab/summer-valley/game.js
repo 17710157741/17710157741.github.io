@@ -273,7 +273,8 @@ async function begin(){
  phase='loading'
  if(document.readyState==='loading')await new Promise(resolve=>window.addEventListener('DOMContentLoaded',resolve,{once:true}))
  await art.decode();paint.value.image=await createImageBitmap(art,{imageOrientation:"flipY"});paint.value.needsUpdate=true
- landmarks=[buildBalloons(),buildRail(),buildBeacon()]
+ landmarks=[buildBalloons(),buildRail(),buildBeacon(),buildLavender(),buildCableway(),buildObservatory()]
+ mailFlight.init()
  phase='intro';time=0;last=performance.now()
  if(window.AudioContext)sound=new AudioContext()
  requestAnimationFrame(frame)
@@ -284,8 +285,20 @@ if(start.dataset.pending)begin()
 let y=2,yaw=0,pitch=0,roll=0,unlocked=false,stick=[0,0],age=0
 const prevPos=new T.Vector3(),v=new T.Vector3()
 onkeydown=e=>{
+ if(e.key.toLowerCase()==='p'&&!e.repeat&&!drawer.open){
+  if(mailFlight.stage==='reply')mailFlight.end()
+  airPost.opened?airPost.close():airPost.open()
+  return
+ }
+ if(airPost.opened)return
+ if(mailFlight.busy){
+  if(mailFlight.stage==='reply'&&e.key==='Escape')mailFlight.end()
+  return
+ }
  if(e.key.toLowerCase()==='m'&&!e.repeat){drawer.open?closeDrawer():openBook();return}
  if(drawer.open)return
+ if(e.key.toLowerCase()==='f'&&!e.repeat)mailFlight.drop()
+ if(e.key==='Escape'&&mailFlight.index>=0){mailFlight.end();return}
  if(e.key==='Escape')clearGuide()
  if(e.key===' '&&phase==='play'){e.preventDefault();if(guide)clearGuide()}
  keys[e.key.toLowerCase()]=true
@@ -305,6 +318,8 @@ boost.onlostpointercapture=()=>boosting=false
 home.onclick=()=>fly()
 viewMode.onclick=()=>controls.classList.toggle('clean')
 function fly(){
+ mailFlight.end(true)
+ find('postOffice').hidden=false
  phase='play';postBook.hidden=viewMode.hidden=boost.hidden=home.hidden=tip.hidden=false
  clearGuide();stampTime=0;stamp.hidden=true;time=x=yaw=pitch=bankView=roll=0;y=2;z=11;release()
 }
@@ -313,8 +328,9 @@ function steer(dt){
  const key=(a,b)=>Number(!!(keys[a]||keys[b]))
  const turn=clamp(key('arrowright','d')-key('arrowleft','a')+stick[0],1)
  const lift=clamp(key('arrowup','w')-key('arrowdown','s')+stick[1],1)
- if(guide&&(turn||lift))clearGuide()
  prevPos.set(x,y,-z)
+ if(mailFlight.motion(dt,turn||lift))return
+ if(guide&&(turn||lift))clearGuide()
  if(guide)guidedMotion(dt)
  else {
  const smooth=1-Math.exp(-dt*5)
@@ -371,9 +387,10 @@ function goals(dt){
  const next=rings.find(r=>!r.userData.got)
  hud.hidden=phase!=='play'
  visit(dt)
+ if(mailFlight.update(dt))return
  if(guide){hud.textContent='拖动或按方向键接管';return}
  if(Math.hypot(x,z)>125){
- const area= Math.hypot(x,z)>1570?'返航边界':z>1000?'山后湖区':z>610?'雪山之巅':z>250?'雪山南坡':'夏山林海'
+ const area= Math.hypot(x,z)>1570?'返航边界':Math.hypot(x+237,z+320)<139?'薰衣草庄园':Math.hypot(x-582,z+312)<157?'星岭天文台':Math.hypot(x+290,(z-470)*.46)<136?'雪岭缆车线':z>1000?'山后湖区':z>610?'雪山之巅':z>250?'雪山南坡':'夏山林海'
  hud.textContent=area+'　'+Math.round(y)+' m'
  return
  }
@@ -385,7 +402,7 @@ function goals(dt){
  hud.textContent='✿ '+score+'/9　'+dir+' '+Math.round(current.distanceTo(d))+' m'+(abs(d.y-y)>2?(d.y>y?' 升高':' 降低'):'')
 }
 function frame(now){
- if(drawer.open||document.hidden){last=now;requestAnimationFrame(frame);return}
+ if(drawer.open||airPost.opened||document.hidden){last=now;requestAnimationFrame(frame);return}
  const dt=min(phase==='intro'?.36:.18,(now-last)/1000);last=now;time+=dt
  if(phase==='intro'&&time>=8){
   renderer.domElement.style.clipPath='none';blend.value=1;start.hidden=true;fly()
@@ -406,7 +423,7 @@ function frame(now){
  }else{
  const count=max(1,Math.ceil(dt/.04))
  for(let i=0;i<count;i++){steer(dt/count);goals(dt/count)}
- tip.hidden=time>5||!!guide
+ tip.hidden=time>5||!!guide||mailFlight.index>=0
  }
  if(intro)goals(dt)
  const focal=.73*min(1,camera.aspect/.7962)*(1-spread)+(.76+.17*sin(u*Math.PI))*spread+.088*sin(spread*Math.PI)
@@ -426,6 +443,7 @@ function frame(now){
  plane.position.set(x,y+.045*sin(now*.003),-z)
  plane.rotation.set(pitch-.54*min(0,bankView),-yaw,-roll,'YXZ')
  plane.scale.setScalar(intro?ease((time-5.3)/2):1)
+ mailFlight.render(dt)
  confetti.step(dt)
  vapour(plane,!intro&&(boosting||keys.shift||abs(roll)>.44&&y>9),dt)
  dust.visible=!intro;dust.position.x=sin(now*.0006)

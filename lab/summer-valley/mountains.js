@@ -249,7 +249,11 @@ const terrain=(()=>{
      const x=a+(rng()-.5)*68,z=b+(rng()-.5)*68,h=height(x,z)
      if(h<1||h>151+noise(x,z,113)*17)continue
      const size=(3+Math.pow(rng(),1.72)*12)*(1-.24*ease(h/140))
-     stands.push([x,h-.1,-z,size,rng()])
+     const tint=rng()
+     // Keep the new buildings and fields clear without reseeding the valley.
+     if(((x+237)/83)**2+((z+320)/89)**2<1||Math.hypot(x-582,z+312)<44)continue
+     if(Math.hypot(x+339,z-282)<24||Math.hypot(x+321,z-350)<7||Math.hypot(x+302,z-423)<7)continue
+     stands.push([x,h-.1,-z,size,tint])
    }
  }
  // A windswept copse marks the island when looking down over the pass.

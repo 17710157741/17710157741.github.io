@@ -1,0 +1,150 @@
+#postOffice{top:var(--space);right:calc(var(--space) + 273px);background:#173f4cc9}
+#postOffice svg{color:#ffe7a8}
+#postOffice i{width:7px;height:7px;border-radius:50%;background:#ff935a;box-shadow:0 0 0 2px #832f1d77;position:absolute;top:2px;right:4px}
+#postOffice:hover,#postBook:hover{background:#154657}
+#office{padding:0;width:min(854px,95vw);max-width:96vw;max-height:94dvh;color:#153f42;border:0;border-radius:8px;overscroll-behavior:contain;box-shadow:0 16px 70px #112c35a1;scrollbar-width:thin}
+#office::backdrop{background:#0b3039a1;backdrop-filter:blur(8px)}
+#office,#office *{touch-action:pan-y}
+#mailPage{border-top:5px solid transparent;border-image:repeating-linear-gradient(120deg,#bc5634 0 20px,#fcf8df 20px 34px,#376776 34px 54px,#fcf8df 54px 68px) 5;background:radial-gradient(ellipse at 38% 5%,#fffdf3,#efe7d1);padding:clamp(15px,3vw,26px)}
+#mailPage header,#hangar,#liveries,#letterPaper footer,#dispatch,#wind,#receipt,#receipt footer{display:flex;align-items:center;gap:12px}
+#office button,#dispatch button,#wind button,#receipt button{position:relative;display:inline-flex;justify-content:center;text-shadow:none;background:none;backdrop-filter:none;color:inherit;border:1px solid #39666155;cursor:pointer;line-height:1.32}
+#office button:focus-visible,#office button:hover,#receipt button:hover{background:#d7e5d7}
+#mailPage header small{font:bold 11px Georgia,serif;color:#b24b2b;letter-spacing:3px}
+#officeName{font:600 clamp(23px,3.8vw,32px)/1.34 "STSong","SimSun",serif;letter-spacing:4px;margin:3px 0}
+#closeOffice{padding:10px}
+#deliveryCount{margin-left:auto;font-size:13px;color:#57746a;white-space:nowrap;letter-spacing:1px}
+#mailGrid{display:grid;grid-template-columns:29% 1fr;gap:clamp(12px,2vw,22px);margin:14px 0 18px}
+#inbox{display:grid;gap:9px;grid-template-rows:repeat(3,1fr)}
+#inbox button{border:0;border-radius:4px;padding:12px;gap:13px;justify-content:flex-start;text-align:left;background:#e6e2ce80;box-shadow:inset 0 0 0 1px #8b937529}
+#inbox button[aria-pressed=true]{color:#fffde9;background:#1a5559;box-shadow:0 4px 12px #19444724}
+#inbox button[aria-pressed=true]:after{content:'';position:absolute;right:-5px;width:13px;height:13px;transform:rotate(45deg);background:#1a5559}
+#inbox b{display:block;letter-spacing:1px;font-size:15px;margin:5px 0}
+#inbox small{font-size:11px;opacity:.86;letter-spacing:1px}
+#inbox em{font:bold 10px Georgia;letter-spacing:2px;color:#a64826}
+#inbox button[aria-pressed=true] em{color:#ffdc95}
+.etch{flex:none;width:clamp(58px,8.5vw,81px);height:auto;filter:drop-shadow(1px 2px 2px #0f352940);stroke:none;transform:rotate(-5deg)}
+#stationery{background:#fffdf2;box-shadow:0 3px 9px #483a2621;padding:7px;border-radius:3px;display:flex;flex-direction:column}
+#stationery figure{margin:0;position:relative;overflow:hidden;isolation:isolate;min-height:110px;flex:1;background:#7d9d90}
+#mailPhoto{display:block;width:100%;height:clamp(135px,26vh,223px);object-fit:cover}
+#stationery figcaption{position:absolute;inset:auto 0 0;padding:40px 18px 12px;color:#fff9dd;background:linear-gradient(transparent,#062e3cce);font:600 clamp(19px,2.4vw,25px)/1.3 "STSong","SimSun",serif;letter-spacing:2px}
+#letterPaper{padding:14px 15px 8px}
+#dear{font-size:13px;color:#a04628;font-weight:600;letter-spacing:1px}
+#letterBody{font:16px/1.82 "STSong","SimSun",serif;letter-spacing:.5px;margin:6px 0 4px}
+#signOff{text-align:right;font-size:13px;margin:0 0 10px}
+#letterPaper footer{border-top:1px dashed #20463c40;padding-top:12px;justify-content:space-between}
+#mailInfo{font-size:12px;color:#56746e}
+#office #accept,#receipt #nextLetter{border:0;background:#195556;color:white;padding:11px 22px;white-space:nowrap}
+#office #accept:hover,#receipt #nextLetter:hover{background:#297473}
+#hangar{border-top:1px solid #37555c36;padding-top:14px;gap:18px}
+#hangar strong{font-size:15px;letter-spacing:2px}
+#paintName{display:block;color:#a94d30;font-size:12px;margin-top:3px}
+#liveries{gap:7px}
+#liveries button{padding:6px 9px;background:#fff9e993;border-radius:6px}
+#liveries button:disabled{opacity:.42;cursor:default}
+#liveries button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #356b62;background:#fffcf0}
+#liveries button svg{height:31px;width:38px;stroke:none}
+#paintHint{margin:0 0 0 auto;color:#526960;text-align:right;font-size:12px;line-height:1.65}
+#dispatch,#wind,#receipt{position:absolute;pointer-events:auto;background:#103e48e8;border:1px solid #fffeed66;border-radius:26px;padding:6px 8px 6px 15px;box-shadow:0 3px 18px #172e4129;backdrop-filter:blur(10px)}
+#dispatch{right:var(--space);top:calc(var(--space) + 49px);gap:8px;white-space:nowrap;font-size:13px}
+#dispatch button{font-size:12px;border-color:#fff6;padding:5px 10px}
+#dispatch #mailExit{border:0;padding:0 5px;font:22px/1 system-ui}
+#dispatch button:hover{background:#ffffff33}
+#wind{bottom:calc(var(--space) + 6px);left:50%;transform:translateX(-50%);gap:20px;padding:13px 15px 14px 22px;border-radius:11px}
+#meter{width:clamp(156px,26vw,270px)}
+#windPrompt{margin-bottom:10px;font-size:13px;text-align:center;letter-spacing:1px}
+#dial{height:8px;border-radius:6px;background:#76a29f;position:relative}
+#dial i,#dial b{position:absolute;height:100%;border-radius:8px;left:50%;transform:translateX(-50%);background:#ffce59}
+#dial b{box-shadow:0 1px 3px #331e18ad;background:#fffcef;height:18px;top:-5px;width:5px}
+#wind #dropMail{font-weight:bold;background:#ffcf6a;color:#403222;white-space:nowrap;border:0;padding:12px 19px}
+#wind #dropMail:hover{background:#ffe5a7}
+#wind kbd{font-size:12px;background:#fff7cc;border-radius:4px;padding:2px 6px}
+#receipt{left:50%;bottom:calc(var(--space) + 16px);transform:translateX(-50%);width:min(94vw,490px);background:#fffae9f7;color:#15454a;text-shadow:none;border-radius:5px;padding:19px 24px;gap:21px}
+#receipt .etch{width:83px}
+#receipt small{font-size:12px;color:#a34929;letter-spacing:1px}
+#receipt h3{margin:5px 0;font:600 21px/1.35 "STSong","SimSun",serif}
+#receipt p{font-size:13px;margin:6px 0 13px;line-height:1.6}
+#receipt button,#receipt #nextLetter{font-size:13px;white-space:nowrap;padding:9px 14px}
+#controls.clean :is(#postOffice,#dispatch,#wind,#receipt),#controls.delivering :is(#boost,#stamp,#tip),#controls.openLetter :is(#home,#postOffice,#postBook,#viewMode,#hud,#dispatch){display:none!important}
+@media(max-width:780px){
+ #mailGrid{grid-template-columns:32% 1fr}
+ #inbox button{padding:10px;gap:10px}
+ #inbox b{font-size:14px}
+ #hangar{gap:12px}
+ #postOffice{font-size:13px}
+}
+@media(max-width:650px){
+ #mailPage{padding:14px}
+ #mailPage header small{font-size:9px;letter-spacing:1.5px}
+ #deliveryCount{font-size:11px;letter-spacing:0}
+ #mailPage header{gap:7px}
+ #mailGrid{display:block;margin:10px 0}
+ #inbox{grid-template-columns:repeat(3,1fr);grid-template-rows:1fr;gap:6px;margin-bottom:10px}
+ #inbox button{flex-direction:column;text-align:center;gap:5px;padding:8px 1px 6px}
+ #inbox button[aria-pressed=true]:after,#inbox em{display:none}
+ #inbox b{margin:1px 0;font-size:12px;letter-spacing:0}
+ #inbox small{font-size:10px;letter-spacing:0}
+ #inbox .etch{width:45px}
+ #mailPhoto{height:clamp(105px,19vh,162px)}
+ #letterBody{font-size:14px;line-height:1.65}
+ #letterPaper{padding:10px 8px 4px}
+ #letterPaper footer{gap:7px;padding-top:9px}
+ #office #accept{padding:10px 15px;font-size:13px}
+ #mailInfo{font-size:11px}
+ #hangar{flex-wrap:wrap;justify-content:space-between;gap:6px;padding-top:9px}
+ #liveries{gap:4px}
+ #liveries button{padding:6px}
+ #liveries button svg{width:31px;height:24px}
+ #paintHint{margin:1px auto 0 0;text-align:left;font-size:11px}
+ #receipt{gap:10px;padding:14px}
+ #receipt .etch{width:56px}
+ #wind{gap:12px;padding:11px 13px;bottom:calc(var(--space) + 53px)}
+ #wind #dropMail{padding:10px 17px}
+ #wind kbd{display:none}
+ #windPrompt{font-size:12px}
+}
+@media(max-width:600px){
+ #postOffice{right:calc(var(--space) + 126px);padding:10px 9px;gap:4px}
+ #postOffice svg{display:none}
+ #hud{max-width:calc(100vw - 209px)}
+ #dispatch{gap:6px;font-size:12px}
+}
+@media(max-height:500px){
+ #mailGrid{grid-template-columns:28% auto;margin-block:8px}
+ #inbox button{padding:9px 6px}
+ #inbox .etch{width:45px}
+ #mailPhoto{height:110px}
+ #letterBody{font-size:14px}
+ #wind{bottom:10px;padding-block:9px}
+ #receipt{bottom:12px}
+}
+#wind #dropMail.inRange{background:#ffdf80;box-shadow:0 0 0 3px #ffd36d51,0 0 20px #ffc65955}
+#controls:has(#dispatch:not([hidden])) #stamp{top:max(119px,17%)}
+@media(orientation:landscape) and (max-height:510px){
+ #mailPage{padding:7px 13px 10px}
+ #mailPage header small,#inbox em{display:none}
+ #officeName{font-size:20px;margin:0}
+ #closeOffice{padding:5px}
+ #mailGrid{display:grid;grid-template-columns:29% 1fr;gap:12px;margin:6px 0 8px}
+ #inbox{margin:0;gap:5px;grid-template-columns:1fr;grid-template-rows:repeat(3,1fr)}
+ #inbox button{flex-direction:row;gap:9px;padding:4px 8px;text-align:left}
+ #inbox b{margin:2px 0;font-size:13px;letter-spacing:0}
+ #inbox .etch{width:37px}
+ #stationery{padding:4px}
+ #stationery figure{min-height:0}
+ #stationery figcaption{font-size:17px;padding:18px 10px 6px}
+ #mailPhoto{height:clamp(53px,21dvh,100px)}
+ #letterPaper{padding:5px 9px 3px}
+ #dear,#signOff{font-size:12px}
+ #letterBody{font-size:13px;line-height:1.55;margin:2px 0}
+ #signOff{margin-bottom:4px}
+ #letterPaper footer{padding-top:4px}
+ #office #accept{font-size:13px;padding:7px 14px}
+ #hangar{padding-top:6px;gap:10px;justify-content:flex-start}
+ #liveries button{padding:3px 6px}
+ #liveries button svg{height:23px;width:28px}
+ #paintHint{font-size:11px;margin:0 0 0 auto}
+ #wind{gap:12px;padding:7px 13px}
+ #wind #dropMail{padding:9px 14px}
+ #windPrompt{margin-bottom:7px}
+}
+@media(orientation:landscape) and (max-width:664px){#paintHint{display:none}}

@@ -1,3 +1,71 @@
+// The train and mountain lift share a lightweight emissive channel. Keep
+// window panes in the original meshes to preserve occlusion and batching.
+function carriageLights(){
+ const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.stationSky=skyWeights
+  shader.vertexShader='attribute float lamp;varying float warmth;\n'+shader.vertexShader.replace(
+   '#include <begin_vertex>', '#include <begin_vertex>\n warmth=lamp;')
+  // Blend after the day/night palette and before distance fog.
+  shader.fragmentShader='uniform vec3 stationSky;varying float warmth;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`
+   float power=stationSky.y*.74+stationSky.z;
+   vec3 tint=vec3(1.,.345+.519*warmth,.079+.476*warmth*warmth);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,tint,power*warmth);
+   #include <fog_fragment>`)
+ }
+ let ranges=[]
+ function light(from,to,value){ranges.push([from/3,to/3,Math.round(value*255)])}
+ function apply(mesh){
+  const lamps=new Uint8Array(mesh.getAttribute('position').count)
+  for(const [a,b,t] of ranges)lamps.fill(t,a,b)
+  ranges=[]
+  mesh.setAttribute('lamp',new T.BufferAttribute(lamps,1,true))
+ }
+ return {material,light,apply}
+}
+// One additive batch per landmark. The halos are depth tested so a mountain,
+// the train body or a balloon envelope can hide the source from view.
+function lanternHalos(parent,count){
+ const glow=new T.ShaderMaterial({
+  depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+  vertexShader:`
+   varying vec2 offset;
+   varying float opacity;
+   void main(){
+    vec4 center=modelViewMatrix*instanceMatrix[3];
+    opacity=instanceMatrix[1].y*(1.-smoothstep(158.,548.,-center.z));
+    offset=position.xy;
+    center.xy+=offset*instanceMatrix[0].x;
+    gl_Position=projectionMatrix*center;
+   }`,
+  fragmentShader:`
+   varying vec2 offset;
+   varying float opacity;
+   void main(){
+    float r=length(offset);
+    float amount=exp(-5.*r)+.51*exp(-19.*r);
+    gl_FragColor=vec4(1.,.53,.17,amount*opacity*(1.-smoothstep(.75,1.,r)));
+   }`
+ })
+ const lamps=new T.InstancedMesh(new T.PlaneGeometry(2,2),glow,count)
+ lamps.frustumCulled=false
+ lamps.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ parent.add(lamps)
+ let index=0,power=0
+ function start(active=true){
+  power=skyWeights.value.z+.57*skyWeights.value.y
+  lamps.visible=active&&power>.003
+  index=0
+  if(lamps.visible)lamps.instanceMatrix.needsUpdate=true
+  return lamps.visible
+ }
+ function add(x,y,z,r,intensity){
+  const m=lamps.instanceMatrix.array,k=index++*16
+  m[k]=r;m[k+5]=power*intensity;m[k+12]=x;m[k+13]=y;m[k+14]=z
+  lamps.count=index
+ }
+ return {start,add}
+}
 // A nine-span viaduct around the spur east of the pass. Distances along the
 // railway are in metres of arc length, positive offsets face the meadow.
 function railClearance(a,c,altitude,floor){
@@ -26,7 +94,8 @@ function buildRail(){
  const at=(s,h,o=0)=>[190+(radius+o)*Math.sin(s/radius),h,-480+(radius+o)*Math.cos(s/radius)]
  let state=507
  const random=()=>((state=state*16807%2147483647)/2147483647)
- const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ const lamps=carriageLights(),halos=lanternHalos(scene,22)
+ const markers=[]
  const cube=new T.BoxGeometry().toNonIndexed(),round=new T.CylinderGeometry(.5,.5,1,14).toNonIndexed()
  const wheel=round.clone().rotateX(Math.PI/2)
  let points=[],colors=[]
@@ -47,6 +116,11 @@ function buildRail(){
  function masonry(s,h,o,w,t,d,c){
   block(...at(s,h,o),w,t,d,c,s/radius)
  }
+ function warm(power,...args){
+  const from=points.length
+  block(...args)
+  lamps.light(from,points.length,power)
+ }
  function panel(a,b,c,d,hex){
   points.push(...a,...b,...c,...a,...c,...d)
   shade(hex,6)
@@ -55,9 +129,10 @@ function buildRail(){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(points,3))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  lamps.apply(g)
   g.computeVertexNormals()
   points=[];colors=[]
-  return new T.Mesh(g,material)
+  return new T.Mesh(g,lamps.material)
  }
  const blocks=[0xb89777,0xc3a17d,0xc6ac88,0xb58c6a,0xd1ae8d,0xb29478]
  const stone=()=>blocks[Math.floor(random()*blocks.length)]
@@ -96,6 +171,12 @@ function buildRail(){
    masonry(s,64.7,3.24*side,2.48,18.55,.29,0x927966)
    masonry(s,64.7,3.41*side,1.92,18.55,.09,0xccab85)
    masonry(s,73.6,3.43*side,2.94,.76,.44,0xf2dab4)
+   // Low kerosene lamps above each stone pier.
+   masonry(s,76.62,3.16*side,.29,1.67,.29,steel)
+   const pos=at(s,77.62,3.16*side)
+   warm(.97,...pos,.39,.61,.39,cream,s/radius)
+   masonry(s,77.99,3.16*side,.54,.15,.54,slate)
+   markers.push(pos)
   }
  }
  for(const side of [-1,1]){
@@ -137,35 +218,38 @@ function buildRail(){
    block(0,1.63,side*2.03,12.8,.22,.14,0xffcb6b)
   }
   if(i){
-   block(0,3,0,12.4,3.28,3.94,red)
+   warm(.115,0,3,0,12.4,3.28,3.94,red)
    block(0,4.83,0,12.82,.52,4.23,roof)
    block(0,5.18,0,12.23,.33,3.46,0x586371)
    for(const side of [-1,1]){
-    block(0,3.47,side*1.98,12.25,1.8,.07,cream)
+    warm(.22,0,3.47,side*1.98,12.25,1.8,.07,cream)
     for(let k=-3;k<=3;k++){
-     block(k*1.63,3.47,side*2.04,1.27,1.42,.09,0x1d3c4e)
-     block(k*1.63,3.94,side*2.1,1.19,.33,.05,0x6bb2bd)
+     const level=.76+.13*Math.cos(k*11+i*7)
+     warm(level,k*1.63,3.47,side*2.04,1.27,1.42,.09,0x1d3c4e)
+     warm(level+.105,k*1.63,3.94,side*2.1,1.19,.33,.05,0x6bb2bd)
     }
    }
   }else{
-   block(-4.3,3.28,0,3.5,3.55,4,red)
+   warm(.13,-4.3,3.28,0,3.5,3.55,4,red)
    block(-4.3,5.14,0,4.14,.54,4.33,roof)
    for(const side of [-1,1]){
     block(-4.34,3.92,side*2.05,2.33,1.72,.1,cream)
-    block(-4.34,3.92,side*2.13,2.06,1.5,.1,steel)
+    warm(.92,-4.34,3.92,side*2.13,2.06,1.5,.1,steel)
+    block(-4.34,3.92,side*2.19,.11,1.55,.09,roof)
    }
-   block(1.41,2.94,0,2.94,8.28,2.94,red,0,round,Math.PI/2)
+   warm(.10,1.41,2.94,0,2.94,8.28,2.94,red,0,round,Math.PI/2)
    for(let x=-2;x<6;x+=1.82)block(x,2.94,0,3.04,.23,3.04,0xffc954,0,round,Math.PI/2)
    block(4.4,5.06,0,1.08,2,1.08,roof,0,round)
    block(4.4,6.04,0,1.59,.48,1.59,roof,0,round)
    block(5.58,2.94,0,2.73,.54,2.73,roof,0,round,Math.PI/2)
-   block(5.91,3.22,0,.8,.42,.8,0xffdf8d,0,round,Math.PI/2)
+   warm(1,5.91,3.22,0,.85,.42,.85,0xffdf8d,0,round,Math.PI/2)
   }
   cars.push(finish())
  }
  for(const car of cars)scene.add(car)
+ studio.track('rail',cars)
  const steam=new T.ShaderMaterial({
-  depthWrite:false,transparent:true,
+  depthWrite:false,transparent:true,uniforms:{skyWeights},
   vertexShader:`
    varying vec2 coord;
    void main(){
@@ -176,10 +260,12 @@ function buildRail(){
    }`,
   fragmentShader:`
    varying vec2 coord;
+   uniform vec3 skyWeights;
    void main(){
     float r=length(coord)+.044*sin(8.*coord.x-11.*coord.y)+.066*cos(9.*coord.x+6.*coord.y);
     float density=1.-smoothstep(.15,1.,r);
-    gl_FragColor=vec4(1.,.985,.935,.29*density);
+    vec3 steam=vec3(1.,.985,.935)*skyWeights.x+vec3(1.,.798,.673)*skyWeights.y+vec3(.58,.65,.82)*skyWeights.z;
+    gl_FragColor=vec4(steam,.29*density);
    }`
  })
  const puffs=new T.InstancedMesh(new T.PlaneGeometry(2,2),steam,32)
@@ -196,6 +282,13 @@ function buildRail(){
    car.visible=active&&s>-186&&s<198
    car.position.set(...at(s,level));car.rotation.y=s/radius+(dir<0?Math.PI:0)
   })
+  if(halos.start(active)){
+   for(const pos of markers)halos.add(...pos,3.9,.55)
+   if(cars[0].visible){
+    halos.add(...at(head+dir*6.38,level+3.22),5.4,1.6)
+    halos.add(...at(head+dir*6.74,level+3.18),11.1,.38)
+   }
+  }
   for(let i=0;i<puffs.count;i++){
    const age=(i/puffs.count+t*.43)%1
    const s=head+dir*(4.4-age*45)

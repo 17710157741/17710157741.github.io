@@ -80,7 +80,7 @@ const terrain=(()=>{
  weave.wrapS=weave.wrapT=T.RepeatWrapping
  weave.generateMipmaps=true;weave.minFilter=T.LinearMipmapLinearFilter;weave.magFilter=T.LinearFilter;weave.needsUpdate=true
  const landMat=new T.ShaderMaterial({
-   uniforms:{picture:paint,brush:{value:weave}},
+   uniforms:{picture:paint,brush:{value:weave},skyWeights,landTime:windClock},
    vertexShader:`
     varying vec3 site,slope;attribute float stand;varying float canopy; attribute float shade; varying float shadow;
     void main(){site=position;slope=normal;shadow=shade;canopy=min(1.,stand);
@@ -88,6 +88,7 @@ const terrain=(()=>{
    `,
    fragmentShader:`
     varying vec3 site,slope;varying float canopy;varying float shadow;uniform sampler2D picture,brush;
+    uniform vec3 skyWeights;uniform float landTime;
     void main(){
       vec3 n=normalize(slope);
       float dist=length(site-cameraPosition);
@@ -98,7 +99,8 @@ const terrain=(()=>{
       float ink=.56*mark.r+.27*mark.g+.17*grit.b;
       float light=dot(n,normalize(vec3(-.84,.77,.32)))+.34*(ink-.5);
       float sun=smoothstep(.03,.77,light)*(1.-shadow*.89);
-      float cloud=.61+.39*smoothstep(.29,.64,wash.r);
+      float moving=texture2D(brush,site.xz*.00089+landTime*vec2(.00091,.00049)).g;
+      float cloud=.56+.44*smoothstep(.34,.62,.56*wash.r+.44*moving);
       vec3 fir=mix(vec3(.016,.11,.119),vec3(.09,.36,.19),sun);
       vec3 meadow=mix(vec3(.058,.223,.171),vec3(.55,.728,.194),sun);
       vec3 lower=mix(fir,meadow,smoothstep(.26,.65,ink+.16*(n.y-.75)));
@@ -163,6 +165,17 @@ const terrain=(()=>{
       float front=smoothstep(175.,515.,dist)*smoothstep(165.,362.,-site.z)*(1.-smoothstep(770.,847.,-site.z));
       front*=smoothstep(0.,.09,min(p.x,1.-p.x))*(1.-smoothstep(110.,608.,length(cameraPosition)));
       col=mix(col,texture2D(picture,p).rgb*(.87+.2*sun),front);
+      // The soft blue underside and sharp rose edge of the snow fold are
+      // determined by the actual aspect of the ridge, even on the far side.
+      float cap=smoothstep(176.,296.,site.y+39.*(chip.r-.5));
+      float edgeSun=dot(n,vec3(.364,.430,-.826))+.28*(chip.g-.5);
+      float lit=smoothstep(.07,.53,edgeSun);
+      float cool=smoothstep(.14,.66,dot(n,vec3(-.296,.451,-.842))+.18*(flakes.g-.5));
+      col*=1.+skyWeights.y*cap*(lit*.29-.32);
+      col+=skyWeights.z*cap*cool*(vec3(.46,.51,.68)*(.29+.71*ivory));
+      col+=skyWeights.y*vec3(.31,.135,.043)*cap*lit*(.35+.65*ivory);
+      float grain=texture2D(brush,(slab+tooth*.74)*vec2(.041,.135)).g;
+      col*=1.+(.74*grain-.36)*(1.-smoothstep(27.,172.,dist))*.57;
       float mist=1.-exp(-dist*.00058);
       col=mix(col,vec3(.334,.599,.79),mist*(1.-front*.69));
       col=mix(col,vec3(.584,.772,.855),smoothstep(1300.,2700.,dist));
@@ -186,11 +199,39 @@ const terrain=(()=>{
   cell.boundingSphere=new T.Sphere(new T.Vector3((tx+32-N)*step,(top+bottom)/2,(tz+32-N)*step),Math.hypot(step*32,step*32,(top-bottom)/2))
   scene.add(new T.Mesh(cell,landMat))
  }
+ // A compact copy of the relief for the mirrored skyline. No second scene
+ // render is needed, even when looking across the full width of the lake.
+ const ridgeMap=new T.DataTexture(Uint8Array.from(heights,h=>Math.max(0,Math.min(255,Math.round(h*.5)+1))),w,w,T.RedFormat)
+ ridgeMap.magFilter=ridgeMap.minFilter=T.LinearFilter;ridgeMap.needsUpdate=true
  const lake=new T.Mesh(new T.PlaneGeometry(4600,4600),new T.ShaderMaterial({
-   uniforms:{brush:{value:weave},basin:{value:shores},seconds:{value:0}},
+   uniforms:{brush:{value:weave},basin:{value:shores},ridgeMap:{value:ridgeMap},seconds:brookTime,skyWeights,
+     lampHeight:{value:Math.ceil(height(-82,1177))+4+35.5+.83}},
    vertexShader:'varying vec3 r;void main(){r=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(r,1.);}',
    fragmentShader:`
-    varying vec3 r;uniform sampler2D brush,basin;uniform float seconds;
+    varying vec3 r;uniform sampler2D brush,basin,ridgeMap;uniform float seconds,lampHeight;
+    ${waterSkylight}
+    float ridge(vec2 origin,vec2 axis,float span){
+      float h=texture2D(ridgeMap,.5+(origin+axis*span)/4617.).r*510.-1.17;
+      return h/span;
+    }
+    vec3 sailReflection(vec3 c,vec2 hull,vec2 axis,float slope,float wave,float crest,float scale,vec3 tone){
+      vec2 p=(hull-r.xz)/scale;
+      float l=length(p);
+      if(l>138.)return c;
+      float run=dot(p,axis);
+      float h=run*slope+(wave-.5)*3.;
+      float u=abs(dot(p,vec2(-axis.y,axis.x))+(wave-.5)*2.8);
+      float width=4.5-3.86*clamp(h/15.,0.,1.);
+      float sail=(1.-smoothstep(width-.44,width+.65,u))*smoothstep(-2.,1.,h)*(1.-smoothstep(12.,15.,h));
+      sail*=smoothstep(-.4,.3,run);
+      vec3 reflected=mix(tone,vec3(.917,.75,.49),smoothstep(.42,.66,wave));
+      reflected*=dot(skyWeights,vec3(.85,.51,.103));
+      c=mix(c,reflected,sail*(.3+.38*wave)*(1.-smoothstep(90.,138.,l)));
+      float rim=1.-smoothstep(.1,.45,abs(mod(l+.58*wave-.42*seconds,2.4)-1.2));
+      c*=.64+.36*smoothstep(2.,6.5,l);
+      c+=vec3(.281,.441,.403)*rim*(1.-smoothstep(4.,11.,l))*(.21+crest)*dot(skyWeights,vec3(.93,.57,.18));
+      return c;
+    }
     void main(){
       vec3 v=cameraPosition-r;
       float dist=length(v);
@@ -200,27 +241,88 @@ const terrain=(()=>{
       float ripple=texture2D(brush,r.xz*vec2(.017,.041)+vec2(.006,-.012)*seconds).b;
       // Reflected shoreline and sky, broken up into long moving brush marks.
       vec3 wind=texture2D(brush,r.xz*vec2(.00091,.00104)+wash.gr*.01+vec2(.001,-.00066)*seconds).rgb;
-      float Fresnel=1.-abs(v.y)/max(dist,.1);
-      vec2 reflected=r.xz-v.xz/max(1.,v.y)*61.+(wave.rg-.5)*18.+(wind.b-.5)*84.;
-      float isLand=smoothstep(.82,.974,texture2D(basin,.5+reflected/4617.).r);
+      vec3 ray=normalize(v)*vec3(-1.,1.,-1.);
+      float Fresnel=1.-abs(ray.y);
+      float reach=length(ray.xz);
+      vec2 axis=ray.xz/max(.001,reach);
+      float slope=ray.y/max(.02,reach);
+      vec2 side=vec2(-axis.y,axis.x);
+      vec2 streakUV=r.xz*vec2(.0071,.0113)+vec2(.0013,-.0017)*seconds;
+      float stroke=texture2D(brush,streakUV+.017*wave.rg+.011*wind.bg).b;
+      float rippleInk=.52*stroke+.27*ripple+.21*wave.b;
+      float crest=smoothstep(.57,.72,rippleInk);
+      float flicker=smoothstep(.62,.67,rippleInk)*(1.-smoothstep(.68,.77,rippleInk));
+      // Trace a few stepped distances into the relief. Wide gaps and the
+      // broken ink edges keep the mirror image loose like the canvas.
+      vec2 from=r.xz+(wave.rg-.5)*5.+(stroke-.5)*4.;
+      vec2 aim=axis+side*((stroke-.5)*.084+(wind.b-.5)*.16);
+      float skyline=max(ridge(from,aim,21.),ridge(from,aim,48.));
+      skyline=max(skyline,max(ridge(from,aim,102.),ridge(from,aim,188.)));
+      skyline=max(skyline,max(ridge(from,aim,334.),ridge(from,aim,572.)));
+      skyline=max(skyline,ridge(from,aim,885.));
+      float heightDiff=skyline-slope+.32*(rippleInk-.5)+.15*(wind.b-.5);
+      float isLand=smoothstep(-.037,.074,heightDiff);
       vec3 c=mix(vec3(.007,.103,.207),vec3(.015,.359,.51),smoothstep(.21,.81,wash.r));
       c=mix(c,vec3(.043,.573,.505),smoothstep(.28,.906,shallow));
       c*=.81+.21*wave.g+.22*wind.b;
-      c=mix(c,vec3(.012,.139,.23),isLand*(.38+.32*Fresnel));
       float slash=smoothstep(.574,.626,wind.b+.28*(wave.b-.46));
       c+=vec3(.079,.175,.176)*slash*(.41+wind.r);
-      c=mix(c,vec3(.52,.755,.855),Fresnel*Fresnel*(.32+wash.g));
-      float glint=wave.b*.72+.28*ripple;
-      float path=pow(max(0.,dot(normalize(v),normalize(vec3(.34,.79,.64)))),16.);
-      c=mix(c,vec3(1.,.94,.76),smoothstep(.632-.09*path,.772-.119*path,glint)*(.5+.47*path));
-      c=mix(c,vec3(.88,.965,.935),smoothstep(.694,.735,wind.b+.26*(wave.r-.5))*(.31+.64*path));
-      c=mix(c,vec3(.49,.7,.81),smoothstep(269.,1850.,dist));
+      c=mix(c,vec3(.375,.713,.869),Fresnel*Fresnel*(.23+wash.g*.83));
+      float glint=smoothstep(.688,.81,.65*wave.b+.35*ripple);
+      c=mix(c,vec3(.81,.939,.88),.34*glint+.13*crest+.19*flicker);
+      vec3 rock=mix(vec3(.006,.082,.162),vec3(.065,.361,.441),smoothstep(.19,.77,wave.g));
+      rock=mix(rock,vec3(.556,.73,.77),.6*(1.-smoothstep(.015,.139,heightDiff))*slash);
+      c=mix(c,rock,isLand*(.55+.33*Fresnel));
+      float lum=dot(c,vec3(.18,.59,.23));
+      float glow=(.29+Fresnel*.71)*(1.-.88*isLand);
+      vec3 dusk=vec3(.046,.032,.093)+lum*vec3(.344,.257,.47);
+      dusk+=vec3(.893,.288,.057)*glow*(.39+.38*slash+.22*wind.r);
+      dusk+=vec3(.214,.073,.04)*(crest+.6*flicker)*(.45+glow);
+      vec3 night=vec3(.003,.007,.029)+vec3(.058,.158,.345)*lum;
+      night+=vec3(.012,.034,.079)*(glow+.4*slash)+vec3(.043,.08,.157)*crest;
+      c=c*skyWeights.x+dusk*skyWeights.y+night*skyWeights.z;
+      c+=waterGlow(ray,rippleInk,crest+.22*flicker)*(1.-.83*isLand);
+      vec2 lamp=vec2(-82.,-1177.);
+      vec2 toLamp=lamp-r.xz;
+      float range=length(toLamp);
+      if(range<460.){
+        // Reflect the striped masonry and bright lantern in the same ripples.
+        float run=dot(toLamp,axis);
+        float reflectedHeight=run*slope+(stroke-.5)*6.8+(wave.b-.5)*5.5;
+        float err=abs(dot(toLamp,side)+(stroke-.5)*(3.+.043*range)+(wind.g-.5)*2.);
+        float visible=smoothstep(.1,.22,reach)*(1.-smoothstep(300.,460.,range));
+        float h=reflectedHeight-lampHeight;
+        float width=3.55+clamp(-h*.069,0.,2.4);
+        float tower=(1.-smoothstep(width-.8,width+1.,err))*smoothstep(-37.,-31.,h)*(1.-smoothstep(3.,7.,h));
+        vec3 paint=mix(vec3(.92,.73,.54),vec3(.57,.083,.05),step(.5,fract((h+33.5)/11.4)));
+        paint*=skyWeights.x+skyWeights.y*.53+skyWeights.z*.086;
+        c=mix(c,paint,tower*visible*(.36+.32*wave.g));
+        float band=err/(3.8+.036*range);
+        float spark=visible*smoothstep(-8.,12.,run)/(1.+band*band+.0035*h*h);
+        vec2 beam=vec2(cos(.78*seconds),-sin(.78*seconds));
+        float sweep=smoothstep(.952,.999,dot(-toLamp,beam)/max(1.,range));
+        sweep*=smoothstep(67.,140.,range)*(1.-smoothstep(151.,241.,range));
+        float duskLight=dot(skyWeights,vec3(.22,.74,1.));
+        c+=vec3(1.,.513,.105)*duskLight*(spark*(.43+.64*stroke+1.88*crest)+sweep*(.083+.42*crest+.17*flicker));
+        // The narrow dock and its broken shadow anchor the cottage to shore.
+        vec2 dock=r.xz-vec2(-63.,-1153.);
+        float dockEdge=length(vec2(dock.x,max(0.,abs(dock.y)-10.)))+.7*(stroke-.5);
+        c*=.53+.47*smoothstep(1.47,3.8,dockEdge);
+        c=sailReflection(c,vec2(-44.,-1132.),axis,slope,stroke,crest,.93,vec3(.78,.087,.031));
+        c=sailReflection(c,vec2(-135.,-1118.),axis,slope,stroke,crest,1.23,vec3(1.,.51,.055));
+        c=sailReflection(c,vec2(45.,-1217.),axis,slope,stroke,crest,1.24,vec3(.014,.446,.338));
+      }
+      vec3 mist=vec3(.49,.7,.81)*skyWeights.x+vec3(.59,.29,.263)*skyWeights.y+
+                vec3(.039,.075,.161)*skyWeights.z;
+      c=mix(c,mist,smoothstep(296.,1810.,dist));
 
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
  }))
- lake.onBeforeRender=()=>{lake.material.uniforms.seconds.value=performance.now()/1000}
+ lake.material.userData.ownLight=true
+ // Draw after opaque terrain and the stream so hidden lake pixels cost no shading.
+ lake.renderOrder=5
  lake.rotation.x=-Math.PI/2;lake.position.y=-.83;scene.add(lake)
  // Evergreen clusters. Atlas encodes light on each bough and gaps in the crown.
  const atlas=document.createElement('canvas')

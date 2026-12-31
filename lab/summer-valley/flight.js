@@ -67,7 +67,7 @@ function scatterPetals(){
   launch(p,angle){origin.copy(p);dir.set(sin(angle),0,-cos(angle));t=0},
   step(dt){
    t+=dt
-   mesh.visible=t<1.46
+   mesh.visible=!studio.active&&t<1.46
    if(!mesh.visible)return
    bits.forEach(([a,k,w],i)=>{
     const b=a+t*(.84+w*.47),r=(1.74+.28*k)*(1-.59*ease(t/.68))+t*.46
@@ -117,7 +117,7 @@ function wingVapour(){
    if(path.length&&path[0].point.distanceTo(point)>14)path.length=0
    path.unshift({point:point.clone(),time:clock})
    if(path.length>length)path.pop()
-   mesh.visible=power>.008&&path.length>1
+   mesh.visible=!studio.active&&power>.008&&path.length>1
    if(!mesh.visible)continue
    mesh.material.uniforms.strength.value=power
    mesh.material.uniforms.ink.value.fromArray(dyes[suit])

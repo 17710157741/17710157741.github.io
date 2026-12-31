@@ -8,7 +8,7 @@ function buildCableway(){
  piece.rotation.y=-Math.atan2(nx,nz)
  scene.add(piece)
  const cube=new T.BoxGeometry().toNonIndexed(),wheel=new T.CylinderGeometry(.5,.5,1,16).toNonIndexed()
- const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ const lamps=carriageLights(),halos=lanternHalos(piece,14),platforms=[]
  const V=T.Vector3,transform=new T.Matrix4(),point=new V(),col=new T.Color(),up=new V(0,1,0)
  const q=new T.Quaternion(),r=new T.Euler()
  const dark=0x203640,steel=0x3e5960,glint=0x88afae,coal=0x18272e,scarlet=0xe2352a
@@ -26,6 +26,11 @@ function buildCableway(){
  function block(x,y,s,w,h,d,color,angle=0,geometry=cube,pitch=0){
   emit(geometry,new V(x,y,-s),new V(w,h,d),q.setFromEuler(r.set(pitch,0,angle)),color)
  }
+ function warm(power,...args){
+  const first=vertices.length
+  block(...args)
+  lamps.light(first,vertices.length,power)
+ }
  function beam(a,b,width,tone){
   const from=new V(a[0],a[1],-a[2]),to=new V(b[0],b[1],-b[2])
   const dir=to.clone().sub(from)
@@ -41,9 +46,10 @@ function buildCableway(){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   g.setAttribute('color',new T.Float32BufferAttribute(tints,3))
+  lamps.apply(g)
   g.computeVertexNormals()
   vertices=[];tints=[]
-  const mesh=new T.Mesh(g,mat)
+  const mesh=new T.Mesh(g,lamps.material)
   piece.add(mesh)
   return mesh
  }
@@ -158,8 +164,9 @@ function buildCableway(){
   for(const side of signs){
    const lane=side*5,post=side*10.1
    block(lane,deck+4.8,s+3.89*inward,7.9,9.82,.48,coal)
-   block(lane,deck+9.43,s+3.53*inward,7.5,.35,.36,cream)
-   block(lane,deck+8.8,s+3.54*inward,1.32,.42,.3,0xffbb39)
+   warm(.83,lane,deck+9.43,s+3.53*inward,7.5,.35,.36,cream)
+   warm(.99,lane,deck+8.8,s+3.54*inward,1.32,.42,.3,0xffbb39)
+   platforms.push([lane,deck+9.06,-s-3.1*inward,6.3,.51])
    block(post,deck-3.13,s,3.8,6.12,12.9,0x9e8d77)
    for(let j=1;j<=4;j++){
     block(post,deck-1.35*j,s,3.89,.12,12.98,0x716356)
@@ -175,8 +182,10 @@ function buildCableway(){
    for(let j=0;j<7;j++){
     const ws=s+(j*2.35-2.95)*inward
     block(11.04*side,deck+6,ws,.38,5.3,2.34,wood)
-    block(11.26*side,deck+6,ws,.11,4.74,2.01,0x24485b)
-    block(11.33*side,deck+7.56,ws,.08,1.48,2.01,0x6babba)
+    const level=.695+.117*Math.cos(4*j+s)
+    warm(level,11.26*side,deck+6,ws,.11,4.74,2.01,0x24485b)
+    warm(level+.17,11.33*side,deck+7.56,ws,.08,1.48,2.01,0x6babba)
+    if(j===1||j===5)platforms.push([11.74*side,deck+6,-ws,9,.48])
     block(11.4*side,deck+6,ws,.14,.16,2.23,cream)
     block(11.39*side,deck+3.52,ws,.6,.34,2.47,planks)
    }
@@ -194,13 +203,13 @@ function buildCableway(){
     block(0,deck+13.54,face+.08*end,.59,7.22,.16,wood)
     for(const dir of signs){
      block(dir*4.44,deck+12.07,face+.08*end,.54,3.34,.16,wood)
-     block(dir*3.1,deck+12.33,face+.125*end,1.51,2.47,.15,steel)
+     warm(.63,dir*3.1,deck+12.33,face+.125*end,1.51,2.47,.15,steel)
      beam([dir*8.9,deck+10.8,face+.12*end],[0,deck+16.9,face+.12*end],.37,wood)
     }
     block(0,deck+10.7,face+.3*end,23,.81,.56,wood)
     // Ivory dial and clock hands.
     block(0,deck+14.28,face+.32*end,4.22,.31,4.22,dark,0,wheel,Math.PI/2)
-    block(0,deck+14.28,face+.53*end,3.79,.19,3.79,cream,0,wheel,Math.PI/2)
+    warm(.88,0,deck+14.28,face+.53*end,3.79,.19,3.79,cream,0,wheel,Math.PI/2)
     for(let j=0;j<12;j++){
      const a=j*Math.PI/6
      block(1.59*Math.sin(a),deck+14.28+1.59*Math.cos(a),face+.67*end,.14,.31,.14,wood,a)
@@ -240,12 +249,16 @@ function buildCableway(){
    const [a,b]=corners[i],[c,d]=corners[(i+1)%8]
    const w=Math.hypot(a-c,b-d)
    const p=(u,v)=>[a+u*(c-a),y+v,b+u*(d-b)]
-   const belt=(u,v,color)=>panel(color,p(0,u),p(1,u),p(1,v),p(0,v))
+   const belt=(u,v,color,power=0)=>{
+    const first=vertices.length
+    panel(color,p(0,u),p(1,u),p(1,v),p(0,v))
+    if(power)lamps.light(first,vertices.length,power)
+   }
    belt(-2.51,-2.15,0x692b28)
-   belt(-2.15,-.65,scarlet)
+   belt(-2.15,-.65,scarlet,.16)
    belt(-1.32,-1.01,cream)
-   belt(-.65,1.57,0x184255)
-   belt(.74,1.57,0x69adc0)
+   belt(-.65,.74,0x184255,.734)
+   belt(.74,1.57,0x69adc0,.932)
    belt(1.57,1.94,scarlet)
    belt(1.94,2.17,ice)
    for(let k=0;k<Math.ceil(w/2.1);k++){
@@ -267,10 +280,13 @@ function buildCableway(){
   return batch()
  }
  const cars=[cabin(-1),cabin(1)]
+ studio.track('lift',cars)
  return (seconds,u)=>{
   const active=Math.hypot(camera.position.x+292,camera.position.z+459)<761
   piece.visible=active
   if(!active)return
+  const lit=halos.start()
+  if(lit)for(const pos of platforms)halos.add(...pos)
   const t=(seconds%60)/30
   const f=1-Math.abs(1-t),phase=Math.max(0,Math.min(1,(f-.04)/.92))
   const travel=phase<.1?phase*phase/.18:phase>.9?1-(1-phase)*(1-phase)/.18:(phase-.05)/.9
@@ -278,6 +294,7 @@ function buildCableway(){
    const s=(i?1-travel:travel)*360
    const car=cars[i]
    car.position.set(i?5:-5,height(s),-s)
+   if(lit)halos.add(car.position.x,car.position.y-7.11,-s,10.4,.72)
    car.rotation.z=.014*Math.sin(seconds*1.8+i)*Math.sin(Math.PI*travel)
   }
  }

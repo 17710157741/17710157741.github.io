@@ -130,19 +130,58 @@ function buildBeacon(){
  batch()
  if(typeof distantObstacles!=='undefined')distantObstacles.push([a,b,y+44,6],[cx,cz,cy+10,8])
  const lamp=new T.Vector3(a,y+35.5,-b)
+ // Keep the glass independent of the scene's dusk grading. Set each pane
+ // just behind the timber muntins so the exterior frames remain visible.
+ const panes=new T.InstancedMesh(square,new T.MeshBasicMaterial({color:0xffae51,transparent:true,depthWrite:false}),6)
+ panes.material.userData.ownLight=true
+ let pane=0
+ for(const sign of [-1,1]){
+  for(const s of [-1,1]){
+   temp.position.set(cx+s*4.12,cy+2.85,-cz-sign*4.466)
+   temp.scale.set(1.93,1.93,.031)
+   temp.rotation.set(0,0,0);temp.updateMatrix()
+   panes.setMatrixAt(pane++,temp.matrix)
+  }
+  temp.position.set(cx+sign*7.009,cy+3,-cz)
+  temp.scale.set(.033,2.95,1.94);temp.updateMatrix()
+  panes.setMatrixAt(pane++,temp.matrix)
+ }
+ group.add(panes)
+ const lens=new T.Mesh(new T.CylinderGeometry(2.612,2.612,4.7,24,1,true),
+   new T.MeshBasicMaterial({color:0xffdd80}))
+ lens.material.userData.ownLight=true
+ lens.position.copy(lamp);group.add(lens)
  const glow=new T.Sprite(new T.SpriteMaterial({color:0xffcb58,blending:T.AdditiveBlending,depthWrite:false,transparent:true,fog:false}))
+ glow.material.userData.ownLight=true
  const canvas=document.createElement('canvas');canvas.width=canvas.height=128
  const ctx=canvas.getContext('2d'),grad=ctx.createRadialGradient(64,64,0,64,64,64)
  for(const [u,o] of [[0,1],[.095,.96],[.18,.54],[.39,.175],[1,0]])grad.addColorStop(u,'rgba(255,255,255,'+o+')')
  ctx.fillStyle=grad;ctx.fillRect(0,0,128,128)
  glow.material.map=new T.CanvasTexture(canvas)
  group.add(glow)
- const beam=new T.Mesh(new T.CylinderGeometry(11,1.26,70,20,1,true),new T.ShaderMaterial({
-  transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
-  vertexShader:'varying float height;void main(){height=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying float height;void main(){gl_FragColor=vec4(1.,.79,.37,.11*pow(1.-height,2.3));}'
+ // The centre of the moving shaft meets the lake 145 m from the tower.
+ const angle=Math.atan2(lamp.y+.83,145)
+ const beam=new T.Mesh(new T.CylinderGeometry(29,1.31,208,32,1,true),new T.ShaderMaterial({
+  uniforms:{skyWeights},transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.BackSide,
+  vertexShader:`
+   varying float along;varying vec3 viewDir,sideNormal;
+   void main(){
+    vec4 p=modelViewMatrix*vec4(position,1.);
+    along=uv.y;viewDir=p.xyz;sideNormal=normalMatrix*normal;
+    gl_Position=projectionMatrix*p;
+   }`,
+  fragmentShader:`
+   uniform vec3 skyWeights;varying float along;varying vec3 viewDir,sideNormal;
+   void main(){
+    float edge=abs(dot(normalize(viewDir),normalize(sideNormal)));
+    float width=smoothstep(.02,.69,edge)*(.54+.46*edge);
+    float reach=1.-smoothstep(.07,.99,along);
+    float strength=dot(skyWeights,vec3(.063,.295,.496));
+    gl_FragColor=vec4(1.,.719,.291,strength*width*reach/(1.+along*2.7));
+   }`
  }))
- beam.rotation.z=-PI/2;beam.position.x=35
+ beam.material.userData.ownLight=true
+ beam.rotation.z=-PI/2-angle;beam.position.set(104*cos(angle),-104*sin(angle),0)
  const swivel=new T.Group();swivel.position.copy(lamp);swivel.add(beam);group.add(swivel)
  function boat(x,z,angle,size,tint){
   const hull=new T.CylinderGeometry(1,.7,1,12)
@@ -178,7 +217,11 @@ function buildBeacon(){
   vec.subVectors(camera.position,lamp).normalize()
   glow.position.copy(lamp).addScaledVector(vec,2.91)
   const pulse=Math.pow(Math.max(0,vec.x*cos(.78*t)-vec.z*sin(.78*t)),8)
-  glow.scale.setScalar((18+Math.min(450,d)*.078)*(1+pulse*.41));glow.material.opacity=.67+.31*pulse
+  const night=skyWeights.value.z+.67*skyWeights.value.y
+  panes.visible=night>.001
+  panes.material.opacity=night
+  glow.scale.setScalar((16+Math.min(450,d)*.063)*(1+pulse*.41+night*.33))
+  glow.material.opacity=.48+.31*pulse+.26*night
   for(const [i,boat] of boats.entries()){
    boat.rotation.z=sin(t*.89+i*3)*.06;boat.position.y=-.78+.092*cos(t*1.77+i)
   }

@@ -53,7 +53,7 @@ const mailFlight=(()=>{
  let tint
  function stepMotes(dt){
   const skin=airPost.trail
-  if(skin&&phase==='play'&&!isBusy()){
+  if(skin&&phase==='play'&&!studio.active&&!isBusy()){
    trailClock+=dt
    if(trailClock>=.034){
     trailClock%=.034
@@ -80,7 +80,7 @@ const mailFlight=(()=>{
    particles.setMatrixAt(n,pivot.matrix)
    particles.setColorAt(n++,tint.set(bit.hue))
   }
-  particles.count=n;particles.visible=n>0
+  particles.count=n;particles.visible=!studio.active&&n>0
   if(n){particles.instanceMatrix.needsUpdate=true;particles.instanceColor.needsUpdate=true}
  }
  function change(next){

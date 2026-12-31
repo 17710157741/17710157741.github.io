@@ -1,3 +1,4 @@
+const skyWeights={value:new THREE.Vector3(1,0,0)}
 const T=THREE, scene=new T.Scene(), camera=new T.PerspectiveCamera(60,1,.13,4900)
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
 world.append(renderer.domElement)
@@ -97,7 +98,14 @@ function project(material,grass=false){
   float road=1.-smoothstep(.75,1.14,path+.28*(stroke-.55));
   outgoingLight=mix(outgoingLight,vec3(.86,.64,.398)*(.79+.39*stroke),road*(1.-smoothstep(130.,172.,abs(depth))));
  }
- if(site.y<.1&&abs(site.x)<1.55&&depth>0.&&depth<19.3)outgoingLight*=.78+.48*stroke;
+ if(site.y<.12&&abs(site.x)<1.55&&depth>0.&&depth<19.3){
+  float plank=floor(depth/.32+.5);
+  vec2 wood=vec2(site.x*.213+.069*plank,depth*2.7+.09*sin(site.x*2.4+plank)+.028*stroke);
+  vec2 strand=abs(fract(wood)*2.-1.);
+  float fibre=texture2D(picture,vec2(.304,.159)+strand*vec2(.372,.053)).r;
+  float thin=sin(depth*172.+plank*4.05+sin(2.4*site.x+plank)*2.1);
+  outgoingLight*=.71+.21*fibre+.28*stroke+.033*thin*(1.-smoothstep(4.,13.,length(site-cameraPosition)));
+ }
   if(abs(site.x)<1.64&&depth>0.&&depth<13.){
    vec3 moss=texture2D(picture,vec2(.037,.37)+.19*abs(fract(site.xz*.137+site.y*.13)*2.-1.)).rgb;
    float spots=smoothstep(.033,.368,moss.g);
@@ -273,7 +281,9 @@ async function begin(){
  phase='loading'
  if(document.readyState==='loading')await new Promise(resolve=>window.addEventListener('DOMContentLoaded',resolve,{once:true}))
  await art.decode();paint.value.image=await createImageBitmap(art,{imageOrientation:"flipY"});paint.value.needsUpdate=true
- landmarks=[buildBalloons(),buildRail(),buildBeacon(),buildLavender(),buildCableway(),buildObservatory()]
+ studio.init()
+ landmarks=[buildBalloons(),buildRail(),buildBeacon(),buildLavender(),buildCableway(),buildObservatory(),buildFireflies(),buildButterflies(),buildSwans(),buildDeer()]
+ lightRig.install()
  mailFlight.init()
  phase='intro';time=0;last=performance.now()
  if(window.AudioContext)sound=new AudioContext()
@@ -285,6 +295,7 @@ if(start.dataset.pending)begin()
 let y=2,yaw=0,pitch=0,roll=0,unlocked=false,stick=[0,0],age=0
 const prevPos=new T.Vector3(),v=new T.Vector3()
 onkeydown=e=>{
+ if(studio.key(e))return
  if(e.key.toLowerCase()==='p'&&!e.repeat&&!drawer.open){
   if(mailFlight.stage==='reply')mailFlight.end()
   airPost.opened?airPost.close():airPost.open()
@@ -309,7 +320,7 @@ onkeydown=e=>{
 onkeyup=e=>keys[e.key.toLowerCase()]=false
 function release(){down=null;stick=[0,0]}
 onblur=()=>{keys={};release()}
-onpointerdown=e=>{if(phase==='play'&&e.target===renderer.domElement)down=[e.clientX,e.clientY,e.pointerId]}
+onpointerdown=e=>{if(!studio.active&&phase==='play'&&e.target===renderer.domElement)down=[e.clientX,e.clientY,e.pointerId]}
 onpointermove=e=>{if(down&&e.pointerId===down[2])stick=[clamp((e.clientX-down[0])/73,1),clamp((down[1]-e.clientY)/73,1)]}
 onpointerup=onpointercancel=e=>{if(down&&e.pointerId===down[2])release()}
 let boosting=false,bankView=0
@@ -319,6 +330,7 @@ home.onclick=()=>fly()
 viewMode.onclick=()=>controls.classList.toggle('clean')
 function fly(){
  mailFlight.end(true)
+ find('lightBar').hidden=false
  find('postOffice').hidden=false
  phase='play';postBook.hidden=viewMode.hidden=boost.hidden=home.hidden=tip.hidden=false
  clearGuide();stampTime=0;stamp.hidden=true;time=x=yaw=pitch=bankView=roll=0;y=2;z=11;release()
@@ -387,6 +399,7 @@ function goals(dt){
  const next=rings.find(r=>!r.userData.got)
  hud.hidden=phase!=='play'
  visit(dt)
+ studio.approachPhoto(dt)
  if(mailFlight.update(dt))return
  if(guide){hud.textContent='拖动或按方向键接管';return}
  if(Math.hypot(x,z)>125){
@@ -402,11 +415,12 @@ function goals(dt){
  hud.textContent='✿ '+score+'/9　'+dir+' '+Math.round(current.distanceTo(d))+' m'+(abs(d.y-y)>2?(d.y>y?' 升高':' 降低'):'')
 }
 function frame(now){
- if(drawer.open||airPost.opened||document.hidden){last=now;requestAnimationFrame(frame);return}
+ if(studio.paused||drawer.open||airPost.opened||document.hidden){last=now;requestAnimationFrame(frame);return}
  const dt=min(phase==='intro'?.36:.18,(now-last)/1000);last=now;time+=dt
  if(phase==='intro'&&time>=8){
   renderer.domElement.style.clipPath='none';blend.value=1;start.hidden=true;fly()
  }
+ lightRig.tick(dt)
  elapsed+=dt
  const intro=phase==='intro',u=intro?ease((time-2.96)/5.04):1
  const spread=intro?ease((time-.38)/4.7):1
@@ -422,7 +436,7 @@ function frame(now){
  z=5.28+.3*spread+5.42*u*u*u;y=2
  }else{
  const count=max(1,Math.ceil(dt/.04))
- for(let i=0;i<count;i++){steer(dt/count);goals(dt/count)}
+ for(let i=0;i<count&&!studio.active;i++){steer(dt/count);goals(dt/count)}
  tip.hidden=time>5||!!guide||mailFlight.index>=0
  }
  if(intro)goals(dt)
@@ -444,16 +458,21 @@ function frame(now){
  plane.rotation.set(pitch-.54*min(0,bankView),-yaw,-roll,'YXZ')
  plane.scale.setScalar(intro?ease((time-5.3)/2):1)
  mailFlight.render(dt)
+ studio.position(dt)
  confetti.step(dt)
  vapour(plane,!intro&&(boosting||keys.shift||abs(roll)>.44&&y>9),dt)
- dust.visible=!intro;dust.position.x=sin(now*.0006)
+ dust.visible=!intro&&!studio.active;dust.position.x=sin(now*.0006)
  for(const m of chunks)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+540
  millStep(elapsed)
  for(const animate of landmarks)animate(elapsed,u)
- flockStep(elapsed,u);gliderLight.value.set(x,z,plane.scale.x<.6?99:y,yaw);windClock.value=elapsed;updateBrook(elapsed)
+ flockStep(elapsed,u);gliderLight.value.set(x,z,studio.active||plane.scale.x<.6?99:y,yaw);windClock.value=elapsed;updateBrook(elapsed)
  renderer.render(scene,camera)
+ studio.evaluate()
  requestAnimationFrame(frame)
 }
+
+
+
 
 
 

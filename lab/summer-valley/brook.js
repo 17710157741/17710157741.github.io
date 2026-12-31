@@ -2,6 +2,36 @@
 const brookTime = { value: 0 }
 function updateBrook(seconds) { brookTime.value = seconds }
 
+// Shared by the stream and lake. Mirror each light independently so that a
+// change of hour fades one reflection into the next at its own sky position.
+const waterSkylight = `
+  uniform vec3 skyWeights;
+  float lightPath(vec3 ray,vec3 source,float wave,float crest) {
+    float reach=length(ray.xz);
+    vec2 h=ray.xz/max(reach,.001);
+    vec2 along=normalize(source.xz);
+    float crossWind=dot(h,vec2(-along.y,along.x));
+    float across=crossWind+.098*(wave-.5);
+    float dy=ray.y-source.y+.19*(wave-.5);
+    float edge=across*across;
+    float trail=1./(1.+112.*edge+7.*dy*dy);
+    float stripe=1./(1.+420.*edge+14.*dy*dy);
+    float disc=1.-smoothstep(.00045,.0034,edge+dy*dy);
+    float shine=.17*trail+stripe*(.14+.92*crest)+disc*(.43+.4*crest);
+    return shine*smoothstep(.57,.98,dot(h,along))*smoothstep(.1,.45,reach);
+  }
+  vec3 waterGlow(vec3 ray,float wave,float crest){
+    vec3 glitter=vec3(0.);
+    if(skyWeights.x>.001)glitter+=skyWeights.x*vec3(.68,.675,.53)*
+      lightPath(ray,vec3(.625142,.556767,-.546999),wave,crest);
+    if(skyWeights.y>.001)glitter+=skyWeights.y*vec3(1.45,.643,.172)*
+      lightPath(ray,vec3(.363959,.429866,-.826286),wave,crest);
+    if(skyWeights.z>.001)glitter+=skyWeights.z*vec3(.68,.796,1.)*
+      lightPath(ray,vec3(-.295722,.451101,-.842055),wave,crest);
+    return glitter;
+  }
+`
+
 function buildBridge() {
   let state = 391
   const random = () => (state = state * 16807 % 2147483647) / 2147483647
@@ -16,7 +46,7 @@ function buildBridge() {
     pos.setXYZ(i, pos.getX(i), -.7, pos.getZ(i) - river(pos.getX(i)))
   }
   const stream = new T.Mesh(ribbon, new T.ShaderMaterial({
-    uniforms: { seconds: brookTime, picture: paint, develop: blend },
+    uniforms: { seconds: brookTime, picture: paint, develop: blend, skyWeights },
     vertexShader: `
       varying vec3 worldPoint;
       void main() {
@@ -27,6 +57,7 @@ function buildBridge() {
       varying vec3 worldPoint;
       uniform float seconds, develop;
       uniform sampler2D picture;
+      ${waterSkylight}
 
       float hash(vec2 p) {
         vec3 q = fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -75,7 +106,26 @@ function buildBridge() {
         float foam=(1.-smoothstep(.2,.52,abs(bank-.82*swell)))*smoothstep(.38,.76,glint);
         base=mix(base,vec3(.85,.96,.96),
             min(.94,(.117*shimmer+.57*flecks+.71*foam+.36*lashes)*(1.-shade*.61))*(1.-smoothstep(29.,92.,d)));
-        base=mix(base,vec3(.264,.51,.654),smoothstep(92.,450.,d));
+        vec3 ray=normalize(worldPoint-cameraPosition)*vec3(1.,-1.,1.);
+        float streak=wash(vec2(flow.x*.67+.22*t,flow.y*8.+1.3*(swell-.5)));
+        float crest=smoothstep(.57,.74,.54*streak+.29*glint+.17*eddy);
+        float horizon=1.-smoothstep(.01,.94,ray.y);
+        float exposed=1.-shade*.81;
+        float close=1.-smoothstep(33.,105.,d);
+        // An interrupted pale rim at the edge of each stroke.
+        float lip=smoothstep(.62,.656,streak)*(1.-smoothstep(.668,.79,streak));
+        base+=vec3(.168,.235,.201)*exposed*close*(lip*.6+crest*.97);
+        float value=dot(base,vec3(.14,.46,.4));
+        vec3 dusk=vec3(.033,.041,.108)+vec3(.482,.345,.471)*value;
+        dusk+=vec3(.62,.211,.082)*horizon*exposed*(.27+.54*streak);
+        dusk+=vec3(.39,.159,.05)*crest;
+        vec3 night=vec3(.003,.008,.025)+vec3(.062,.177,.34)*value;
+        night+=vec3(.021,.055,.091)*horizon*exposed+vec3(.067,.115,.16)*crest;
+        base=base*skyWeights.x+dusk*skyWeights.y+night*skyWeights.z;
+        base+=waterGlow(ray,streak,crest)*exposed*mix(.48,.91,close);
+        vec3 haze=vec3(.264,.51,.654)*skyWeights.x+vec3(.487,.239,.237)*skyWeights.y+
+                  vec3(.034,.061,.14)*skyWeights.z;
+        base=mix(base,haze,smoothstep(92.,450.,d));
 
         // Keep the stream registered to the deck throughout the painting reveal.
         vec2 artUV=vec2(.49)+(worldPoint.xy-vec2(0.,2.26))*vec2(.917,.73)/max(.01,p.y);
@@ -87,6 +137,8 @@ function buildBridge() {
         #include <colorspace_fragment>
       }`
   }))
+  stream.material.userData.ownLight=true
+  stream.renderOrder=4
   scene.add(stream)
 
   // Vary the width of the gravel bars independently of the bend. The upper

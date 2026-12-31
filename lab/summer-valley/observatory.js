@@ -14,20 +14,26 @@ function buildObservatory(){
  const bud=new T.IcosahedronGeometry(1,0)
  const scratch=new T.Object3D(),v=new T.Vector3(),n=new T.Vector3()
  const tint=new T.Color(),normalM=new T.Matrix3()
- let xyz=[],rgb=[],normals=[],indices=[],seed=1305
+ let xyz=[],rgb=[],normals=[],indices=[],lighting=[],seed=1305
+ let lamp=0,masonry=true
  const random=()=>((seed=seed*16807%2147483647)/2147483647)
  const material=new T.ShaderMaterial({
-  vertexColors:true,uniforms:{picture:paint},side:T.DoubleSide,
+  vertexColors:true,uniforms:{picture:paint,skyWeights},side:T.DoubleSide,
   vertexShader:`
     varying vec3 localPos,baseTint,litNormal,here;
+    attribute vec4 finish;
+    varying vec4 surface;
     void main(){
       localPos=position; baseTint=color; here=(modelMatrix*vec4(position,1.)).xyz;
+      surface=finish;
       litNormal=normalize(mat3(modelMatrix)*normal);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
   fragmentShader:`
     varying vec3 localPos,baseTint,litNormal,here;
+    varying vec4 surface;
     uniform sampler2D picture;
+    uniform vec3 skyWeights;
     void main(){
       vec3 n=normalize(litNormal);
       vec3 cam=cameraPosition-here;
@@ -41,19 +47,57 @@ function buildObservatory(){
       float gleam=pow(max(0.,dot(n,normalize(light+normalize(cam)))),24.);
       c+=vec3(.39,.29,.12)*gleam;
       c=mix(c,vec3(.32,.566,.72),smoothstep(80.,1015.,length(cam))*.89);
+      // Share the valley palette, then recover the copper, glass and lamps.
+      float val=dot(c,vec3(.31,.53,.16));
+      float haze=smoothstep(80.,660.,1./max(.00001,gl_FragCoord.w));
+      float sunFace=smoothstep(.085,.65,val);
+      vec3 day=c*(.98+.055*sunFace);
+      vec3 rose=c*mix(vec3(.71,.376,.47),vec3(1.34,.73,.41),sunFace);
+      rose+=vec3(.048,.014,.038)*(.46+.54*sunFace);
+      rose+=vec3(.115,.029,.008)*smoothstep(.2,.86,c.r);
+      rose=mix(rose,vec3(.778,.353,.258),haze*.38);
+      vec3 blue=c*vec3(.029,.074,.178)+val*vec3(.026,.043,.073)+vec3(.003,.007,.024);
+      vec3 moon=vec3(-.295722,.451101,-.842055);
+      float facing=max(0.,dot(n,moon));
+      float rim=pow(1.-clamp(dot(n,normalize(cam)),0.,1.),2.5);
+      float silver=pow(max(0.,dot(n,normalize(moon+normalize(cam)))),24.);
+      blue+=surface.b*(vec3(.018,.19,.234)*facing+vec3(.105,.32,.418)*rim*(.36+.7*facing)
+                    +vec3(.34,.485,.554)*silver);
+      blue+=surface.g*vec3(.89,.406,.084)*(.16+.27*facing+.36*rim+.25*gleam);
+      blue=mix(blue,vec3(.041,.064,.175),haze*.58);
+      c=day*skyWeights.x+rose*skyWeights.y+blue*skyWeights.z;
+      float emission=(.54*skyWeights.y+skyWeights.z)*(1.-haze*.9);
+      // Amber through the windows, reflected onto the limestone portico.
+      vec3 p=localPos;
+      float spill=0.;
+      if(surface.a>.5){
+        float drum=length(p.xz);
+        float arc=cos(18.*atan(p.x,p.z+.00001));
+        float distanceWall=drum-15.35;
+        spill=(.76+.24*arc)/(1.+.147*distanceWall*distanceWall+.048*(p.y-7.)*(p.y-7.));
+        vec3 porch=(p-vec3(0.,3.8,17.4))*vec3(.27,.37,.19);
+        spill+=1.46/(1.+dot(porch,porch));
+        vec3 west=(p-vec3(-22.,16.75,6.))*.183;
+        spill+=1.22/(1.+dot(west,west));
+      }
+      float gradient=.72+.31*dry+.22*cos(p.y*.77);
+      c+=emission*vec3(1.,.419,.097)*surface.r*gradient;
+      c+=emission*spill*vec3(.224,.083,.012)*(.23+.77*baseTint.r);
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`
  })
+ material.userData.ownLight=true
  function pack(object){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  g.setAttribute('finish',new T.Uint8BufferAttribute(lighting,4,true))
   g.setIndex(indices)
   const mesh=new T.Mesh(g,material)
   object.add(mesh)
-  xyz=[];rgb=[];normals=[];indices=[]
+  xyz=[];rgb=[];normals=[];indices=[];lighting=[]
   return mesh
  }
  function shape(geo,x,y,z,w,h,d,c,rotation=0,tilt=0,roll=0){
@@ -64,6 +108,9 @@ function buildObservatory(){
   normalM.getNormalMatrix(scratch.matrix)
   const {position,normal}=geo.attributes
   tint.set(c)
+  const warm=c===yellow?255:Math.round(255*lamp)
+  const metal=c===gold||c===brass?255:0
+  const roof=c===teal||c===copper||c===sea?255:c===patina?114:0
   const first=xyz.length/3
   if(geo.index)for(const j of geo.index.array)indices.push(first+j)
   for(let j=0;j<position.count;j++){
@@ -71,6 +118,7 @@ function buildObservatory(){
    v.fromBufferAttribute(position,j).applyMatrix4(scratch.matrix)
    n.fromBufferAttribute(normal,j).applyMatrix3(normalM).normalize()
    xyz.push(v.x,v.y,v.z);normals.push(n.x,n.y,n.z);rgb.push(tint.r,tint.g,tint.b)
+   lighting.push(warm,metal,roof,masonry?255:0)
   }
   if(geo!==cube&&geo!==ball&&geo!==bud)geo.dispose()
  }
@@ -128,7 +176,9 @@ function buildObservatory(){
  }
  for(let j=0;j<12;j++){
   const a=(j+.375)*tau/12
+  lamp=j%3===1?0:.24
   wall(0,0,32.86,a,-8.19,2.96,5.6,.26,0x2d4d57)
+  lamp=0
   wall(0,0,33.08,a,-8.19,.25,5.6,.27,stone)
   for(const yy of [-5.5,-8.2,-11.03])wall(0,0,33.08,a,yy,3.16,.24,.25,stone)
  }
@@ -157,11 +207,16 @@ function buildObservatory(){
   for(const yy of [2.4,14.68])wall(0,0,15.26,piers,yy,1.25,1.2,1.07,stone)
   const r=15.28
   wall(0,0,r,a,8.1,2.93,8.16,.25,dark)
+  const brightness=.76+.21*cos(i*2.65)
+  lamp=brightness
   wall(0,0,r+.11,a,8.18,2.31,7.77,.16,glass)
+  lamp=0
   wall(0,0,r+.24,a,8.49,.16,8.83,.16,brass)
   for(const yy of [6.9,9.76,12.12])wall(0,0,r+.25,a,yy,2.83,.14,.145,brass)
   wall(0,0,15.47,a,4.0,3.54,.48,.74,stone)
+  lamp=brightness*.59
   shape(new T.CylinderGeometry(1.481,1.481,.24,16),r*sin(a),12.14,r*cos(a),1,1,1,dark,a,PI/2)
+  lamp=0
   tube((r+.11)*sin(a),12.14,(r+.11)*cos(a),1.46,.125,brass,a,0,PI)
   dot((r+.19)*sin(a),12.85,(r+.19)*cos(a),.286,gold)
  }
@@ -174,7 +229,9 @@ function buildObservatory(){
  }
  boxAt(0,4.68,15.62,5.2,6.52,.62,0x623b32)
  boxAt(0,4.62,15.99,.16,6.33,.16,gold)
+ lamp=.88
  for(const x of [-1.23,1.23])boxAt(x,5.31,15.95,1.88,3.5,.18,glass)
+ lamp=0
  boxAt(0,7.96,16.82,10.38,.67,5.4,cream)
  for(const s of [-1,1])boxAt(2.57*s,9.27,16.77,5.98,.53,5.9,patina,0,0,-s*.415)
  shape(new T.CylinderGeometry(3,3,.32,3),0,8.94,19.5,1.68,1,.46,ivory,0,-PI/2)
@@ -204,6 +261,7 @@ function buildObservatory(){
  clearance(0,0,36.69,16.4)
  // A brass refractor, inclined across the eastern edge of the roof.
  pack(root)
+ masonry=false
  const altitude=.473
  const barrel=new T.Group()
  barrel.rotation.set(PI/2-altitude,scopeYaw,0,'YXZ')
@@ -218,13 +276,18 @@ function buildObservatory(){
  shape(ball,-.91,28.736,.97,1.32,.08,.72,0x90eeed)
  dot(-1.64,28.79,-.23,.29,ivory)
  pack(barrel)
+ masonry=true
  clearance(21,8.48,36.84,7.71)
  // West wing houses the rotating brass orrery.
  const ox=-22,oz=6
  disk(ox,oz,0,7.7,7.5,7.15,ivory)
  disk(ox,oz,7.7,8.43,7.8,7.8,teal)
  disk(ox,oz,8.43,8.83,7.94,7.94,cream)
- for(let j=0;j<12;j++)wall(ox,oz,7.23,j*PI/6,4.49,1.61,4.68,.37,dark)
+ for(let j=0;j<12;j++){
+  lamp=j%4===1?.06:.53
+  wall(ox,oz,7.23,j*PI/6,4.49,1.61,4.68,.37,dark)
+ }
+ lamp=0
  guard(ox,oz,7.6,8.83,.87,32)
  disk(ox,oz,8.81,10.12,3,2.1,patina)
  disk(ox,oz,10.12,10.51,2.36,2.36,brass)
@@ -233,6 +296,8 @@ function buildObservatory(){
  armillary.position.set(ox,16.75,oz)
  root.add(armillary)
  pack(root)
+ masonry=false
+ lamp=.14
  tube(0,0,0,6.42,.27,brass,0,.16)
  tube(0,0,0,5.82,.21,gold,.3,1.24)
  tube(0,0,0,5.56,.19,gold,1.19,-.37)
@@ -242,9 +307,15 @@ function buildObservatory(){
  boxAt(0,0,0,.21,14.7,.21,brass)
  dot(0,7.54,0,.52,gold)
  pack(armillary)
+ masonry=true
+ lamp=0
  // Auxiliary dome is offset behind the terrace.
  disk(15,-14,0,8.8,7.41,7.33,cream)
- for(let i=0;i<13;i++)wall(15,-14,7.24,i*tau/13,4.52,1.7,4.51,.49,glass)
+ for(let i=0;i<13;i++){
+  lamp=i%4===0?.08:.48
+  wall(15,-14,7.24,i*tau/13,4.52,1.7,4.51,.49,glass)
+ }
+ lamp=0
  disk(15,-14,8.8,9.44,7.84,7.84,patina)
  cupola(15,-14,9.44,7.33,14,0)
  dot(15,17.01,-14,.56,brass)
@@ -263,9 +334,31 @@ function buildObservatory(){
   }
  }
  pack(root)
+ // One soft, depth-tested halo for the orrery's little central sun.
+ const halo=new T.Mesh(new T.PlaneGeometry(17,17),new T.ShaderMaterial({
+  uniforms:{skyWeights},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`
+   varying vec2 offset;
+   void main(){
+    vec4 centre=modelViewMatrix*vec4(0.,0.,0.,1.);
+    centre.xy+=position.xy;offset=uv*2.-1.;
+    gl_Position=projectionMatrix*centre;
+   }`,
+  fragmentShader:`
+   uniform vec3 skyWeights;varying vec2 offset;
+   void main(){
+    float r=dot(offset,offset);
+    float strength=.52*skyWeights.y+skyWeights.z;
+    gl_FragColor=vec4(1.,.595,.215,strength*(.38*exp(-r*5.7)+.39*exp(-r*17.)));
+   }`
+ }))
+ halo.material.userData.ownLight=true
+ halo.position.copy(armillary.position)
+ root.add(halo)
  return function observatoryStep(seconds,u){
   root.visible=u>.08&&camera.position.distanceToSquared(root.position)<1020*1020
   if(!root.visible)return
+  halo.visible=skyWeights.value.x<.999
   armillary.rotation.y=seconds*.31+.55
   armillary.rotation.z=.27
  }

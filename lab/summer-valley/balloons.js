@@ -11,7 +11,29 @@ function buildBalloons(){
  const layout=[[61,44,152,1,0],[89,65,191,.82,1],[107,45,158,.62,2],[49,85,221,.72,3],[264,100,296,1.08,0],[-192,67,-101,.87,2],[-239,98,-138,1,1]]
  const fleet=[]
  const lampMaterial=new T.MeshBasicMaterial({color:0xffdc84})
+ lampMaterial.userData.ownLight=true
  const linen=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ const halos=lanternHalos(group,layout.length)
+ // The lower panels transmit more light than the crown. Each burner has a
+ // different cycle, keyed to its mooring position instead of a new material.
+ linen.onBeforeCompile=shader=>{
+  shader.uniforms.flameTime=windClock
+  shader.uniforms.fireSky=skyWeights
+  shader.vertexShader='uniform float flameTime;varying float heat;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   float phase=flameTime*.58+modelMatrix[3].x*.295;
+   float pulse=smoothstep(-.4,.91,sin(phase));
+   float flicker=.95+.039*sin(phase*11.)+.022*sin(phase*27.);
+   float dy=position.y-6.-pulse*1.7;
+   heat=(.53+.48*pulse)*flicker*exp(-dy*dy*.011);
+  `)
+  shader.fragmentShader='uniform vec3 fireSky;varying float heat;\n'+shader.fragmentShader.replace('#include <fog_fragment>',`
+   vec3 cloth=sqrt(max(vColor.rgb,vec3(0.)));
+   float power=fireSky.y*.49+fireSky.z;
+   vec3 flame=vec3(1.,.62,.31)*(.32+cloth*.87);
+   gl_FragColor.rgb+=power*(heat*flame+vec3(.16,.105,.065)*cloth);
+   #include <fog_fragment>`)
+ }
  const thread=new T.LineBasicMaterial({color:0x684634})
  const basket=new T.BoxGeometry(1,1,1),kerosene=new T.OctahedronGeometry(.52)
  const wicker=new T.MeshLambertMaterial({color:0xa96a3d})
@@ -67,12 +89,18 @@ function buildBalloons(){
   fleet.push({a,b,c,scale,rig,flame,obstacle})
  }
  return (t,u)=>{
+  const lit=halos.start()
   for(const {a,b,c,scale,rig,flame,obstacle} of fleet){
    const h=t*.31+c
    rig.position.set(a+3*cos(.46*h),b+1.85*sin(h),-c+1.5*sin(.41*h))
    rig.rotation.z=.034*sin(.65*h)
    rig.scale.setScalar(scale*ease(u*1.9))
-   flame.scale.set(.64,.55+.68*(.5+.5*sin(h*4.)),.64)
+   const burn=ease((sin(t*.58+rig.position.x*.295)+.4)/1.31)
+   flame.scale.set(.64,.55+.68*(.5+.5*sin(h*4.))+.66*burn*(1-skyWeights.value.x),.64)
+   if(lit){
+    const r=rig.scale.x,angle=rig.rotation.z
+    halos.add(rig.position.x-3.12*r*sin(angle),rig.position.y+3.12*r*cos(angle),rig.position.z,(4.5+3.2*burn)*r,.78+.6*burn)
+   }
    obstacle[0]=rig.position.x;obstacle[1]=-rig.position.z
    obstacle[2]=rig.position.y+22*scale;obstacle[4]=rig.position.y-.6
   }

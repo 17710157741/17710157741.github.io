@@ -17,13 +17,41 @@ function buildBeacon(){
    pos.push(vec.x,vec.y,vec.z);colors.push(rgb.r,rgb.g,rgb.b)
   }
  }
- function batch(){
+ function batch(island=false){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   g.computeVertexNormals()
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,fog:false})
+  mat.customProgramCacheKey=()=>island?'beacon-island':'beacon-sail'
   mat.onBeforeCompile=s=>{
+   // The building, quay, and shoreline bushes share a single batch.
+   // Use local upward faces for snow and vertex pigments for the shrubs.
+   const varying='varying vec3 islandMark;\n'
+   if(island){
+    s.uniforms.seasonWeights=seasonWeights
+    s.vertexShader=varying+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     float shrub=step(max(color.r,color.b)+.063,color.g);
+     float patchHue=.51+.29*sin(.72*position.x+1.6*position.z)+.19*cos(position.y*3.1-position.x*1.35);
+     islandMark=vec3(normal.y,shrub,patchHue);
+    `)
+    s.fragmentShader=varying+'uniform vec4 seasonWeights;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+     float upward=smoothstep(.04,.77,islandMark.x);
+     float leaves=islandMark.y;
+     float patchHue=islandMark.z;
+     float tone=dot(outgoingLight,vec3(.23,.59,.18));
+     vec3 flowers=mix(vec3(.154,.411,.13),vec3(.964,.42,.558),smoothstep(.41,.69,patchHue));
+     vec3 auburn=mix(vec3(.523,.063,.029),vec3(.988,.571,.096),patchHue);
+     float lit=.32+.68*smoothstep(.014,.56,tone);
+     outgoingLight=mix(outgoingLight,flowers*lit,leaves*seasonWeights.x);
+     outgoingLight=mix(outgoingLight,auburn*lit,leaves*seasonWeights.z);
+     float cover=max(upward,leaves*(.85+.14*patchHue));
+     vec3 snow=mix(vec3(.182,.323,.493),vec3(.928,.958,.991),smoothstep(.0,.48,tone+.21*islandMark.x));
+     snow*=.84+.19*patchHue;
+     outgoingLight=mix(outgoingLight,snow,cover*seasonWeights.w);
+     #include <opaque_fragment>`)
+   }
    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
     float haze=smoothstep(80.,1010.,length(vViewPosition));
     outgoingLight=mix(outgoingLight,vec3(.39,.629,.77),haze*.94);
@@ -39,7 +67,7 @@ function buildBeacon(){
   shape(a,y+(top+bottom)*.5,b,1,1,1,color,0,0,g)
   g.dispose()
  }
- drum(-10,.2,9.1,8.35,0x697577)
+ drum(-15,.2,9.32,8.35,0x435467)
  drum(.2,.72,8.6,8.6,0xdfc59a)
  drum(.72,2,6.45,6.13,navy)
  for(let i=0;i<5;i++){
@@ -67,13 +95,30 @@ function buildBeacon(){
   for(const h of [33.15,33.8])shape(a+4.78*u,y+h,b+4.78*v,1.33,.117,.13,navy,0,theta)
   if(i%3===0)shape(a+2.64*u,y+35.5,b+2.64*v,.26,4.84,.26,navy,0,theta)
   // Block courses on the stone footing.
-  for(let j=0;j<4;j++)shape(a+(8.38+.08*j)*sin(theta+j*.13),y-.56-j*1.13,b-(8.38+.08*j)*cos(theta+j*.13),2.13,1.04,.24,[0x788987,0x969689,0x687a80,0x8e9a98][(i+j*i+2*j)%4],0,theta+j*.13)
+  for(let j=0;j<12;j++){
+   const r=8.38+.073*j,t=theta+j*.13
+   shape(a+r*sin(t),y-.56-j*1.13,b-r*cos(t),r*.25,1.055,.25,
+    [0x788987,0x969689,0x687a80,0x8e9a98][(i+j*i+2*j)%4],0,t)
+  }
  }
  shape(a,y+2.78,b-6.02,2.27,3.89,.44,0x713b29)
  shape(a,y+4.8,b-6.2,3.1,.38,1.2,navy)
  // Keeper's cottage, lower terrace and a stone stair down to the dock.
  const cx=-63,cz=1177,cy=Math.ceil(terrain(cx,cz))+4
- shape(cx,cy-5,cz,15,10,10,0x797d74)
+ shape(cx,cy-7,cz,15,14,10,0x45535b)
+ for(let row=0;row<12;row++)for(const side of [-1,1]){
+  for(const zWall of [false,true]){
+   const half=zWall?7.53:5.03
+   for(let j=-1;j<8;j++){
+    const start=j*2.15-half+(row%2)*1.075
+    const lo=Math.max(-half,start),hi=Math.min(half,start+2.06)
+    if(hi-lo<.15)continue
+    const hue=[0x889495,0xaf9980,0x6a8083,0x899083,0x737e79][(j+4+row*13+side)%5]
+    shape(cx+(zWall?(hi+lo)/2:7.53*side),cy-.76-1.11*row,cz+(zWall?5.03*side:(hi+lo)/2),
+      zWall?hi-lo:.18,1.04,zWall?.18:hi-lo,hue)
+   }
+  }
+ }
  shape(cx,cy,cz,15.4,.51,10.4,sand)
  shape(cx,cy+2.74,cz,13.7,5.3,8.6,chalk)
  for(let i of [-1,1]){
@@ -107,6 +152,9 @@ function buildBeacon(){
  }
  shape(cx,cy+1.89,cz-4.4,1.95,3.6,.33,navy)
  shape(cx+4.2,cy+7.61,cz+1.3,1.18,4,1.1,0x924539)
+ shape(cx+4.2,cy+9.47,cz+1.3,1.42,.34,1.34,navy)
+ shape(cx+4.2,cy+9.74,cz+1.3,1.55,.22,1.45,0xc17b59)
+ flues.push([cx+4.2,cy+9.85,-cz-1.3])
  for(const i of [-1,1])for(const j of [1,-1]){
   shape(cx+i*4.12,cy+2.85,cz+j*4.36,2,2,.19,navy)
   shape(cx+i*4.12,cy+2.85,cz+j*4.48,.13,2,.12,chalk)
@@ -116,6 +164,14 @@ function buildBeacon(){
  for(let i=0;i<21;i++){
   const p=i/20
   shape(cx,cy*(1-p)+.49*p,cz-5.3-p*9,2.8,.59,.56,0xc39c73)
+  for(const side of [-1,1]){
+   if(i%4===0)shape(cx+1.36*side,cy*(1-p)+.49*p+.62,cz-5.3-p*9,.14,1.66,.14,navy)
+   if(i===0){
+    const length=Math.hypot(9,cy-.49),pitch=Math.atan2(cy-.49,9)
+    for(const level of [-.29,1.42])
+     shape(cx+1.36*side,(cy+.49)*.5+level,cz-9.8,.19,.19,length+.35,0x815338,0,0,square,pitch)
+   }
+  }
  }
  for(let i=0;i<36;i++){
   shape(cx,.43,1163-i*.57,3.2,.29,.54,i%3?0xab7752:0xdeae7d)
@@ -127,7 +183,19 @@ function buildBeacon(){
   if(h<-.62||Math.abs(cx-u)<2)continue
   shape(u,h,v,1.2+sin(i)*.45,1.32+sin(i*1.15),1.69,i%3?0x698f3f:0xb5ca48,i,0,stone)
  }
- batch()
+ // Heather gathers in wind-shaped clumps above the pale shingle.
+ for(let i=0;i<16;i++){
+  const u=-144+i*6.92,v=1176+7.82*sin(i*.36)+5.4*cos(i*2.8)
+  for(let j=0;j<19;j++){
+   const t=i*.81+2.403*j,r=Math.sqrt(j)*1.02
+   const x=u+sin(t)*r,z=v+cos(t)*r*.58
+   const h=terrain(x,z)
+   if(h<1.6||Math.hypot(x-a,z-b)<10.3||Math.abs(x-cx)<8.7)continue
+   const size=.68+.24*sin(j*3.56+i)
+   shape(x,h+.23*size,z,size*1.34,size,size*1.12,[0x417652,0x88aa40,0x79a544][j%3],.3*sin(t),t,stone)
+  }
+ }
+ batch(true)
  if(typeof distantObstacles!=='undefined')distantObstacles.push([a,b,y+44,6],[cx,cz,cy+10,8])
  const lamp=new T.Vector3(a,y+35.5,-b)
  // Keep the glass independent of the scene's dusk grading. Set each pane

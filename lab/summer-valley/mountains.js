@@ -80,7 +80,7 @@ const terrain=(()=>{
  weave.wrapS=weave.wrapT=T.RepeatWrapping
  weave.generateMipmaps=true;weave.minFilter=T.LinearMipmapLinearFilter;weave.magFilter=T.LinearFilter;weave.needsUpdate=true
  const landMat=new T.ShaderMaterial({
-   uniforms:{picture:paint,brush:{value:weave},skyWeights,landTime:windClock},
+   uniforms:{picture:paint,brush:{value:weave},skyWeights,seasonWeights,solarRay,lunarRay,landTime:windClock},
    vertexShader:`
     varying vec3 site,slope;attribute float stand;varying float canopy; attribute float shade; varying float shadow;
     void main(){site=position;slope=normal;shadow=shade;canopy=min(1.,stand);
@@ -88,7 +88,7 @@ const terrain=(()=>{
    `,
    fragmentShader:`
     varying vec3 site,slope;varying float canopy;varying float shadow;uniform sampler2D picture,brush;
-    uniform vec3 skyWeights;uniform float landTime;
+    uniform vec3 skyWeights,solarRay,lunarRay;uniform vec4 seasonWeights;uniform float landTime;
     void main(){
       vec3 n=normalize(slope);
       float dist=length(site-cameraPosition);
@@ -103,6 +103,17 @@ const terrain=(()=>{
       float cloud=.56+.44*smoothstep(.34,.62,.56*wash.r+.44*moving);
       vec3 fir=mix(vec3(.016,.11,.119),vec3(.09,.36,.19),sun);
       vec3 meadow=mix(vec3(.058,.223,.171),vec3(.55,.728,.194),sun);
+      float spring=seasonWeights.x,fall=seasonWeights.z,winter=seasonWeights.w;
+      // Foliage turns in patches down the slope. Keep dark fir stands inside
+      // the ochre bracken and small high-altitude pockets of pink snowbells.
+      float ember=smoothstep(.26,.69,.66*wash.b+.34*mark.g);
+      fir=mix(fir,mix(vec3(.015,.132,.137),vec3(.123,.484,.212),sun),spring);
+      meadow=mix(meadow,mix(vec3(.052,.302,.227),vec3(.427,.826,.271),sun),spring);
+      float alpine=smoothstep(.525,.737,.44*mark.g+.31*grit.b+.25*grit.r);
+      meadow=mix(meadow,mix(vec3(.41,.152,.206),vec3(1.,.634,.644),sun),spring*alpine);
+      fir=mix(fir,mix(vec3(.096,.07,.07),vec3(.43,.099,.034),sun),fall*(.34+.66*ember));
+      vec3 harvest=mix(vec3(.81,.539,.092),vec3(.714,.195,.024),ember);
+      meadow=mix(meadow,mix(vec3(.23,.115,.076),harvest,sun),fall);
       vec3 lower=mix(fir,meadow,smoothstep(.26,.65,ink+.16*(n.y-.75)));
       lower=mix(lower,fir*.61,smoothstep(.02,.46,canopy)*.82); lower=mix(lower,vec3(.79,.734,.45),.8*(1.-smoothstep(.2,2.4,site.y))*smoothstep(600.,870.,-site.z));
       // The shortest strokes run across the cliff, while broad veins follow the fold.
@@ -131,13 +142,31 @@ const terrain=(()=>{
       vec3 col=mix(lower,stone,smoothstep(103.,164.,belt));
       // Warm blocky snow interrupted by shaded gullies and exposed blue rock.
       float line=site.y+107.*(n.y-.74)+113.*(ink-.51)+56.*(wash.g-.53)-sun*27.+93.*(cleft-.5);
+      line+=spring*(39.-16.*sun)+fall*(18.+15.*ember)+winter*99.;
       float snow=smoothstep(236.,242.,line+63.*ivory-29.*(1.-ledge)+66.*(flakes.r-.5));
       float streak=ivory*smoothstep(158.,219.,line);
       vec3 ice=mix(vec3(.246,.452,.606),vec3(1.,.836,.691),smoothstep(.15,.43,face+.3*ivory)*(1.-shadow*.87));
       ice+=vec3(.071,.12,.128)*splinter;
       ice*=.85+.22*flakes.g+.08*smoothstep(.55,.65,flakes.b);
       col=mix(col,ice,max(snow,streak*.82));
+      // Fresh snow settles first on ledges and flat fields. Preserve exposed
+      // cliff faces, traces of the tree shadows and a blue edge on the drifts.
+      float cover=smoothstep(.54,.87,n.y+.16*(cleft-.49)+.13*(mark.g-.5));
+      float depth=clamp(winter*1.52+.71*(ink-.5)+.28*(grit.b-.47)-.36,0.,1.);
+      float sunny=.36*direct+.48*sun+.16*ledge;
+      vec3 powder=mix(vec3(.229,.417,.641),vec3(.992,.958,.856),sunny);
+      powder*=1.-.41*smoothstep(.04,.53,canopy);
+      col=mix(col,powder,cover*depth*smoothstep(.0,.32,winter));
+      col=mix(col,ice*vec3(.84,.98,1.15),winter*(1.-cover)*smoothstep(.41,.56,cleft)*.52);
       col*=(.73+.25*ink+.13*grit.g+.12*chip.g+.14*tooth)*(.27+.73*cloud);
+      if(abs(site.z+1177.)<20. && abs(site.x+75.)<35.){
+       vec2 yard=site.xz-vec2(-63.,-1177.);
+       float quay=length(max(abs(yard)-vec2(7.5,5.),0.));
+       float footing=length(yard+vec2(19.,0.))-8.8;
+       float steps=length(max(abs(yard-vec2(0.,10.))-vec2(1.5,4.7),0.));
+       float contact=1.-smoothstep(.21,3.8,min(min(quay,footing),steps)+.49*(mark.g-.5));
+       col*=mix(vec3(1.),vec3(.43,.58,.72),contact);
+      }
       // Cast the viaduct's stone piers and open arches onto the hillside.
       if(site.y<78. && site.x>20. && site.x<474. && site.z< -236. && site.z> -380.){
        vec2 p=site.xz-vec2(190.,-480.);
@@ -164,13 +193,14 @@ const terrain=(()=>{
       vec2 p=vec2(.49,.49)+(site.xy-vec2(0.,2.26))*vec2(.917,.73)/max(1.,-site.z);
       float front=smoothstep(175.,515.,dist)*smoothstep(165.,362.,-site.z)*(1.-smoothstep(770.,847.,-site.z));
       front*=smoothstep(0.,.09,min(p.x,1.-p.x))*(1.-smoothstep(110.,608.,length(cameraPosition)));
+      front*=1.-dot(seasonWeights,vec4(.59,0.,.88,.97))*(1.-.66*smoothstep(115.,233.,site.y));
       col=mix(col,texture2D(picture,p).rgb*(.87+.2*sun),front);
       // The soft blue underside and sharp rose edge of the snow fold are
       // determined by the actual aspect of the ridge, even on the far side.
       float cap=smoothstep(176.,296.,site.y+39.*(chip.r-.5));
-      float edgeSun=dot(n,vec3(.364,.430,-.826))+.28*(chip.g-.5);
+      float edgeSun=dot(n,solarRay)+.28*(chip.g-.5);
       float lit=smoothstep(.07,.53,edgeSun);
-      float cool=smoothstep(.14,.66,dot(n,vec3(-.296,.451,-.842))+.18*(flakes.g-.5));
+      float cool=smoothstep(.14,.66,dot(n,lunarRay)+.18*(flakes.g-.5))*smoothstep(-.04,.05,lunarRay.y);
       col*=1.+skyWeights.y*cap*(lit*.29-.32);
       col+=skyWeights.z*cap*cool*(vec3(.46,.51,.68)*(.29+.71*ivory));
       col+=skyWeights.y*vec3(.31,.135,.043)*cap*lit*(.35+.65*ivory);
@@ -203,8 +233,10 @@ const terrain=(()=>{
  // render is needed, even when looking across the full width of the lake.
  const ridgeMap=new T.DataTexture(Uint8Array.from(heights,h=>Math.max(0,Math.min(255,Math.round(h*.5)+1))),w,w,T.RedFormat)
  ridgeMap.magFilter=ridgeMap.minFilter=T.LinearFilter;ridgeMap.needsUpdate=true
- const lake=new T.Mesh(new T.PlaneGeometry(4600,4600),new T.ShaderMaterial({
-   uniforms:{brush:{value:weave},basin:{value:shores},ridgeMap:{value:ridgeMap},seconds:brookTime,skyWeights,
+ // Clip smaller triangles near the eye. A single valley-sized quad can
+ // lose enough depth precision at grazing angles to cover the stream.
+ const lake=new T.Mesh(new T.PlaneGeometry(4600,4600,32,32),new T.ShaderMaterial({
+   uniforms:{brush:{value:weave},basin:{value:shores},ridgeMap:{value:ridgeMap},seconds:brookTime,skyWeights,seasonWeights,solarRay,lunarRay,
      lampHeight:{value:Math.ceil(height(-82,1177))+4+35.5+.83}},
    vertexShader:'varying vec3 r;void main(){r=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(r,1.);}',
    fragmentShader:`
@@ -264,6 +296,8 @@ const terrain=(()=>{
       float isLand=smoothstep(-.037,.074,heightDiff);
       vec3 c=mix(vec3(.007,.103,.207),vec3(.015,.359,.51),smoothstep(.21,.81,wash.r));
       c=mix(c,vec3(.043,.573,.505),smoothstep(.28,.906,shallow));
+      c+=vec3(.014,.108,.028)*seasonWeights.x*smoothstep(.04,.66,shallow);
+      c*=1.-vec3(.22,.31,.12)*seasonWeights.w;
       c*=.81+.21*wave.g+.22*wind.b;
       float slash=smoothstep(.574,.626,wind.b+.28*(wave.b-.46));
       c+=vec3(.079,.175,.176)*slash*(.41+wind.r);
@@ -271,6 +305,11 @@ const terrain=(()=>{
       float glint=smoothstep(.688,.81,.65*wave.b+.35*ripple);
       c=mix(c,vec3(.81,.939,.88),.34*glint+.13*crest+.19*flicker);
       vec3 rock=mix(vec3(.006,.082,.162),vec3(.065,.361,.441),smoothstep(.19,.77,wave.g));
+      float shoreLight=smoothstep(.23,.66,.23*wash.b+.48*wave.g+.29*wind.b);
+      rock+=seasonWeights.x*vec3(.052,.123,.059)*shoreLight;
+      rock=mix(rock,mix(vec3(.046,.054,.096),vec3(.584,.28,.117),shoreLight),
+               seasonWeights.z*(.25+.75*smoothstep(.21,.79,wash.b)));
+      rock+=seasonWeights.w*vec3(.294,.332,.391)*shoreLight;
       rock=mix(rock,vec3(.556,.73,.77),.6*(1.-smoothstep(.015,.139,heightDiff))*slash);
       c=mix(c,rock,isLand*(.55+.33*Fresnel));
       float lum=dot(c,vec3(.18,.59,.23));
@@ -280,7 +319,7 @@ const terrain=(()=>{
       dusk+=vec3(.214,.073,.04)*(crest+.6*flicker)*(.45+glow);
       vec3 night=vec3(.003,.007,.029)+vec3(.058,.158,.345)*lum;
       night+=vec3(.012,.034,.079)*(glow+.4*slash)+vec3(.043,.08,.157)*crest;
-      c=c*skyWeights.x+dusk*skyWeights.y+night*skyWeights.z;
+      c=waterHour(c,dusk,night);
       c+=waterGlow(ray,rippleInk,crest+.22*flicker)*(1.-.83*isLand);
       vec2 lamp=vec2(-82.,-1177.);
       vec2 toLamp=lamp-r.xz;
@@ -312,8 +351,16 @@ const terrain=(()=>{
         c=sailReflection(c,vec2(-135.,-1118.),axis,slope,stroke,crest,1.23,vec3(1.,.51,.055));
         c=sailReflection(c,vec2(45.,-1217.),axis,slope,stroke,crest,1.24,vec3(.014,.446,.338));
       }
-      vec3 mist=vec3(.49,.7,.81)*skyWeights.x+vec3(.59,.29,.263)*skyWeights.y+
-                vec3(.039,.075,.161)*skyWeights.z;
+      if(seasonWeights.w>.04 && shallow>.11){
+        // Keep clear pools around the nesting cove, moorings and pier.
+        float openWater=min(length(r.xz-vec2(-59.,-1104.)),length(r.xz-vec2(-44.,-1132.)));
+        openWater=min(openWater,min(length(r.xz-vec2(-135.,-1118.)),length(r.xz-vec2(45.,-1217.))));
+        openWater=min(openWater,length(r.xz-vec2(-63.,-1145.)));
+        float bank=shallow*smoothstep(9.,19.,openWater);
+        vec3 flakes=texture2D(brush,r.xz*.0114+.021*wash.rg).rgb;
+        c=freezeEdge(c,bank,flakes,.42+wash.g);
+      }
+      vec3 mist=waterHour(vec3(.49,.7,.81),vec3(.59,.29,.263),vec3(.039,.075,.161));
       c=mix(c,mist,smoothstep(296.,1810.,dist));
 
       gl_FragColor=vec4(c,1.);
@@ -375,9 +422,10 @@ const terrain=(()=>{
  forest.setAttribute('trunk',new T.InstancedBufferAttribute(new Float32Array(stands.flatMap(a=>a.slice(0,4))),4))
  forest.setAttribute('tint',new T.InstancedBufferAttribute(new Float32Array(stands.map(a=>a[4])),1))
  const trees=new T.Mesh(forest,new T.ShaderMaterial({
-  uniforms:{atlas:{value:boughs}},side:T.DoubleSide,
+  uniforms:{atlas:{value:boughs},seasonWeights},side:T.DoubleSide,
   vertexShader:`
     attribute vec4 trunk;attribute float tint;
+    uniform vec4 seasonWeights;
     varying vec2 uvTree;varying vec3 colorTree;varying float fog;
     void main(){
       vec3 v=cameraPosition-trunk.xyz;
@@ -386,16 +434,30 @@ const terrain=(()=>{
       vec3 branch=trunk.xyz+trunk.w*(right*position.x*.57+vec3(0.,uv.y-.078,0.));
       uvTree=vec2((floor(tint*4.)+uv.x)*.25,uv.y);
       colorTree=mix(vec3(.006,.091,.083),vec3(.132,.367,.138),tint)*(.34+1.08*uv.y);
+      float stand=sin(trunk.x*.052+trunk.z*.022)+.58*cos(trunk.z*.09);
+      float larch=smoothstep(.22,.68,tint+.28*stand-.15*smoothstep(65.,135.,trunk.y));
+      float bud=smoothstep(.33,1.,uv.y);
+      vec3 gold=mix(vec3(.276,.037,.016),vec3(.962,.52,.044),tint*.64+.36*bud);
+      colorTree+=vec3(.103,.187,.041)*seasonWeights.x*bud*(.21+.79*tint);
+      colorTree=mix(colorTree,gold*(.26+1.05*uv.y),seasonWeights.z*larch);
+      colorTree=mix(colorTree,vec3(.017,.094,.137)*(.6+uv.y),seasonWeights.w*.87);
       fog=.52*smoothstep(100.,520.,dist)+.48*smoothstep(460.,1300.,dist);
       gl_Position=projectionMatrix*viewMatrix*vec4(branch,1.);
     }`,
   fragmentShader:`
    varying vec2 uvTree;varying vec3 colorTree;varying float fog;
-   uniform sampler2D atlas;
+   uniform sampler2D atlas;uniform vec4 seasonWeights;
    void main(){
      vec4 branch=texture2D(atlas,uvTree);
      if(branch.a<.39)discard;
-     gl_FragColor=vec4(mix(colorTree*(.19+1.31*branch.r),vec3(.324,.562,.662),fog),1.);
+     // Use the brush mask as a height field. Highlight upper boughs, while
+     // leaving the trunk and sheltered branches visible through the snow.
+     vec3 needles=colorTree*(.19+1.31*branch.r);
+     float weight=seasonWeights.w;
+     float cap=smoothstep(.49,.65,branch.r+.24*uvTree.y-.285*(1.-weight));
+     vec3 snow=mix(vec3(.196,.352,.58),vec3(.952,.959,.942),smoothstep(.46,1.03,branch.r+.15*uvTree.y));
+     needles=mix(needles,snow,cap*weight);
+     gl_FragColor=vec4(mix(needles,vec3(.324,.562,.662),fog),1.);
      #include <colorspace_fragment>
    }`
  }))

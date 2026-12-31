@@ -146,7 +146,28 @@ function buildWindmill(){
  }
  const field=new T.BufferGeometry()
  field.setAttribute('position',new T.Float32BufferAttribute(stalks,3));field.setAttribute('color',new T.Float32BufferAttribute(tones,3))
- scene.add(new T.Mesh(field,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})))
+ // Spring blades, ripening heads, the short stubble left by a scythe and
+ // finally just the frost-tipped ends poking through the snow.
+ const crop=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
+ crop.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,{crops:seasonWeights,wind:windClock})
+  shader.vertexShader='uniform vec4 crops;uniform float wind;\n'+shader.vertexShader
+   .replace('#include <color_vertex>',`
+    #include <color_vertex>
+    float grain=smoothstep(.15,.94,position.y);
+    vec3 shoots=mix(vec3(.069,.21,.062),vec3(.67,.87,.174),grain);
+    vec3 straw=mix(vec3(.21,.089,.027),vec3(.987,.597,.156),grain);
+    vec3 frost=mix(vec3(.31,.344,.369),vec3(.89,.94,.98),grain);
+    vColor.rgb=shoots*crops.x+vColor.rgb*crops.y+straw*crops.z+frost*crops.w;
+   `)
+   .replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    float rows=.5+.5*sin(position.x*1.41+position.z*1.57);
+    transformed.y*=dot(crops,vec4(.71,1.,.32+.25*rows,.052+.073*rows));
+    transformed.x+=.126*transformed.y*sin(.73*position.x+position.z*1.21+wind*1.46);
+   `)
+ }
+ scene.add(new T.Mesh(field,crop))
  for(let i=0;i<102;i++){
   const u=(i%2?1:-1)*(1.02+r()*.517),v=3.7+r()*11.4
   piece(u,.194,v,.58,.46,.54,i%3?0x639447:0x92be4d,0,r(),leaf)

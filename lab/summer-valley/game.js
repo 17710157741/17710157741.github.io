@@ -70,9 +70,10 @@ opening.frustumCulled=false;opening.renderOrder=10000;opening.visible=false;scen
 function project(material,grass=false){
  material.customProgramCacheKey=()=>grass?'meadow':'painted'
  material.onBeforeCompile=shader=>{
- Object.assign(shader.uniforms,{picture:paint,develop:blend,clock:windClock,fields:plots,shadeMap:lightMap,aircraft:gliderLight})
- shader.vertexShader='varying vec3 site; uniform float clock;\n'+shader.vertexShader.replace('#include <project_vertex>',(grass?'transformed.x+=.22*transformed.y*sin(transformed.z*.81+transformed.x*.38+clock*2.7);\n':'')+'#include <project_vertex>\nsite=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;')
- shader.fragmentShader='varying vec3 site;uniform sampler2D picture,shadeMap,fields; uniform vec4 aircraft; uniform float clock;uniform float develop;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+ Object.assign(shader.uniforms,{picture:paint,develop:blend,clock:windClock,fields:plots,shadeMap:lightMap,aircraft:gliderLight,seasonWeights,solarRay})
+ const shared='varying vec3 site; varying float upFace; uniform float clock; uniform vec4 seasonWeights;\n'
+ shader.vertexShader=shared+shader.vertexShader.replace('#include <project_vertex>',(grass?'transformed.y*=1.-.78*seasonWeights.w; transformed.x+=.22*transformed.y*sin(transformed.z*.81+transformed.x*.38+clock*2.7);\n':'')+'#include <project_vertex>\nsite=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz; upFace=inverseTransformDirection(normalize(transformedNormal),viewMatrix).y;')
+ shader.fragmentShader=shared+'uniform sampler2D picture,shadeMap,fields; uniform vec4 aircraft;uniform float develop;uniform vec3 solarRay;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
  float depth=-site.z;
  vec2 p=vec2(.49,.49)+(site.xy-vec2(0.,2.26))*vec2(.917,.73)/max(.01,depth);
  float edge=smoothstep(.0,.21,min(min(p.x,p.y),min(1.-p.x,1.-p.y)))*step(.01,depth);
@@ -81,6 +82,8 @@ function project(material,grass=false){
  vec2 grain=abs(fract(q*.113)*2.-1.);
  float stroke=texture2D(picture,vec2(.16,.05)+grain*.15).g;
  outgoingLight*=.92+.19*stroke;
+ float spring=seasonWeights.x,fall=seasonWeights.z,snow=seasonWeights.w;
+ float track=0.;
  if(site.y<.012&&site.y>-.04&&diffuseColor.g>diffuseColor.r){
   vec2 field=abs(fract(site.xz*.021+grain*.015)*2.-1.);
   vec3 turf=texture2D(picture,vec2(.33,.433)+field*vec2(.13,.058)).rgb;
@@ -96,6 +99,7 @@ function project(material,grass=false){
   outgoingLight=mix(outgoingLight,farm,range*.88+.12);
   float path=abs(site.x-1.6*sin((depth-19.)*.089));
   float road=1.-smoothstep(.75,1.14,path+.28*(stroke-.55));
+  track=road*(1.-smoothstep(130.,172.,abs(depth)))*(.53+.47*(1.-smoothstep(.02,.108,abs(path-.52+.047*stroke))));
   outgoingLight=mix(outgoingLight,vec3(.86,.64,.398)*(.79+.39*stroke),road*(1.-smoothstep(130.,172.,abs(depth))));
  }
  if(site.y<.12&&abs(site.x)<1.55&&depth>0.&&depth<19.3){
@@ -112,6 +116,34 @@ function project(material,grass=false){
    float shade=smoothstep(0.,2.8,depth)*(1.-smoothstep(3.,11.,depth+site.x*1.6));
    outgoingLight*=mix(vec3(1.),vec3(.18,.32,.38)+spots*.42,shade);
  }
+  if(seasonWeights.y<.999){
+   float tone=dot(outgoingLight,vec3(.29,.57,.14));
+   float leaf=smoothstep(.004,.045,diffuseColor.g-diffuseColor.r);
+   float top=smoothstep(.18,.67,upFace);
+   float meadow=leaf*(1.-smoothstep(.22,.96,site.y));
+   vec3 shoots=outgoingLight*vec3(.73,1.07,1.26)+tone*vec3(.057,.061,.132);
+   vec3 hay=mix(vec3(.113,.057,.019),vec3(1.,.574,.086),smoothstep(.04,.67,tone));
+   hay*=.83+.33*stroke;
+   outgoingLight=mix(outgoingLight,shoots,spring*meadow);
+   outgoingLight=mix(outgoingLight,hay,fall*meadow*.92);
+   ${grass?`
+    float flower=smoothstep(.17,.8,diffuseColor.r-diffuseColor.b)*smoothstep(.02,.19,diffuseColor.r-diffuseColor.g+.17);
+    outgoingLight=mix(outgoingLight,vec3(1.,.49,.62)*(.73+.34*stroke),spring*flower);
+    outgoingLight=mix(outgoingLight,vec3(.968,.366,.036),fall*flower*.72);
+    float cover=.89;
+   `:`
+    float cover=top*(.77+.22*stroke);
+    if(site.y<-.04)cover=max(cover,.78*smoothstep(-.02,.37,abs(upFace)));
+    cover=max(cover,meadow*.92);
+    if(site.y<.14&&abs(site.x)<1.54&&depth>0.&&depth<19.35)
+       cover*=smoothstep(.48,1.,abs(site.x)+.33*stroke)*.85;
+    cover*=1.-.48*track;
+    cover*=smoothstep(-.82,-.67,site.y);
+   `}
+   vec3 powder=mix(vec3(.31,.462,.621),vec3(.951,.976,.992),smoothstep(.019,.75,tone+.21*stroke));
+   powder+=vec3(.101,.07,.07)*(stroke-.45);
+   outgoingLight=mix(outgoingLight,powder,snow*cover);
+  }
   if(site.y<3.){
   vec2 ground=vec2(site.x,depth);
   vec2 mapUV=(ground+vec2(72.,40.))/144.;
@@ -120,7 +152,7 @@ function project(material,grass=false){
   float leafShade=(1.-shade.r)*(.92-.43*stroke);
   float occlusion=(1.-shade.g)*.62+leafShade;
   outgoingLight*=mix(vec3(1.),vec3(.31,.53,.74),min(1.,area*occlusion*(1.-smoothstep(.32,3.,site.y))));
-  vec2 shadow=ground-aircraft.xy+vec2(.44,-.38)*(aircraft.z-site.y);
+  vec2 shadow=ground-aircraft.xy+vec2(solarRay.x,-solarRay.z)*(aircraft.z-site.y)/max(.4,solarRay.y);
   vec2 heading=vec2(sin(aircraft.w),cos(aircraft.w));
   float along=dot(shadow,heading),across=abs(dot(shadow,vec2(heading.y,-heading.x)));
 
@@ -206,6 +238,10 @@ for(const s of [-1,1])for(let i=0;i<34;i++){
  for(const h of [.31,.72])dab(a,h,b+.85,.075,.09,1.78,0xb38a5b,0,box,-s*.105*cos(i*.18))
  if(i%6===1)hedge(a+s*1.3,b,1.05)
 }
+// Blossom trees flank the bend, clear of the main path and camera marks.
+const orchardSeed=seed
+for(const [a,b,h] of [[-8.3,25.9,6.6],[9.2,38,7.35],[-9.5,44,6.8],[13,50,5.8],[-18,48,5.2],[-39,63,8.35],[13.2,68,6.5]])tree(a,b,h,true)
+seed=orchardSeed
 const millStep=buildWindmill()
 lightMap.value=valleyLight();plots.value=pastures()
 plantGrove()
@@ -282,7 +318,7 @@ async function begin(){
  if(document.readyState==='loading')await new Promise(resolve=>window.addEventListener('DOMContentLoaded',resolve,{once:true}))
  await art.decode();paint.value.image=await createImageBitmap(art,{imageOrientation:"flipY"});paint.value.needsUpdate=true
  studio.init()
- landmarks=[buildBalloons(),buildRail(),buildBeacon(),buildLavender(),buildCableway(),buildObservatory(),buildFireflies(),buildButterflies(),buildSwans(),buildDeer()]
+ landmarks=[buildBalloons(),buildRail(),buildBeacon(),buildLavender(),buildCableway(),buildObservatory(),buildFireflies(),buildButterflies(),buildSwans(),buildDeer(),buildHarvest(),buildBreeze()]
  lightRig.install()
  mailFlight.init()
  phase='intro';time=0;last=performance.now()
@@ -295,6 +331,7 @@ if(start.dataset.pending)begin()
 let y=2,yaw=0,pitch=0,roll=0,unlocked=false,stick=[0,0],age=0
 const prevPos=new T.Vector3(),v=new T.Vector3()
 onkeydown=e=>{
+ if(almanac.key(e))return
  if(studio.key(e))return
  if(e.key.toLowerCase()==='p'&&!e.repeat&&!drawer.open){
   if(mailFlight.stage==='reply')mailFlight.end()
@@ -414,13 +451,15 @@ function goals(dt){
  const dir=abs(rel)<.13?'↑':rel<0?'←':'→'
  hud.textContent='✿ '+score+'/9　'+dir+' '+Math.round(current.distanceTo(d))+' m'+(abs(d.y-y)>2?(d.y>y?' 升高':' 降低'):'')
 }
+document.addEventListener('visibilitychange',()=>{last=performance.now();keys={};release();boosting=false})
 function frame(now){
  if(studio.paused||drawer.open||airPost.opened||document.hidden){last=now;requestAnimationFrame(frame);return}
- const dt=min(phase==='intro'?.36:.18,(now-last)/1000);last=now;time+=dt
+ const real=max(0,(now-last)/1000)
+ const dt=min(phase==='intro'?.36:.18,real);last=now;time+=dt
  if(phase==='intro'&&time>=8){
   renderer.domElement.style.clipPath='none';blend.value=1;start.hidden=true;fly()
  }
- lightRig.tick(dt)
+ lightRig.tick(dt,real)
  elapsed+=dt
  const intro=phase==='intro',u=intro?ease((time-2.96)/5.04):1
  const spread=intro?ease((time-.38)/4.7):1
@@ -436,7 +475,7 @@ function frame(now){
  z=5.28+.3*spread+5.42*u*u*u;y=2
  }else{
  const count=max(1,Math.ceil(dt/.04))
- for(let i=0;i<count&&!studio.active;i++){steer(dt/count);goals(dt/count)}
+ for(let i=0;i<count&&!studio.active&&!almanac.open;i++){steer(dt/count);goals(dt/count)}
  tip.hidden=time>5||!!guide||mailFlight.index>=0
  }
  if(intro)goals(dt)
@@ -461,7 +500,7 @@ function frame(now){
  studio.position(dt)
  confetti.step(dt)
  vapour(plane,!intro&&(boosting||keys.shift||abs(roll)>.44&&y>9),dt)
- dust.visible=!intro&&!studio.active;dust.position.x=sin(now*.0006)
+ dust.visible=!intro&&!studio.active&&seasonWeights.value.y>.36;dust.position.x=sin(now*.0006)
  for(const m of chunks)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+540
  millStep(elapsed)
  for(const animate of landmarks)animate(elapsed,u)

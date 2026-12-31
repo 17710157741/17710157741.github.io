@@ -49,8 +49,13 @@ function buildLavender(){
    }
   }
  }
+ // Ease the lane into the staircase so neither bordering hedge crosses it.
+ function lane(z,d=0){
+  const bend=5.23*sin(z*.057+.97)+.09*(z+17)
+  return 2+bend*(1-(1-ease((z+10)/7))*(1-ease((d-7)/16)))
+ }
  for(const s of [-1,1])for(let i=0;i<34;i++){
-  const a=2+s*(3.46+.76*random()),b=-15.31+i*.438
+  const b=-15.31+i*.438,a=lane(b)+s*(2.76+.52*random())
   block(a,ground(a,b)+.51,b,1.66,1.46,1.32,i%3?0x68934c:0x99ac49,random(),0,0,stone)
   block(a,ground(a,b)+1.08,b,.6,.51,.67,i%3?0xffbc53:0xffe991,0,0,0,stone)
  }
@@ -157,15 +162,31 @@ function buildLavender(){
  geometry.setAttribute('position',new T.Float32BufferAttribute(v,3))
  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geometry.computeVertexNormals()
- farm.add(new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true})))
+ // Snow picks out the tile courses, the glass roofs, the tops of the hives
+ // and the windward faces of the cypresses. Keep the panes and shutters clear.
+ const manor=new T.MeshLambertMaterial({vertexColors:true})
+ manor.onBeforeCompile=shader=>{
+  shader.uniforms.manorSeason=seasonWeights
+  shader.vertexShader='uniform vec4 manorSeason;\n'+shader.vertexShader
+   .replace('#include <color_vertex>',`
+    #include <color_vertex>
+    float frost=smoothstep(.15,.83,normal.y);
+    float green=smoothstep(.02,.07,vColor.g-vColor.r);
+    float speck=.46+.2*sin(position.x*1.6)+.28*cos(position.z*3.1+position.y*4.5);
+    vColor.rgb=mix(vColor.rgb,vec3(.16,.274,.123)+speck*vec3(.29,.103,.015),manorSeason.z*green*.6);
+    vColor.rgb=mix(vColor.rgb,vec3(.756,.84,.926)+.145*speck,manorSeason.w*frost);
+   `)
+ }
+ farm.add(new T.Mesh(geometry,manor))
  // Lay the furrows over the actual triangulated hillside. The two sides of each
  // crown have distinct violet tones so rows stay readable in the distance.
- const position=[],hues=[],tris=[],wind=[],dust=new T.Color()
+ const position=[],hues=[],tris=[],wind=[],rise=[],dust=new T.Color()
  function pt(x,z,dy,shade,light,sway){
   position.push(x,ground(x,z)+dy,-z)
   dust.set(shade).multiplyScalar(light)
   hues.push(dust.r,dust.g,dust.b)
   wind.push(sway)
+  rise.push(Math.max(0,dy-.16))
  }
  function join(start,width){
   for(let i=0;i<width-1;i++){
@@ -175,7 +196,7 @@ function buildLavender(){
  }
  function spool(u){
   const n=position.length/3
-  const center=2+5.23*sin(u*.057+.97)+.09*(u+17)
+  const center=lane(u)
   pt(center-1.6,u,.16,0xddb876,.98+random()*.12,0)
   pt(center+1.6,u,.16,0xffdd97,.92+random()*.12,0)
   if(u> -13)join(n-2,2)
@@ -188,7 +209,7 @@ function buildLavender(){
    const heather=[0xad91ea,0x9278df,0x8879d7,0xb785de,0x846cdc][Math.floor(random()*5)]
    for(let j=0;j<=198;j++){
     const z=-71+j*.714
-    const spine=2+5.23*sin(z*.057+.97)+.09*(z+17)
+    const spine=lane(z,base)
     const x=spine+side*base+row*.16*sin(z*.079-.21*row)
     const r2=(x/70)**2+(z/72)**2
     const nearHouse=z< -9&&z> -39&&Math.abs(x)<24
@@ -225,6 +246,7 @@ function buildLavender(){
  field.setAttribute('position',new T.Float32BufferAttribute(position,3))
  field.setAttribute('color',new T.Float32BufferAttribute(hues,3))
  field.setAttribute('sway',new T.Float32BufferAttribute(wind,1))
+ field.setAttribute('rise',new T.Float32BufferAttribute(rise,1))
  field.setIndex(tris)
  // An irregular field of small, often paired dabs gives flower rows a
  // berry-coloured base and highlights. Mipmaps blend it to a wash at altitude.
@@ -245,7 +267,8 @@ function buildLavender(){
  mat.onBeforeCompile=shader=>{
   shader.uniforms.seconds=clock
   shader.uniforms.flowers={value:flowers}
-  shader.fragmentShader='varying vec3 localSite;uniform sampler2D flowers;'+shader.fragmentShader
+  shader.uniforms.farmSeason=seasonWeights
+  shader.fragmentShader='varying vec3 localSite;uniform sampler2D flowers;uniform vec4 farmSeason;'+shader.fragmentShader
   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
    vec2 uvMark=localSite.xz+localSite.y*vec2(.27,.64);
    float mass=texture2D(flowers,uvMark*.029).r;
@@ -255,9 +278,25 @@ function buildLavender(){
    vec3 shade=mix(vec3(.24,.26,.81),vec3(1.05,.95,1.21),smoothstep(.08,.72,bud));
    vec3 spikes=vec3(.34,.21,.22)*smoothstep(.69,.91,bud)*smoothstep(.28,.65,mass);
    outgoingLight=mix(outgoingLight*(.73+.4*bud),outgoingLight*(tint+shade)*.55+spikes,violet);
+   float value=dot(outgoingLight,vec3(.29,.48,.23));
+   float growth=smoothstep(.19,.62,mass+.32*bud-.06);
+   vec3 sage=mix(vec3(.033,.098,.061),vec3(.238,.465,.17),smoothstep(.01,.47,value+.089*growth));
+   vec3 first=mix(sage,vec3(.715,.396,.854),smoothstep(.33,.86,value+.25*bud));
+   vec3 dried=mix(vec3(.092,.044,.035),vec3(.821,.376,.071),smoothstep(.01,.74,value+.127*growth));
+   vec3 snow=mix(vec3(.206,.305,.435),vec3(.924,.963,1.),smoothstep(.03,.683,value+.147*growth));
+   vec3 growing=mix(outgoingLight,first,violet);
+   vec3 cut=mix(outgoingLight,dried,violet*.926);
+   vec3 frozen=mix(outgoingLight,snow,.53+.47*violet);
+   outgoingLight=growing*farmSeason.x+outgoingLight*farmSeason.y+cut*farmSeason.z+frozen*farmSeason.w;
    #include <opaque_fragment>`)
-  shader.vertexShader='varying vec3 localSite;uniform float seconds;attribute float sway;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-   '#include <begin_vertex>\nlocalSite=position;transformed.x+=sway*sin(.42*position.x+.38*position.z+1.76*seconds);')
+  shader.vertexShader='varying vec3 localSite;uniform float seconds;uniform vec4 farmSeason;attribute float sway,rise;\n'+shader.vertexShader
+   .replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    localSite=position;
+    float harvest=dot(farmSeason,vec4(.22,0.,.61,.71));
+    transformed.y-=harvest*rise;
+    transformed.x+=sway*(1.-harvest)*sin(.42*position.x+.38*position.z+1.76*seconds);
+   `)
  }
  farm.add(new T.Mesh(field,mat))
  scene.add(farm)

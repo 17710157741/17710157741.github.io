@@ -2,7 +2,7 @@
 // All positions below use the same east/north axes as dab().
 function buildFireflies(){
  const wood=[],glass=[],centers=[],params=[],types=[],uv=[],tri=[]
- const obj=new T.Object3D(),clock={value:0},uniforms={clock,skyWeights}
+ const obj=new T.Object3D(),clock={value:0},uniforms={clock,skyWeights,seasonWeights}
  let seed=73923
  const r=()=> (seed=seed*16807%2147483647)/2147483647
  function matrix(x,y,z,w,h,d,angle=0,roll=0){
@@ -156,7 +156,7 @@ function buildFireflies(){
  geo.setIndex(tri)
  const light=new T.Mesh(geo,emissive(`
   uniform float clock;uniform vec3 skyWeights;
-  attribute vec4 settings;attribute float kind;
+  attribute vec4 settings;attribute float kind;uniform vec4 seasonWeights;
   varying vec2 p;varying float type;varying vec3 hue;varying vec2 world;
   void main(){
    p=uv;type=kind;
@@ -170,6 +170,7 @@ function buildFireflies(){
       .632*cos(t*.68+position.x)+.22*sin(1.54*t));
     float beat=.5+.5*sin(2.44*t+position.x+.76*cos(t+position.z));
     lit*=smoothstep(.06,.53,1.-skyWeights.x)*(.064+.936*smoothstep(.13,.96,beat));
+    lit*=dot(seasonWeights,vec4(.34,1.,.21,0.));
     hue=mix(vec3(.54,1.,.38),vec3(1.,.83,.24),settings.z);
    }else{
     hue=mix(vec3(1.,.43,.095),vec3(1.,.66,.25),settings.z);

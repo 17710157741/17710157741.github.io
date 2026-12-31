@@ -5,11 +5,17 @@ function updateBrook(seconds) { brookTime.value = seconds }
 // Shared by the stream and lake. Mirror each light independently so that a
 // change of hour fades one reflection into the next at its own sky position.
 const waterSkylight = `
-  uniform vec3 skyWeights;
+  uniform vec3 skyWeights,solarRay,lunarRay;
+  uniform vec4 seasonWeights;
+  vec3 waterHour(vec3 day,vec3 dusk,vec3 night){
+    float dawn=1.-smoothstep(-.2,.2,solarRay.x);
+    vec3 pearl=dusk*vec3(.817,1.31,1.67)+vec3(.004,.024,.059);
+    return day*skyWeights.x+mix(dusk,pearl,dawn)*skyWeights.y+night*skyWeights.z;
+  }
   float lightPath(vec3 ray,vec3 source,float wave,float crest) {
     float reach=length(ray.xz);
     vec2 h=ray.xz/max(reach,.001);
-    vec2 along=normalize(source.xz);
+    vec2 along=source.xz/max(length(source.xz),.001);
     float crossWind=dot(h,vec2(-along.y,along.x));
     float across=crossWind+.098*(wave-.5);
     float dy=ray.y-source.y+.19*(wave-.5);
@@ -18,17 +24,31 @@ const waterSkylight = `
     float stripe=1./(1.+420.*edge+14.*dy*dy);
     float disc=1.-smoothstep(.00045,.0034,edge+dy*dy);
     float shine=.17*trail+stripe*(.14+.92*crest)+disc*(.43+.4*crest);
-    return shine*smoothstep(.57,.98,dot(h,along))*smoothstep(.1,.45,reach);
+    return shine*smoothstep(.57,.98,dot(h,along))*smoothstep(.1,.45,reach)*smoothstep(-.04,.05,source.y);
   }
   vec3 waterGlow(vec3 ray,float wave,float crest){
     vec3 glitter=vec3(0.);
-    if(skyWeights.x>.001)glitter+=skyWeights.x*vec3(.68,.675,.53)*
-      lightPath(ray,vec3(.625142,.556767,-.546999),wave,crest);
-    if(skyWeights.y>.001)glitter+=skyWeights.y*vec3(1.45,.643,.172)*
-      lightPath(ray,vec3(.363959,.429866,-.826286),wave,crest);
+    if(skyWeights.x+skyWeights.y>.001)glitter+=waterHour(vec3(.68,.675,.53),vec3(1.45,.643,.172),vec3(0.))*
+      lightPath(ray,solarRay,wave,crest);
     if(skyWeights.z>.001)glitter+=skyWeights.z*vec3(.68,.796,1.)*
-      lightPath(ray,vec3(-.295722,.451101,-.842055),wave,crest);
+      lightPath(ray,lunarRay,wave,crest);
     return glitter;
+  }
+  // A fixed bank of ice forms on the shallows in winter. Let the moving
+  // reflection show through thin patches. Frost turns opaque at the shore.
+  vec3 freezeEdge(vec3 water,float shallows,vec3 fleck,float light) {
+    float winter=seasonWeights.w;
+    float sheet=shallows+.34*(fleck.r-.5)+.19*(fleck.g-.5)+.09*(fleck.b-.5);
+    float front=sheet+.67*winter-1.11;
+    float crystal=smoothstep(-.028,.002,front);
+    float rime=1.-smoothstep(.002,.047,abs(front-.012));
+    float powder=smoothstep(.12,.28,front+.16*(fleck.g-.5));
+    vec3 clearIce=mix(vec3(.107,.361,.502),vec3(.475,.744,.836),fleck.r);
+    vec3 ice=mix(clearIce,vec3(.743,.871,.948),powder);
+    ice+=vec3(.31,.28,.19)*(rime+.26*fleck.b);
+    ice*=waterHour(vec3(1.),vec3(1.07,.597,.476),vec3(.048,.116,.24));
+    ice*=.68+.32*light;
+    return mix(water,ice,smoothstep(.04,.44,winter)*crystal*(.76+.22*powder));
   }
 `
 
@@ -46,7 +66,7 @@ function buildBridge() {
     pos.setXYZ(i, pos.getX(i), -.7, pos.getZ(i) - river(pos.getX(i)))
   }
   const stream = new T.Mesh(ribbon, new T.ShaderMaterial({
-    uniforms: { seconds: brookTime, picture: paint, develop: blend, skyWeights },
+    uniforms: { seconds: brookTime, picture: paint, develop: blend, skyWeights, seasonWeights, solarRay, lunarRay },
     vertexShader: `
       varying vec3 worldPoint;
       void main() {
@@ -70,6 +90,26 @@ function buildBridge() {
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
                    mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
       }
+      // Floating blossom petals and copper leaves turn in the current. Their
+      // positions are defined in stream space, independent of the camera.
+      vec3 drift(vec3 water,vec2 flow,float t,float close,float shade){
+        vec2 uv=flow*vec2(1.31,1.67);
+        vec2 cell=floor(uv);
+        float id=hash(cell);
+        vec2 d=fract(uv)-.5-.54*(vec2(id,hash(cell+7.13))-.5);
+        float turn=id*19.+t*(.2+.63*id);
+        vec2 v=vec2(cos(turn),sin(turn));
+        vec2 p=vec2(dot(d,v),dot(d,vec2(-v.y,v.x)));
+        float l=abs(p.x),width=abs(p.y);
+        float leaf=1.-smoothstep(.135,.154,l+width*1.52-1.92*l*width);
+        float petal=1.-smoothstep(.047,.069,length(p*vec2(.73,1.03)));
+        float mid=1.-smoothstep(.002,.014,width);
+        vec3 amber=mix(vec3(.63,.067,.013),vec3(1.,.51,.026),id)+mid*vec3(.41,.28,.08);
+        vec3 blossom=mix(vec3(1.,.337,.49),vec3(1.,.914,.865),id);
+        vec3 tint=(skyWeights.x+skyWeights.y*vec3(1.04,.63,.53)+skyWeights.z*vec3(.119,.186,.344))*(1.-shade*.33);
+        water=mix(water,amber*tint,seasonWeights.z*leaf*close);
+        return mix(water,blossom*tint,seasonWeights.x*petal*close);
+      }
       void main() {
         vec2 p=worldPoint.xz*vec2(1.,-1.);
         float d=distance(cameraPosition,worldPoint);
@@ -91,7 +131,12 @@ function buildBridge() {
         base*=mix(vec3(.33,.56,.64),vec3(1.08,1.19,1.15),smoothstep(.26,.64,trough));
         base+=vec3(.02,.068,.07)*smoothstep(.54,.67,swell);
         float grove=smoothstep(3.,7.,abs(p.x)+1.4*swell)*smoothstep(8.,16.,p.y+2.*eddy);
-        base=mix(base,vec3(.007,.093,.132)+vec3(.01,.18,.09)*smoothstep(.42,.86,eddy),grove*.55);
+        float tuft=smoothstep(.42,.86,eddy);
+        vec3 canopy=vec3(.007,.093,.132)+vec3(.01,.18,.09)*tuft;
+        canopy=mix(canopy,vec3(.115,.224,.183)+vec3(.514,.128,.16)*tuft,seasonWeights.x);
+        canopy=mix(canopy,vec3(.21,.071,.036)+vec3(.468,.185,.028)*tuft,seasonWeights.z);
+        canopy=mix(canopy,vec3(.18,.365,.536)+vec3(.347,.36,.372)*tuft,seasonWeights.w);
+        base=mix(base,canopy,grove*.55);
         base*=.69+.38*smoothstep(-1.,9.,p.y+1.5*brush);
         float bridge=1.-smoothstep(1.42,1.74,abs(p.x+.53+(eddy-.5)*.51));
         float shore=1.-smoothstep(.15,1.12,bank+.86*(swell-.5));
@@ -115,16 +160,28 @@ function buildBridge() {
         // An interrupted pale rim at the edge of each stroke.
         float lip=smoothstep(.62,.656,streak)*(1.-smoothstep(.668,.79,streak));
         base+=vec3(.168,.235,.201)*exposed*close*(lip*.6+crest*.97);
+        // The long strokes look across the river from the bridge. Break up
+        // their foreshortening while flying along the water at low altitude.
+        float along=smoothstep(.44,.94,abs(ray.x));
+        vec3 pool=mix(vec3(.019,.152,.236),vec3(.024,.447,.524),.7*swell+.3*brush);
+        pool=mix(pool,canopy,.42*grove);
+        base=mix(base,pool,along*.59*(1.-foam));
         float value=dot(base,vec3(.14,.46,.4));
         vec3 dusk=vec3(.033,.041,.108)+vec3(.482,.345,.471)*value;
         dusk+=vec3(.62,.211,.082)*horizon*exposed*(.27+.54*streak);
         dusk+=vec3(.39,.159,.05)*crest;
         vec3 night=vec3(.003,.008,.025)+vec3(.062,.177,.34)*value;
         night+=vec3(.021,.055,.091)*horizon*exposed+vec3(.067,.115,.16)*crest;
-        base=base*skyWeights.x+dusk*skyWeights.y+night*skyWeights.z;
+        base=waterHour(base,dusk,night);
         base+=waterGlow(ray,streak,crest)*exposed*mix(.48,.91,close);
-        vec3 haze=vec3(.264,.51,.654)*skyWeights.x+vec3(.487,.239,.237)*skyWeights.y+
-                  vec3(.034,.061,.14)*skyWeights.z;
+        if(seasonWeights.x+seasonWeights.z>.001 && d<29.){
+          base=drift(base,flow,t,1.-smoothstep(8.,29.,d),shade);
+        }
+        if(seasonWeights.w>.04 && bank<6.){
+          vec3 flake=vec3(wash(p*.36),wash(p*1.73),wash(p*6.37));
+          base=freezeEdge(base,1.-bank*.16,flake,exposed);
+        }
+        vec3 haze=waterHour(vec3(.264,.51,.654),vec3(.487,.239,.237),vec3(.034,.061,.14));
         base=mix(base,haze,smoothstep(92.,450.,d));
 
         // Keep the stream registered to the deck throughout the painting reveal.

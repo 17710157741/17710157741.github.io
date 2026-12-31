@@ -27,9 +27,10 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 .clean button{opacity:0;background:none;backdrop-filter:none}
 .clean button:hover,.clean button:active{opacity:1}
 @media(max-width:600px){button span{display:none}button{padding:10px}#boost svg{width:23px;height:23px}#tip{font-size:12px}}
-</style><link rel="stylesheet" href="postcards.css?v=8">
-<link rel="stylesheet" href="airmail.css?v=8">
-<link rel="stylesheet" href="camera.css?v=8">
+</style><link rel="stylesheet" href="postcards.css?v=9">
+<link rel="stylesheet" href="airmail.css?v=9">
+<link rel="stylesheet" href="camera.css?v=9">
+<link rel="stylesheet" href="almanac.css?v=9">
 <div id="world"></div>
 <div id="controls">
  <div id="hud" hidden></div>
@@ -38,6 +39,7 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
  <button hidden id="boost" aria-label="按住加速" title="按住加速 · Shift"><svg viewBox="0 0 24 24"><path d="m6 5 7 7-7 7m8-14 7 7-7 7"/></svg><span>按住加速</span></button>
  <button hidden id="viewMode" aria-label="隐藏或显示提示" title="隐藏或显示提示 · H"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
  <div id="lightBar" hidden>
+  <button id="calendar" title="四季时钟 · Y" aria-controls="seasonPanel" aria-expanded="false"></button>
   <button id="timeOfDay" title="切换光线 · T" aria-label="切换光线"></button>
   <button id="cameraMode" title="追光摄影 · C" aria-label="进入摄影模式"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 1v11H2V8q0-1 1-1z"/><circle cx="12" cy="13" r="4"/></svg><span>摄影</span></button>
  </div>
@@ -51,7 +53,8 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 </div>
 <section id="finder" aria-label="摄影模式" hidden>
  <header>
-  <button id="leaveCamera"><svg viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg>继续飞行</button>
+  <div id="cameraNav"><button id="leaveCamera"><svg viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg>继续飞行</button>
+  <button id="cameraSeason" aria-controls="seasonPanel" title="四季时钟 · Y" aria-expanded="false"></button></div>
   <button id="fieldBook"><svg viewBox="0 0 24 24"><path d="M4 19h16V4H4zM4 16l5-6 4 5 3-3 4 5"/><circle cx="15" cy="8" r="1"/></svg>追光手记 <b id="photoCount"></b></button>
  </header>
  <div id="subjectHint" aria-live="polite"></div>
@@ -63,6 +66,21 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
   <label id="lensControl"><span id="magnify">1×</span><input id="focalRange" type="range" min="0" max="100" step="1" value="15" aria-label="变焦"></label>
  </footer>
 </section>
+<section id="seasonPanel" aria-label="四季时钟" hidden>
+ <header><h2>四季时钟</h2><output id="dialTime"></output><button id="clockClose" aria-label="收起时钟"><svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg></button></header>
+ <div id="seasonSteps" role="group" aria-label="选择季节"></div>
+ <div id="seasonNote"></div>
+ <div id="hourSteps" class="clockRow" role="group" aria-label="选择光线"></div>
+ <div id="paceSteps" class="clockRow" role="group" aria-label="时间流速"></div>
+ <div id="clockNote"></div>
+ <button id="watchSeasons"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z"/></svg>定点观景　·　1 分钟看四季</button>
+</section>
+<div id="timeLapse" hidden>
+ <span id="watchLabel"></span>
+ <button id="pauseWatch" aria-label="暂停时间" title="暂停或继续 · 空格"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></svg></button>
+ <button id="snapWatch" title="进入摄影 · C"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg>取景</button>
+ <button id="endWatch" title="结束观景 · Esc">返回</button>
+</div>
 <dialog id="film" aria-labelledby="filmTitle">
  <section id="photoPaper">
   <header><div><small>SUMMER VALLEY　 /　 LIGHT STUDIES</small><h2 id="filmTitle">追光手记</h2></div><b id="rollCount"></b>
@@ -109,26 +127,28 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 </dialog>
 <div id="start" onclick="this.dataset.pending=1" role="button" aria-label="点击进入画中" tabindex="0"><img id="art" src="painting.webp?v=2" alt="雪山下的木桥和村庄"></div>
 <script src="three.js"></script>
-<script src="cottages.js?v=8"></script>
-<script src="daylight.js?v=8"></script><script src="grove.js?v=8"></script>
-<script src="brook.js?v=8"></script>
-<script src="flight.js?v=8"></script>
-<script src="postcards.js?v=8"></script>
-<script src="windmill.js?v=8"></script>
-<script src="balloons.js?v=8"></script>
-<script src="rail.js?v=8"></script>
-<script src="beacon.js?v=8"></script>
-<script src="lavender.js?v=8"></script>
-<script src="cableway.js?v=8"></script>
-<script src="observatory.js?v=8"></script>
-<script src="airmail.js?v=8"></script>
-<script src="postal-flight.js?v=8"></script>
-<script src="swans.js?v=8"></script><script src="butterflies.js?v=8"></script>
-<script src="fireflies.js?v=8"></script><script src="lighting.js?v=8"></script>
-<script src="deer.js?v=8"></script>
-<script src="camera.js?v=8"></script>
-<script src="game.js?v=8"></script>
-<script src="mountains.js?v=8"></script>
+<script src="cottages.js?v=9"></script>
+<script src="almanac.js?v=9"></script>
+<script src="daylight.js?v=9"></script><script src="grove.js?v=9"></script>
+<script src="brook.js?v=9"></script>
+<script src="flight.js?v=9"></script>
+<script src="postcards.js?v=9"></script>
+<script src="windmill.js?v=9"></script>
+<script src="balloons.js?v=9"></script>
+<script src="rail.js?v=9"></script>
+<script src="beacon.js?v=9"></script>
+<script src="lavender.js?v=9"></script>
+<script src="cableway.js?v=9"></script>
+<script src="observatory.js?v=9"></script>
+<script src="airmail.js?v=9"></script>
+<script src="postal-flight.js?v=9"></script>
+<script src="swans.js?v=9"></script><script src="butterflies.js?v=9"></script>
+<script src="fireflies.js?v=9"></script><script src="lighting.js?v=9"></script>
+<script src="deer.js?v=9"></script>
+<script src="camera.js?v=9"></script>
+<script src="harvest.js?v=9"></script><script src="breeze.js?v=9"></script>
+<script src="game.js?v=9"></script>
+<script src="mountains.js?v=9"></script>
 </html>
 
 

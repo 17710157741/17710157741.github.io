@@ -5,9 +5,10 @@ const studio=(()=>{
  const icons=[
   '<circle cx="12" cy="12" r="4.4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>',
   '<path d="M2 16h20m-16 4h12M6 16a6 6 0 0 1 12 0M12 2v4M3 7l3 3m12 0 3-3"/>',
-  '<path d="M20 15a9 9 0 0 1-11-12A9.4 9.4 0 1 0 20 15zM17 3v6m-3-3h6"/>'
+  '<path d="M20 15a9 9 0 0 1-11-12A9.4 9.4 0 1 0 20 15zM17 3v6m-3-3h6"/>',
+  '<path d="M2 18h20m-16 3h12M6 18a6 6 0 0 1 12 0M12 9V2m-3 3 3-3 3 3M3 9l2 2m14 0 2-2"/>'
  ].map(v=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+v+'</svg>')
- const hours=['晴昼','晚霞','星夜']
+ const hours=['晴昼','晚霞','星夜','晨曦']
  const scenes=[
   ['wing','花间蝶影',0,[-1.95,1.34,20.72],[-2.21,.58,21.8],50,8],
   ['deer','林边小鹿',0,[-56,2,61],[-56,1.1,70],52,37],
@@ -31,13 +32,16 @@ const studio=(()=>{
  const fov=()=>82/Math.pow(4.5,+lens.value/100)
  const setFov=degrees=>{lens.value=Math.round(100*Math.log(82/degrees)/Math.log(4.5));labelZoom()}
  function labelZoom(){$('magnify').textContent=(65/fov()).toFixed(1)+'×'}
- function setHour(i,immediate=false){
-  if(typeof lightRig!=='undefined')lightRig.choose(i,immediate)
+ let indicated=-1
+ function setHour(i,immediate=false){lightRig.choose(i,immediate)}
+ function indicate(i){
+  if(i===indicated)return
+  indicated=i
   $('timeOfDay').innerHTML=icons[i]+'<span>'+hours[i]+'</span>'
-  $('timeOfDay').title=hours[i]+' · 切换到'+hours[(i+1)%3]+' · T'
+  $('timeOfDay').title=hours[i]+' · 切换到'+hours[(i+1)%4]+' · T'
   for(const [j,button] of [...$('times').children].entries())button.setAttribute('aria-pressed',j===i)
  }
- function nextHour(){setHour((lightRig.mode+1)%3)}
+ function nextHour(){setHour((lightRig.mode+1)%4)}
  $('times').innerHTML=hours.map((s,i)=>'<button aria-label="'+s+'" title="'+s+'">'+icons[i]+'<span>'+s+'</span></button>').join('')
  ;[...$('times').children].forEach((b,i)=>b.onclick=()=>setHour(i))
  $('timeOfDay').onclick=nextHour
@@ -79,6 +83,8 @@ const studio=(()=>{
   leave();clearGuide();mailFlight.end()
   controls.classList.remove('clean')
   setHour(s.mode)
+  if(s.id==='wing'&&(almanac.season===3||seasonWeights.value.w>.08))almanac.transitionTo(0)
+  if(s.id==='bridge'&&(almanac.season!==1||seasonWeights.value.y<.5))almanac.transitionTo(1)
   journey={id:'photo',point:s.point,name:s.name,subject:s}
   guide=journey;guideClock=0
   $('follow').hidden=false;tip.hidden=true
@@ -127,6 +133,7 @@ const studio=(()=>{
   return true
  }
  function framed(s){
+  if(s.id==='bridge'&&seasonWeights.value.y<.5)return false
   const group=tracked[s.id]
   if(!group)return visible(s,toWorld(live,s.spot))
   if(s.id==='wing'||s.id==='swan'){
@@ -161,7 +168,7 @@ const studio=(()=>{
    }
    if(lock)text='✦　'+lock.name+'　·　按下快门'
    else if(wrong)text=wrong.name+' · 切换到'+hours[wrong.mode]
-   else if(nearby)text=({rail:'等待列车入镜',wing:'等待蝴蝶停落',lift:'等待吊厢经过',swan:'等待天鹅游近'})[nearby.id]||'寻找 · '+nearby.name
+   else if(nearby)text=({bridge:seasonWeights.value.y<.5?'流萤在夏夜出现 · 切换至夏季':'寻找 · 桥上流萤',rail:'等待列车入镜',wing:seasonWeights.value.w>.88?'雪天无蝶 · 切换至春季':'等待蝴蝶停落',lift:'等待吊厢经过',swan:'等待天鹅游近'})[nearby.id]||'寻找 · '+nearby.name
    else text=timer<5?'拖动取景 · 滚轮或滑杆变焦':'自由摄影 · 在手记里选择取景地'
   }
   view.classList.toggle('matched',!!lock)
@@ -171,14 +178,15 @@ const studio=(()=>{
   const picture=renderer.domElement,c=document.createElement('canvas'),ratio=Math.min(1,940/Math.max(picture.width,picture.height))
   c.width=Math.floor(picture.width*ratio);c.height=Math.floor(picture.height*ratio)
   c.getContext('2d').drawImage(picture,0,0,c.width,c.height)
-  const entry={url:c.toDataURL('image/webp',.86),date:new Date().toLocaleDateString('zh-CN')}
+  const entry={url:c.toDataURL('image/webp',.86),date:new Date().toLocaleDateString('zh-CN'),season:almanac.name}
   album[s.id]=entry
   try{localStorage.setItem(prefix+s.id,JSON.stringify(entry));return true}catch{return false}
  }
  function print(s,url,note){
   $('shotList').hidden=true;$('printShot').hidden=false
   $('filmTitle').textContent=s?s.name:'自由摄影'
-  $('rollCount').textContent=hours[s?s.mode:lightRig.mode]
+  const season=s?album[s.id]?.season:almanac.name
+  $('rollCount').textContent=(season?season+' · ':'')+hours[s?s.mode:lightRig.mode]
   $('exposure').src=url
   $('photoStory').textContent=note
   $('saveShot').onclick=()=>{
@@ -251,7 +259,8 @@ const studio=(()=>{
    p.drawImage(im,(im.width-w/scale)/2,(im.height-h/scale)/2,w/scale,h/scale,a,b,w,h)
    print('0'+(i+1),a,b+h+54,'bold italic 33px Georgia',rust)
    print(scenes[i].name,a+60,b+h+55,'bold 33px SimSun,serif',teal)
-   print(hours[scenes[i].mode],a+w,b+h+52,'25px Microsoft YaHei,sans-serif',teal,'right')
+   const season=album[scenes[i].id].season
+   print((season?season+' · ':'')+hours[scenes[i].mode],a+w,b+h+52,'25px Microsoft YaHei,sans-serif',teal,'right')
   })
   p.fillStyle='#65827a';p.fillRect(margin,base-26,side-margin,2)
   print('晴昼　 /　 晚霞　 /　 星夜',margin,base+29,'26px Microsoft YaHei,sans-serif',teal)
@@ -309,6 +318,6 @@ const studio=(()=>{
  $('closeFilm').onclick=$('retake').onclick=closeFilm
  panel.oncancel=e=>{e.preventDefault();closeFilm()}
  panel.onclick=e=>{if(e.target===panel)closeFilm()}
- return {init,key,enter,leave,position,evaluate,approachPhoto,setHour,depart,scenes,book,take,
+ return {init,key,enter,leave,position,evaluate,approachPhoto,setHour,indicate,depart,scenes,book,take,
   track:(id,items)=>tracked[id]=items,get active(){return active},get paused(){return panel.open},get match(){return lock?.id},get total(){return total()}}
 })()

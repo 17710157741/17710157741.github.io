@@ -1,3 +1,4 @@
+const flues=[]
 // Local +u points along the gable, +v towards the rear of the chalet.
 function house(x,z){
  const landmark=x===11.9&&z===25, shed=x===8.6&&z===28
@@ -67,6 +68,7 @@ function house(x,z){
  part(0,5.526,0,.26,.206,5.94,shadowTile)
  part(0,5.635,0,.18,.052,6,litTile)
  const flue=landmark?-1.27:1.41
+ flues.push([x+c*flue-s*.81,5.98*scale,-z-s*flue-c*.81])
  part(flue,4.967,.81,.54,1.846,.62,0x977762)
  part(flue,5.74,.81,.655,.14,.71,frame)
  part(flue,5.909,.81,.717,.13,.766,0xd49871)

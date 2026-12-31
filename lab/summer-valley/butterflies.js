@@ -128,17 +128,18 @@ function buildButterflies(){
  const flowers=new T.BufferGeometry()
  flowers.setAttribute('position',new T.Float32BufferAttribute(stems,3))
  flowers.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- const plants=new T.Mesh(flowers,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
+ const plants=new T.Mesh(flowers,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true}))
  const group=new T.InstancedMesh(wing,material,habitat.length)
  studio.track('wing',[group])
  group.frustumCulled=false
  scene.add(plants,group)
  const o=new T.Object3D(),ink=new T.Color()
  return (seconds,u)=>{
-  const day=1-ease(skyWeights.value.z*1.45)
+  const day=(1-ease(skyWeights.value.z*1.45))*(1-ease(seasonWeights.value.w*1.13))
   const here=camera.position
   const nearby=Math.hypot(here.x,here.y,here.z+43)<82||Math.hypot(here.x+237,here.y-52,here.z-320)<87
-  plants.visible=nearby
+  plants.visible=nearby&&seasonWeights.value.w<.95
+  plants.material.opacity=1-ease(seasonWeights.value.w*1.1)
   group.visible=plants.visible&&day>.01&&u>.07
   if(!group.visible)return
   let count=0

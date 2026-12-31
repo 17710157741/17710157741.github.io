@@ -224,6 +224,10 @@ function buildDeer(){
  return (elapsed,u)=>{
   herd.visible=u>.88&&Math.hypot(camera.position.x+56,camera.position.y,camera.position.z+70)<134
   if(!herd.visible)return
+  const {x:bud,z:gold,w:ice}=seasonWeights.value
+  meadow.scale.y=1-.92*ice
+  meadow.material.color.setRGB(1+.73*gold-.16*bud,1-.28*gold,1-.32*gold+.35*bud)
+  meadow.visible=ice<.94
   stamp=0
   for(const update of animals)update(elapsed)
   shadows.instanceMatrix.needsUpdate=true

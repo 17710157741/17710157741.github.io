@@ -9,7 +9,7 @@ function branch(a,b,r,color){
  if(!batches.has(twig))batches.set(twig,[])
  batches.get(twig).push([matrix,color])
 }
-function tree(x,z,h){
+function tree(x,z,h,blossom=false){
  obstacles.push([x,z,h])
  const near=Math.hypot(x,z)<83, tint=rand()
  const root=new T.Vector3(x,-.1,-z)
@@ -26,9 +26,9 @@ function tree(x,z,h){
   if(near&&k%3===0){
    const elbow=joint.clone().lerp(pos,.54);elbow.y-=.03*h
    branch(joint,elbow,h*.031,0x594337)
-   branch(elbow,pos,h*.019,0x67503c)
+   branch(elbow,elbow.clone().lerp(pos,.74),h*.019,0x67503c)
   }
-  grove.push([pos,size,size*(.62+rand()*.26),.05+.51*u+cos(theta)*.14+sin(theta)*.12+tint*.16,rand()])
+  grove.push([pos,size,size*(.62+rand()*.26),.05+.51*u+cos(theta)*.14+sin(theta)*.12+tint*.16,rand(),blossom?.93:tint])
  }
 }
 // Low, overlapping bushes break up the boundary between meadow and woods.
@@ -74,9 +74,9 @@ function plantGrove(){
  const mask=leafMask()
  const geometry=new T.PlaneGeometry(1,1)
  const material=new T.ShaderMaterial({
-  uniforms:{marks:{value:mask},clock:windClock,picture:paint,develop:blend},
+  uniforms:{marks:{value:mask},clock:windClock,picture:paint,develop:blend,seasonWeights},
   vertexShader:`
-  varying vec2 uvMark; varying float value; varying vec3 site;
+  varying vec2 uvMark; varying float value; varying vec3 site;varying float species;
   uniform float clock;
   void main(){
    vec3 o=instanceMatrix[3].xyz;
@@ -89,11 +89,12 @@ function plantGrove(){
    vec4 eye=viewMatrix*vec4(site,1.);
    uvMark=(uv+vec2(floor(instanceColor.y*2.),floor(fract(instanceColor.y*2.)*2.)))*.5;
    value=instanceColor.x+.32*position.y+.09*position.x;
+   species=instanceColor.z;
    gl_Position=projectionMatrix*eye;
   }`,
   fragmentShader:`
   varying vec2 uvMark;varying float value;varying vec3 site;
-  uniform sampler2D marks,picture;uniform float develop;
+  uniform sampler2D marks,picture;uniform float develop;uniform vec4 seasonWeights;varying float species;
   void main(){
    vec4 mark=texture2D(marks,uvMark);
    if(mark.a<.48)discard;
@@ -102,6 +103,23 @@ function plantGrove(){
    c=mix(c,vec3(.118,.395,.116),smoothstep(.42,.66,t));
    c=mix(c,vec3(.62,.752,.146),smoothstep(.654,.934,t));
    c=mix(c,vec3(.95,.91,.46),smoothstep(.94,1.22,t));
+   if(seasonWeights.y<.999){
+    float light=smoothstep(.04,.89,t);
+    vec3 bud=mix(vec3(.019,.083,.086),vec3(.28,.65,.131),light);
+    bud+=vec3(.51,.32,.27)*smoothstep(.69,1.13,t);
+    vec3 blossom=mix(vec3(.103,.04,.087),vec3(.88,.306,.451),smoothstep(-.05,.71,t));
+    blossom=mix(blossom,vec3(1.,.839,.803),smoothstep(.43,.88,t+.08*mark.r));
+    bud=mix(bud,blossom,smoothstep(.61,.72,species+.047*mark.r));
+    vec3 red=mix(vec3(.068,.021,.036),vec3(.731,.084,.013),light);
+    vec3 gold=mix(vec3(.071,.064,.033),vec3(.988,.49,.038),light);
+    vec3 maple=mix(gold,red,smoothstep(.32,.68,species+.105*mark.r));
+    maple+=vec3(.38,.244,.041)*smoothstep(.58,1.,t);
+    maple=mix(c*vec3(1.11,.75,.66),maple,smoothstep(.08,.27,species));
+    vec3 pine=mix(vec3(.012,.06,.085),vec3(.154,.3,.354),light);
+    vec3 frost=mix(vec3(.364,.526,.71),vec3(1.,.976,.921),smoothstep(.34,.9,t));
+    float snow=smoothstep(.255,.608,t+.224*(mark.r-.42)+.146*species);
+    c=seasonWeights.x*bud+seasonWeights.y*c+seasonWeights.z*maple+seasonWeights.w*mix(pine,frost,snow);
+   }
    float d=distance(cameraPosition,site);
    c=mix(c,vec3(.28,.58,.68),smoothstep(26.,438.,d)*.79);
    vec2 p=vec2(.49,.49)+(site.xy-vec2(0.,2.26))*vec2(.917,.73)/max(.01,-site.z);
@@ -122,8 +140,8 @@ function plantGrove(){
  }
  const mesh=new T.InstancedMesh(geometry,material,grove.length)
  const m=new T.Matrix4(),c=new T.Color()
- grove.forEach(([pos,w,h,t,v],i)=>{
-  mesh.setMatrixAt(i,m.makeScale(w,h,1).setPosition(pos));mesh.setColorAt(i,c.setRGB(t,v,0))
+ grove.forEach(([pos,w,h,t,v,s=.12+v*.39],i)=>{
+  mesh.setMatrixAt(i,m.makeScale(w,h,1).setPosition(pos));mesh.setColorAt(i,c.setRGB(t,v,s))
  })
  mesh.castShadow=true;mesh.customDepthMaterial=shadow
  scene.add(mesh)

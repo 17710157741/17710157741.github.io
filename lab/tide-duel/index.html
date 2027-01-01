@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#111f25" />
     <title>隔海狙击 · TIDELINE</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css?v=080" />
+    <link rel="stylesheet" href="style.css?v=081" />
   </head>
   <body>
     <canvas id="world"></canvas>
@@ -127,9 +127,13 @@
           </div>
         </div>
         <div id="attack" hidden>
-          <button id="altFire" aria-label="左手开火">
-            <svg><use href="#cross" /></svg></button
-          ><button id="zoom">2×</button
+          <div id="aimStick" role="group" aria-label="瞄准摇杆，轻推微调，推远快速转向">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <path d="M45 15l5-5 5 5 M45 85l5 5 5-5 M15 45l-5 5 5 5 M85 45l5 5-5 5" />
+            </svg>
+            <span id="aimKnob">瞄准</span>
+          </div>
+          <button id="zoom" aria-label="切换倍率">2×</button
           ><button id="fire" class="round" aria-label="开火">
             <svg><use href="#cross" /></svg>
           </button>
@@ -140,10 +144,10 @@
     <div id="msg" role="status" hidden></div>
     <div id="failure" hidden>未能启动 3D 画面，请开启浏览器硬件加速后刷新。</div>
     <script src="three.js"></script>
-    <script src="layout.js?v=080"></script>
-    <script src="game.js?v=080"></script>
-    <script src="world.js?v=080"></script>
-    <script src="armory.js?v=080"></script>
-    <script src="client.js?v=080"></script>
+    <script src="layout.js?v=081"></script>
+    <script src="game.js?v=081"></script>
+    <script src="world.js?v=081"></script>
+    <script src="armory.js?v=081"></script>
+    <script src="client.js?v=081"></script>
   </body>
 </html>

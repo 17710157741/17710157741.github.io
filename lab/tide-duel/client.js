@@ -245,6 +245,7 @@
   function release() {
     drag = null;
     resetStick();
+    resetAim();
     held.clear();
     user.smoke = user.climb = user.fire = false;
     user.dir = 0;
@@ -274,7 +275,7 @@
   $("guide").onclick = () =>
     modal(
       "交战规则",
-      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。左右两侧都能开火，可一手瞄准、另一手射击。右侧倍率键切换 2× / 5×，高倍镜慢滑可微调。爆头一击致命，穿墙也有效。基础装备命中躯干、四肢各扣 45、28 点，穿砖墙保留 67% 伤害，穿木箱保留 84%。军械库可强化贯穿，衰减后再扣护具减伤。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>军械库</b>　对局结算时，奖励和拾取的金币会存入余额。强化装备后，单机和局域网都会使用新属性。皮肤仅改变外观。</p><p><b>防守</b>　左下摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右手可同时放烟或点姿势键趴下、起身和下楼。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到金币、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（W 或 ↑）自动找梯子上楼。二楼靠近梯口时，下推（S 或 ↓）优先下楼，离开梯口则切换趴下或起身。自动走向梯子时，再推同一方向或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　左手推瞄准摇杆，轻推微调，推远快速转向，松开即停。右手也能滑动瞄准，轻点镜内可对准该处。按右侧金色按钮开火。右侧倍率键切换 2× / 5×，高倍镜慢滑可微调。爆头一击致命，穿墙也有效。基础装备命中躯干、四肢各扣 45、28 点，穿砖墙保留 67% 伤害，穿木箱保留 84%。军械库可强化贯穿，衰减后再扣护具减伤。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>军械库</b>　对局结算时，奖励和拾取的金币会存入余额。强化装备后，单机和局域网都会使用新属性。皮肤仅改变外观。</p><p><b>防守</b>　左下摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右手可同时放烟或点姿势键趴下、起身和下楼。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到金币、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（W 或 ↑）自动找梯子上楼。二楼靠近梯口时，下推（S 或 ↓）优先下楼，离开梯口则切换趴下或起身。自动走向梯子时，再推同一方向或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
         (profile.lens ? "<p>已装备琥珀瞄准镜</p>" : btn("lens", "解锁琥珀瞄准镜　$ 300")) +
         primary("home", "明白了"),
     );
@@ -339,7 +340,7 @@
         "<p>两台设备连入同一 Wi-Fi。用装有 Node.js 22 的 Windows 电脑下载并解压，双击「开始游戏.cmd」，保持窗口打开。</p><p>双方打开同一个主机地址，选择快速匹配。也可以创建房间，让朋友扫码加入。</p>" +
           (location.protocol === "file:"
             ? "<p>双人版随完整游戏包提供。</p>"
-            : '<a class="cta" download="Tide-Duel-LAN.zip" href="tide-lan.zip?v=080">下载双人版 ZIP</a>') +
+            : '<a class="cta" download="Tide-Duel-LAN.zip" href="tide-lan.zip?v=081">下载双人版 ZIP</a>') +
           back,
       );
       return;
@@ -821,7 +822,6 @@
     smoke: () => tool("smoke"),
     zoom: magnify,
     fire,
-    altFire: fire,
   })) {
     const el = $(id);
     el.onpointerdown = (e) => {
@@ -844,6 +844,49 @@
     stick = $("stick"),
     base = $("base"),
     knob = $("knob");
+  // Keep the aim finger independent of swiping, zoom and fire.
+  const aimStick = $("aimStick"), aimKnob = $("aimKnob");
+  let aimTouch = null;
+  function resetAim() {
+    aimTouch = null;
+    aimStick.classList.remove("engaged");
+    aimKnob.style.transform = "";
+  }
+  aimStick.onpointerdown = (e) => {
+    if (e.button !== 0 || !shootMode() || aimTouch) return;
+    e.preventDefault();
+    const r = DuelView.rect(aimStick);
+    aimTouch = {
+      id: e.pointerId,
+      x: r.left + r.width / 2,
+      y: r.top + r.height / 2,
+      reach: r.width * 0.30,
+      vx: 0, vy: 0,
+    };
+    aimStick.setPointerCapture(e.pointerId);
+    aimStick.classList.add("engaged");
+    steerAim(e);
+  };
+  function steerAim(e) {
+    const s = aimTouch;
+    if (e.pointerId !== s?.id) return;
+    const pos = DuelView.point(e);
+    const dx = pos.x - s.x, dy = pos.y - s.y;
+    const length = Math.hypot(dx, dy);
+    const range = s.reach * [0.73, 1, 1.3][profile.travel];
+    const power = clamp((length - 4) / (range - 4), 0, 1);
+    // A soft center keeps fine adjustments possible at high magnification.
+    const gain = power * (0.17 + 0.83 * power) / Math.max(length, 1);
+    s.vx = dx * gain;
+    s.vy = dy * gain;
+    const k = s.reach / Math.max(range, length);
+    aimKnob.style.transform = "translate(" + dx * k + "px," + dy * k + "px)";
+  }
+  aimStick.onpointermove = steerAim;
+  aimStick.onpointerup = aimStick.onpointercancel = aimStick.onlostpointercapture = (e) => {
+    if (e.pointerId === aimTouch?.id) resetAim();
+  };
+  aimStick.oncontextmenu = (e) => e.preventDefault();
   function resetStick() {
     stickTouch = null;
     base.style.transform = "";
@@ -984,6 +1027,7 @@
       };
   pad.oncontextmenu = (e) => e.preventDefault();
   window.addEventListener("resize", () => {
+    resetAim();
     if (!stickTouch && !drag) return;
     drag = null;
     resetStick();
@@ -1047,7 +1091,12 @@
     const dx = key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft"),
       dy = key("KeyS", "ArrowDown") - key("KeyW", "ArrowUp");
     user.dir = hiding() ? (stickTouch?.dir ?? dx) : 0;
-    if (shootMode() && (dx || dy)) aim(dx * dt * 365, dy * dt * 270);
+    if (!shootMode()) return;
+    if (dx || dy) aim(dx * dt * 365, dy * dt * 270);
+    if (aimTouch) {
+      const travel = Math.min(pad.clientWidth, pad.clientHeight) * (zoom ? 0.8 : 0.72) * dt;
+      aim(aimTouch.vx * travel, aimTouch.vy * travel);
+    }
   }
   function optic() {
     const w = pad.clientWidth,
@@ -1180,7 +1229,7 @@
       "landing",
       actions.down === "下楼" || actions.down === "取消" || self.climbing < 0,
     );
-    for (const id of ["fire", "altFire"]) $(id).classList.toggle("cool", pending || g.cd > 0);
+    $("fire").classList.toggle("cool", pending || g.cd > 0);
     text("zoom", zoom ? "5×" : "2×");
     $("low").classList.toggle("active", user.low);
     const poseLabel = $("low").querySelector("span"),
@@ -1249,9 +1298,9 @@
               ? "烟幕 " + seconds + " 秒　·　可穿烟射击"
               : g.cd > 0
                 ? "重新上膛　·　剩 " + g.ammo + " 发"
-                : g.turn <= 2
-                  ? "穿墙也能爆头　打墙脚可拆墙"
-                  : "滑动瞄准　两侧均可开火"
+                : g.ammo === 3
+                  ? "左摇杆或滑动瞄准　右侧开火"
+                  : "穿墙也能爆头　打墙脚可拆墙"
           : actions.down === "下楼"
             ? "梯口　↓ 下楼"
             : hide

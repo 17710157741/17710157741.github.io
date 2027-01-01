@@ -44,8 +44,8 @@
     "index.html": {
       "path": "index.html",
       "kind": "runtime",
-      "bytes": 5376,
-      "sha256": "018e2f391fe86a2e923290d06b8fd39a94ab3f86cb63705ba8f536a6694f5a0e"
+      "bytes": 5422,
+      "sha256": "c44761a53e54e990faac60b4a35dc3c0f6cf37b4818349502cef721d6f51aa71"
     }
   }
 }

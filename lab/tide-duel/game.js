@@ -306,9 +306,10 @@ globalThis.Tide = (() => {
       kit[id] = Number.isInteger(source?.[id]) ? clamp(source[id], 0, prices.length) : 0;
     return kit;
   }
-  function fresh(first = 0, tower = false, kits = []) {
+  function fresh(first = 0, tower = false, kits = [], cpu = -1) {
     const g = {
       a: first,
+      cpu,
       phase: "hide",
       left: 3,
       turn: 1,
@@ -464,14 +465,29 @@ globalThis.Tide = (() => {
     for (const [a, b, c] of arms) list.push([a, b, 0.093, "limb"], [b, c, 0.091, "limb"]);
     return list;
   }
-  function bodyHit(p, x, y) {
+  // Exact contacts win, even when the head's extra margin overlaps a shoulder.
+  const margin = { head: 0.085, body: 0.215, limb: 0.165 };
+  function bodyHit(p, x, y, assist = false, wall = null) {
+    let candidate = null, nearest = Infinity;
     for (const [a, b, r, t] of bodies(p)) {
       const dx = b[0] - a[0],
         dy = b[1] - a[1],
-        u = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-      if (Math.hypot(x - a[0] - dx * u, y - a[1] - dy * u) <= r) return t;
+        u = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1),
+        vx = x - a[0] - dx * u, vy = y - a[1] - dy * u,
+        distance = Math.hypot(vx, vy), gap = distance - r;
+      if (gap <= 0) return t;
+      if (!assist || gap >= nearest || gap > margin[t] * (wall ? 0.5 : 1)) continue;
+      // A near miss cannot bypass a wall or redirect a shot into a different material.
+      const k = (gap + 0.005) / distance;
+      if (cover(p, x - vx * k, y - vy * k)?.k !== wall?.k) continue;
+      nearest = gap;
+      candidate = t;
     }
-    return null;
+    return candidate;
+  }
+  function aimHint(p, x, y, time) {
+    if (p.concealed || obscured(p, time) || cover(p, x, y)) return null;
+    return bodyHit(p, x, y, true);
   }
   function cover(p, x, y) {
     // Perspective from the firing island at 36 m. The cover plane sits 1 m in front.
@@ -588,6 +604,9 @@ globalThis.Tide = (() => {
   function shoot(g, x, y) {
     const p = g.players[1 - g.a],
       w = cover(p, x, y),
+      assist = g.cpu !== g.a && !obscured(p, g.t),
+      // Evaluate against intact cover, before applying this shot's destruction.
+      contact = w?.k === "fuel" ? null : bodyHit(p, x, y, assist, w),
       list = [],
       slabs = [];
     const destroy = (o) => {
@@ -619,7 +638,6 @@ globalThis.Tide = (() => {
       }
       collapse(p, destroy, slabs, w.upper ? deck : 0);
     }
-    const contact = hit === "fuel" ? null : bodyHit(p, x, y);
     const through = contact && w ? w.k : null;
     if (contact) {
       hit = contact;
@@ -844,6 +862,7 @@ globalThis.Tide = (() => {
     bot,
     cover,
     bodyHit,
+    aimHint,
     rewards,
     rank,
     reel,

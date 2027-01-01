@@ -48,7 +48,7 @@
   const text = (id, val) => {
     if ($(id).textContent !== String(val)) $(id).textContent = val;
   };
-  let profile = { fixed: false, travel: 1, cups: 0, cash: 0, mute: false, lens: false };
+  let profile = { fixed: false, travel: 1, sensitivity: 1, cups: 0, cash: 0, mute: false, lens: false };
   const saveKey = "tide-duel-profile";
   let oldProfile;
   try {
@@ -63,6 +63,7 @@
       profile = {
         fixed: p.fixed !== false,
         travel: [0, 1, 2].includes(p.travel) ? p.travel : 1,
+        sensitivity: [0, 1, 2].includes(p.sensitivity) ? p.sensitivity : 1,
         cash: p.cash,
         cups: p.cups,
         mute: !!p.mute,
@@ -228,6 +229,7 @@
       profile.cash = latest.cash;
       profile.cups = latest.cups;
       profile.lens = !!latest.lens;
+      if ([0, 1, 2].includes(latest.sensitivity)) profile.sensitivity = latest.sensitivity;
       restoreGear(latest);
       account(false);
       if (mode === "armory") store.refresh();
@@ -275,7 +277,7 @@
   $("guide").onclick = () =>
     modal(
       "交战规则",
-      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　左手推瞄准摇杆，轻推微调，推远快速转向，松开即停。右手也能滑动瞄准，轻点镜内可对准该处。按右侧金色按钮开火。右侧倍率键切换 2× / 5×，高倍镜慢滑可微调。爆头一击致命，穿墙也有效。基础装备命中躯干、四肢各扣 45、28 点，穿砖墙保留 67% 伤害，穿木箱保留 84%。军械库可强化贯穿，衰减后再扣护具减伤。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>军械库</b>　对局结算时，奖励和拾取的金币会存入余额。强化装备后，单机和局域网都会使用新属性。皮肤仅改变外观。</p><p><b>防守</b>　左下摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右手可同时放烟或点姿势键趴下、起身和下楼。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到金币、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（W 或 ↑）自动找梯子上楼。二楼靠近梯口时，下推（S 或 ↓）优先下楼，离开梯口则切换趴下或起身。自动走向梯子时，再推同一方向或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　左手推瞄准摇杆，轻推微调，推远快速转向，松开即停。右手也能滑动瞄准，轻点镜内可对准该处。按右侧金色按钮开火。右侧倍率键切换 2× / 5×，高倍镜慢滑可微调。瞄准露出的对手时会减速，青色准星提示身体，金色提示头部。擦边也能命中，暂停菜单可调灵敏度。爆头一击致命，穿墙也有效。基础装备命中躯干、四肢各扣 45、28 点，穿砖墙保留 67% 伤害，穿木箱保留 84%。军械库可强化贯穿，衰减后再扣护具减伤。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>军械库</b>　对局结算时，奖励和拾取的金币会存入余额。强化装备后，单机和局域网都会使用新属性。皮肤仅改变外观。</p><p><b>防守</b>　左下摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右手可同时放烟或点姿势键趴下、起身和下楼。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到金币、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（W 或 ↑）自动找梯子上楼。二楼靠近梯口时，下推（S 或 ↓）优先下楼，离开梯口则切换趴下或起身。自动走向梯子时，再推同一方向或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
         (profile.lens ? "<p>已装备琥珀瞄准镜</p>" : btn("lens", "解锁琥珀瞄准镜　$ 300")) +
         primary("home", "明白了"),
     );
@@ -331,7 +333,7 @@
     me = 0;
     ai = input();
     brain = bot(1, difficulty);
-    begin(fresh(first, towerStart, [profile.kit]));
+    begin(fresh(first, towerStart, [profile.kit], 1));
   }
   $("lan").onclick = () => {
     if (pub) {
@@ -340,7 +342,7 @@
         "<p>两台设备连入同一 Wi-Fi。用装有 Node.js 22 的 Windows 电脑下载并解压，双击「开始游戏.cmd」，保持窗口打开。</p><p>双方打开同一个主机地址，选择快速匹配。也可以创建房间，让朋友扫码加入。</p>" +
           (location.protocol === "file:"
             ? "<p>双人版随完整游戏包提供。</p>"
-            : '<a class="cta" download="Tide-Duel-LAN.zip" href="tide-lan.zip?v=081">下载双人版 ZIP</a>') +
+            : '<a class="cta" download="Tide-Duel-LAN.zip" href="tide-lan.zip?v=082">下载双人版 ZIP</a>') +
           back,
       );
       return;
@@ -578,6 +580,7 @@
   }
   const stickMode = () => (profile.fixed ? "摇杆位置　固定" : "摇杆位置　跟手");
   const stickRange = () => "摇杆行程　" + ["短", "标准", "长"][profile.travel];
+  const sensitivity = () => "灵敏度　" + ["低", "中", "高"][profile.sensitivity];
   function pause() {
     if (mode !== "playing" || !g || g.outcome !== null) return;
     if (!$("modal").hidden) {
@@ -593,7 +596,9 @@
       solo ? "对战暂停" : "退出房间？",
       "<p>" +
         (solo
-          ? "左手推摇杆移动，上推上楼，下推趴下或在梯口下楼。右手可同时切换姿势或放烟。"
+          ? me === g.a
+            ? "轻推摇杆或慢滑微调。准星亮起时可以开火，金色提示头部，青色提示身体。"
+            : "左手推摇杆移动，上推上楼，下推趴下或在梯口下楼。右手可同时切换姿势或放烟。"
           : "双方仍在对战，打开菜单不会暂停计时。") +
         "</p>" +
         "<p>" +
@@ -613,6 +618,7 @@
         '<div class="stick-settings">' +
         btn("stickMode", stickMode()) +
         btn("stickRange", stickRange()) +
+        btn("sensitivity", sensitivity()) +
         "</div>" +
         btn("mute", profile.mute ? "开启音效" : "关闭音效") +
         (solo ? btn("restart", "重新开始") : "") +
@@ -734,6 +740,12 @@
       return quick();
     }
     if (id === "queue") return connect({ type: "queue" });
+    if (id === "sensitivity") {
+      profile.sensitivity = (profile.sensitivity + 1) % 3;
+      e.target.closest("button").textContent = sensitivity();
+      account();
+      return;
+    }
     if (id === "stickMode" || id === "stickRange") {
       if (id === "stickMode") profile.fixed = !profile.fixed;
       else profile.travel = (profile.travel + 1) % 3;
@@ -777,8 +789,14 @@
     send({ ...user, type: "input", turn: g.turn });
     user.smoke = user.climb = user.fire = false;
   }
-  function aim(dx, dy) {
-    const unit = world.aimScale(zoom);
+  function hint() {
+    return Tide.aimHint(g.players[1 - me], user.x, user.y, g.t);
+  }
+  function aim(dx, dy, point = false) {
+    // Slow down over a visible target without pulling the sight or moving it on release.
+    // Taps always map to the exact touched point, independent of sensitivity.
+    const gain = point ? 1 : [0.7, 1, 1.35][profile.sensitivity] * (hint() ? 0.6 : 1);
+    const unit = world.aimScale(zoom) / gain;
     user.x = clamp(user.x - dx / unit, -7.7, 7.7);
     user.y = clamp(user.y - dy / unit, -0.35, 4.65);
   }
@@ -972,6 +990,7 @@
       id: e.pointerId,
       x: pos.x,
       y: pos.y,
+      start: e.timeStamp,
       sx: pos.x,
       sy: pos.y,
       move: false,
@@ -994,14 +1013,14 @@
     const pos = DuelView.point(e),
       x = pos.x,
       y = pos.y;
-    if (Math.hypot(x - drag.sx, y - drag.sy) > 5) drag.move = true;
+    if (Math.hypot(x - drag.sx, y - drag.sy) > 2.5) drag.move = true;
     if (shootMode() && drag.move) {
       const dx = x - drag.x,
         dy = y - drag.y;
       const speed =
         e.pointerType === "mouse"
           ? 1
-          : (zoom ? 0.54 : 0.72) + 0.32 * clamp((Math.hypot(dx, dy) - 2) / 14, 0, 1);
+          : (zoom ? 0.46 : 0.60) + 0.4 * clamp((Math.hypot(dx, dy) - 2) / 14, 0, 1);
       aim(dx * speed, dy * speed);
       drag.x = x;
       drag.y = y;
@@ -1017,11 +1036,11 @@
           if (!solo) transmit();
         }
         if (e.pointerId !== drag?.id) return;
-        if (e.type === "pointerup" && !drag.move && shootMode()) {
+        if (e.type === "pointerup" && !drag.move && e.timeStamp - drag.start < 300 && shootMode()) {
           const pos = DuelView.point(e),
             dx = pos.x - pad.clientWidth * 0.5,
             dy = pos.y - pad.clientHeight * 0.5;
-          if (Math.hypot(dx, dy) <= Math.min(pad.clientHeight, pad.clientWidth) * 0.48) aim(dx, dy);
+          if (Math.hypot(dx, dy) <= Math.min(pad.clientHeight, pad.clientWidth) * 0.48) aim(dx, dy, true);
         }
         drag = null;
       };
@@ -1093,8 +1112,8 @@
     user.dir = hiding() ? (stickTouch?.dir ?? dx) : 0;
     if (!shootMode()) return;
     if (dx || dy) aim(dx * dt * 365, dy * dt * 270);
-    if (aimTouch) {
-      const travel = Math.min(pad.clientWidth, pad.clientHeight) * (zoom ? 0.8 : 0.72) * dt;
+    if (aimTouch && (aimTouch.vx || aimTouch.vy)) {
+      const travel = Math.min(pad.clientWidth, pad.clientHeight) * (zoom ? 0.68 : 0.60) * dt;
       aim(aimTouch.vx * travel, aimTouch.vy * travel);
     }
   }
@@ -1144,6 +1163,23 @@
     ctx.arc(0, 0, 2.4, 0, 2 * Math.PI);
     ctx.fillStyle = profile.lens ? "#ffb21f" : accent || "#fa3011";
     ctx.fill();
+    const zone = hint();
+    if (zone) {
+      // Four short, high-contrast arcs leave the center clear at 2x.
+      const size = zone === "head" ? 7 : 9;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + 0.26;
+        ctx.moveTo(size * Math.cos(a), size * Math.sin(a));
+        ctx.arc(0, 0, size, a, a + 1.05);
+      }
+      ctx.strokeStyle = "#061822bb";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = zone === "head" ? "#ffcf49" : "#62ffe1";
+      ctx.lineWidth = 2.3;
+      ctx.stroke();
+    }
     ctx.fillStyle = "#08171dbb";
     ctx.fillRect(-72, r * 0.61, 144, 21);
     ctx.font = "bold 11px monospace";
@@ -1299,7 +1335,7 @@
               : g.cd > 0
                 ? "重新上膛　·　剩 " + g.ammo + " 发"
                 : g.ammo === 3
-                  ? "左摇杆或滑动瞄准　右侧开火"
+                  ? "推杆或滑动瞄准　亮圈开火"
                   : "穿墙也能爆头　打墙脚可拆墙"
           : actions.down === "下楼"
             ? "梯口　↓ 下楼"

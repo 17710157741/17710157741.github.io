@@ -48,7 +48,7 @@
   const text = (id, val) => {
     if ($(id).textContent !== String(val)) $(id).textContent = val;
   };
-  let profile = { fixed: true, travel: 1, cups: 0, cash: 0, mute: false, lens: false };
+  let profile = { fixed: false, travel: 1, cups: 0, cash: 0, mute: false, lens: false };
   const saveKey = "tide-duel-profile";
   let oldProfile;
   try {
@@ -157,6 +157,27 @@
     else enable().then(() => play("bolt", 0.47));
   }
   $("sound").onclick = toggle;
+  const expand = $("expand");
+  expand.hidden = !document.fullscreenEnabled;
+  expand.onclick = async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        return;
+      }
+      await document.documentElement.requestFullscreen();
+      if (matchMedia("(pointer:coarse)").matches)
+        try {
+          await screen.orientation.lock("landscape");
+        } catch {}
+    } catch {
+      note("浏览器未允许全屏，可直接横握游玩");
+    }
+  };
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement) screen.orientation?.unlock?.();
+    text("expand", document.fullscreenElement ? "退出全屏" : "全屏");
+  });
   function impact(s) {
     if (!s) return;
     play("shot", me === g.a ? 0.79 : 0.46);
@@ -253,7 +274,7 @@
   $("guide").onclick = () =>
     modal(
       "交战规则",
-      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。左右两侧都能开火，可一手瞄准、另一手射击。点倍率键变倍。爆头一击致命，穿墙也有效。基础装备命中躯干、四肢各扣 45、28 点，穿砖墙保留 67% 伤害，穿木箱保留 84%。军械库可强化贯穿，衰减后再扣护具减伤。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>军械库</b>　对局结算时，奖励和拾取的金币会存入余额。强化装备后，单机和局域网都会使用新属性。皮肤仅改变外观。</p><p><b>防守</b>　底部摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右侧放烟。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到金币、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（W 或 ↑）自动找梯子上楼。二楼靠近梯口时，下推（S 或 ↓）优先下楼，离开梯口则切换趴下或起身。自动走向梯子时，再推同一方向或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
+      '<div class="help"><p><b>隔海轮攻</b>　两人各有 100 点生命。先给防守方 3 秒趁烟雾找掩体，随后射手有 14 秒和 3 发子弹。命中后可以继续射击，打完三发或超时才换边。击杀对手直接获胜。</p><p><b>进攻</b>　拖动准星，轻点画面可对准该处。左右两侧都能开火，可一手瞄准、另一手射击。右侧倍率键切换 2× / 5×，高倍镜慢滑可微调。爆头一击致命，穿墙也有效。基础装备命中躯干、四肢各扣 45、28 点，穿砖墙保留 67% 伤害，穿木箱保留 84%。军械库可强化贯穿，衰减后再扣护具减伤。打墙面能开洞，打偏一侧墙脚能推倒上半堵墙。红油桶能炸塌掩体，炸伤附近对手。</p><p><b>军械库</b>　对局结算时，奖励和拾取的金币会存入余额。强化装备后，单机和局域网都会使用新属性。皮肤仅改变外观。</p><p><b>防守</b>　左下摇杆左右移动，轻推慢走，推远快跑。下推趴下，回中再下推起身。右手可同时放烟或点姿势键趴下、起身和下楼。暂停菜单可调摇杆位置和行程。看到红线就换位！掩体损坏会保留。跑过物资就能拿到金币、奖杯，或回复最多 20 点生命。</p><p><b>烟雾弹</b>　每轮防守自带一枚，拾取蓝罐可补充。对手开镜后按烟雾弹或 E，在原地放烟 4.5 秒。烟雾遮挡视线，子弹仍能穿过。</p><p><b>双层哨站</b>　第 3 回合开放。上推摇杆（W 或 ↑）自动找梯子上楼。二楼靠近梯口时，下推（S 或 ↓）优先下楼，离开梯口则切换趴下或起身。自动走向梯子时，再推同一方向或左右移动可取消。二楼也有物资和可破坏掩体。</p><p>电脑用方向键或 WASD，空格开火或趴下，Z 变倍，Esc 菜单。12 回合后生命高者胜。</p></div>' +
         (profile.lens ? "<p>已装备琥珀瞄准镜</p>" : btn("lens", "解锁琥珀瞄准镜　$ 300")) +
         primary("home", "明白了"),
     );
@@ -318,7 +339,7 @@
         "<p>两台设备连入同一 Wi-Fi。用装有 Node.js 22 的 Windows 电脑下载并解压，双击「开始游戏.cmd」，保持窗口打开。</p><p>双方打开同一个主机地址，选择快速匹配。也可以创建房间，让朋友扫码加入。</p>" +
           (location.protocol === "file:"
             ? "<p>双人版随完整游戏包提供。</p>"
-            : '<a class="cta" download="Tide-Duel-LAN.zip" href="tide-lan.zip">下载双人版 ZIP</a>') +
+            : '<a class="cta" download="Tide-Duel-LAN.zip" href="tide-lan.zip?v=080">下载双人版 ZIP</a>') +
           back,
       );
       return;
@@ -571,7 +592,7 @@
       solo ? "对战暂停" : "退出房间？",
       "<p>" +
         (solo
-          ? "W / ↑ 上楼，S / ↓ 在二楼梯口下楼，其他位置切换趴下或起身。"
+          ? "左手推摇杆移动，上推上楼，下推趴下或在梯口下楼。右手可同时切换姿势或放烟。"
           : "双方仍在对战，打开菜单不会暂停计时。") +
         "</p>" +
         "<p>" +
@@ -796,6 +817,7 @@
   }
   // Touch actions need to work even when another finger owns the primary pointer.
   for (const [id, act] of Object.entries({
+    stance: () => vertical(true),
     smoke: () => tool("smoke"),
     zoom: magnify,
     fire,
@@ -814,7 +836,7 @@
       el.onpointercancel =
         () => el.classList.remove("pressed");
     el.onclick = (e) => {
-      if (e.detail === 0) act();
+      if (!e.pointerType && e.detail === 0) act();
     };
     el.oncontextmenu = (e) => e.preventDefault();
   }
@@ -829,16 +851,17 @@
     stick.classList.remove("engaged", "moving-left", "moving-right", "moving-up", "moving-down");
   }
   function steer(e) {
-    const s = stickTouch;
-    let dx = e.clientX - s.x,
-      dy = e.clientY - s.y;
+    const s = stickTouch,
+      pos = DuelView.point(e);
+    let dx = pos.x - s.x,
+      dy = pos.y - s.y;
     let length = Math.hypot(dx, dy);
     if (!profile.fixed && length > s.range) {
       const k = s.range / length;
       dx *= k;
       dy *= k;
-      s.x = e.clientX - dx;
-      s.y = e.clientY - dy;
+      s.x = pos.x - dx;
+      s.y = pos.y - dy;
       length = s.range;
     }
     const ax = Math.abs(dx),
@@ -864,10 +887,12 @@
     stick.classList.toggle("moving-down", trigger && dy > 0);
   }
   function beginStick(e) {
-    const rect = stick.getBoundingClientRect();
+    const rect = DuelView.rect(stick),
+      pos = DuelView.point(e);
+    if (pos.x > pad.clientWidth * 0.53 || pos.y < pad.clientHeight * 0.31) return;
     const homeX = rect.left + rect.width / 2,
       homeY = rect.top + rect.height / 2;
-    const inside = Math.hypot(e.clientX - homeX, e.clientY - homeY) <= rect.width * 0.56;
+    const inside = Math.hypot(pos.x - homeX, pos.y - homeY) <= rect.width * 0.56;
     if (!inside && profile.fixed) return;
     const reach = rect.width * 0.325;
     stickTouch = {
@@ -876,8 +901,8 @@
       homeY,
       reach,
       range: reach * [0.73, 1, 1.3][profile.travel],
-      x: inside ? homeX : e.clientX,
-      y: inside ? homeY : e.clientY,
+      x: inside ? homeX : pos.x,
+      y: inside ? homeY : pos.y,
       dir: 0,
       latched: false,
     };
@@ -899,12 +924,13 @@
       return;
     }
     pad.setPointerCapture(e.pointerId);
+    const pos = DuelView.point(e);
     drag = {
       id: e.pointerId,
-      x: e.clientX,
-      y: e.clientY,
-      sx: e.clientX,
-      sy: e.clientY,
+      x: pos.x,
+      y: pos.y,
+      sx: pos.x,
+      sy: pos.y,
       move: false,
     };
   };
@@ -913,7 +939,7 @@
     sector.onpointerdown = pad.onpointerdown;
     sector.oncontextmenu = (e) => e.preventDefault();
     sector.onclick = (e) => {
-      if (e.detail === 0) vertical(name === "low");
+      if (!e.pointerType && e.detail === 0) vertical(name === "low");
     };
   }
   pad.onpointermove = (e) => {
@@ -922,11 +948,18 @@
       return;
     }
     if (e.pointerId !== drag?.id) return;
-    const x = e.clientX,
-      y = e.clientY;
+    const pos = DuelView.point(e),
+      x = pos.x,
+      y = pos.y;
     if (Math.hypot(x - drag.sx, y - drag.sy) > 5) drag.move = true;
     if (shootMode() && drag.move) {
-      aim((x - drag.x) * 1.1, (y - drag.y) * 1.1);
+      const dx = x - drag.x,
+        dy = y - drag.y;
+      const speed =
+        e.pointerType === "mouse"
+          ? 1
+          : (zoom ? 0.54 : 0.72) + 0.32 * clamp((Math.hypot(dx, dy) - 2) / 14, 0, 1);
+      aim(dx * speed, dy * speed);
       drag.x = x;
       drag.y = y;
     }
@@ -941,8 +974,12 @@
           if (!solo) transmit();
         }
         if (e.pointerId !== drag?.id) return;
-        if (e.type === "pointerup" && !drag.move && shootMode())
-          aim(e.clientX - innerWidth * 0.5, e.clientY - innerHeight * 0.5);
+        if (e.type === "pointerup" && !drag.move && shootMode()) {
+          const pos = DuelView.point(e),
+            dx = pos.x - pad.clientWidth * 0.5,
+            dy = pos.y - pad.clientHeight * 0.5;
+          if (Math.hypot(dx, dy) <= Math.min(pad.clientHeight, pad.clientWidth) * 0.48) aim(dx, dy);
+        }
         drag = null;
       };
   pad.oncontextmenu = (e) => e.preventDefault();
@@ -1135,6 +1172,9 @@
     stick.classList.toggle("two-level", !!actions.up);
     $("climb").disabled = $("low").disabled = !!self.climbing;
     text("floor", actions.up);
+    text("stanceName", actions.down || "攀爬中");
+    $("stance").disabled = !!self.climbing || !actions.down;
+    $("stance").classList.toggle("active", user.low || actions.down === "下楼");
     $("climb").classList.toggle("moving", actions.up === "取消" || self.climbing > 0);
     $("low").classList.toggle(
       "landing",

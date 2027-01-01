@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#111f25" />
     <title>隔海狙击 · TIDELINE</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css?v=072" />
+    <link rel="stylesheet" href="style.css?v=080" />
   </head>
   <body>
     <canvas id="world"></canvas>
@@ -28,9 +28,10 @@
       </defs>
     </svg>
     <div id="menu">
-      <div class="topline"><i></i> TIDELINE <span> / </span> 07</div>
+      <div class="topline"><i></i> TIDELINE <span> / </span> 08</div>
       <div id="account">
         <span id="rank"></span><span id="bank"></span
+        ><button id="expand" hidden aria-label="全屏游玩">全屏</button
         ><button id="sound" aria-label="音效开关"></button>
       </div>
       <section id="home">
@@ -111,6 +112,13 @@
             </div>
           </div>
           <div class="tools">
+            <button id="stance" aria-label="切换姿势">
+              <svg viewBox="0 0 32 32">
+                <circle cx="23" cy="10" r="3" />
+                <path d="M3 22h26M4 17l6-3 8 2 4-2 5 3" />
+              </svg>
+              <span id="stanceName">趴下</span>
+            </button>
             <button id="smoke" aria-label="使用烟雾弹">
               <svg viewBox="0 0 32 32">
                 <path d="M5 22a5 5 0 0 1 4-9 7 7 0 0 1 13-1 5 5 0 1 1 3 10H11M8 27h13" /></svg
@@ -132,9 +140,10 @@
     <div id="msg" role="status" hidden></div>
     <div id="failure" hidden>未能启动 3D 画面，请开启浏览器硬件加速后刷新。</div>
     <script src="three.js"></script>
-    <script src="game.js?v=072"></script>
-    <script src="world.js?v=072"></script>
-    <script src="armory.js?v=072"></script>
-    <script src="client.js?v=072"></script>
+    <script src="layout.js?v=080"></script>
+    <script src="game.js?v=080"></script>
+    <script src="world.js?v=080"></script>
+    <script src="armory.js?v=080"></script>
+    <script src="client.js?v=080"></script>
   </body>
 </html>

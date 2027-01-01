@@ -1486,7 +1486,7 @@ function makeWorld(canvas) {
       const dist = clamp(3.76 / aspect, p.tower ? 6.65 : 4.05, 9.3);
       camera.fov = close ? 50 : 47;
       const focus = p.x * (close ? 0.97 : 0.91);
-      const lift = (p.tower ? 0.4 + p.y * 0.34 : 0) - (close ? 0.54 : 0.68);
+      const lift = (p.tower ? 0.77 + p.y * 0.33 : 0) - (close ? 0.54 : 0.68);
       camera.position.set(focus, 2.1 + dist * 0.09 + lift, dist);
       camera.lookAt(focus * 0.98, 1.43 + lift, -0.11);
     }

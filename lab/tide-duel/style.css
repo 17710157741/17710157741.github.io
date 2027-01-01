@@ -126,10 +126,10 @@ svg {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: clamp(28px, 8vh, 94px);
+  gap: clamp(28px, 8vmin, 94px);
 }
 .tag {
-  font-size: clamp(12px, 1vw, 17px);
+  font-size: clamp(12px, 1vmax, 17px);
   letter-spacing: 0.19em;
   color: #ffdc95;
   display: flex;
@@ -143,7 +143,7 @@ svg {
   background: var(--gold);
 }
 h1 {
-  font-size: min(9.2vw, 13.2vh);
+  font-size: min(9.2vmax, 13.2vmin);
   margin: 0.1em 0;
   letter-spacing: -0.055em;
   font-weight: 1000;
@@ -157,20 +157,20 @@ h1 span {
   color: var(--gold);
 }
 .caption {
-  font: 800 clamp(12px, 1.3vw, 19px) Arial;
+  font: 800 clamp(12px, 1.3vmax, 19px) Arial;
   letter-spacing: 0.33em;
   color: #eee8d5;
 }
 .buttons {
-  width: min(33vw, 340px);
+  width: min(33vmax, 340px);
   display: grid;
   gap: 12px;
 }
 .buttons button {
   justify-content: flex-start;
   padding: 0 20px;
-  min-height: clamp(54px, 8.5vh, 70px);
-  font-size: clamp(16px, 1.48vw, 23px);
+  min-height: clamp(54px, 8.5vmin, 70px);
+  font-size: clamp(16px, 1.48vmax, 23px);
 }
 .buttons button svg:last-child {
   margin-left: auto;
@@ -254,7 +254,7 @@ h2 {
   font-size: 21px;
 }
 #card .qr {
-  width: min(154px, 27vh);
+  width: min(154px, 27vmin);
   align-self: center;
   border-radius: 6px;
 }
@@ -397,7 +397,7 @@ h2 {
 }
 #ret {
   top: 26%;
-  font-size: clamp(24px, 5vh, 48px);
+  font-size: clamp(24px, 5vmin, 48px);
   background: none;
   text-shadow:
     0 2px 12px #131c22,
@@ -495,75 +495,7 @@ h2 {
   width: 61px;
   height: 61px;
 }
-@media (min-height: 531px) and (min-aspect-ratio: 7/10) {
-  body {
-    width: min(100%, max(320px, 56.25vh));
-  }
-}
-@media (max-aspect-ratio: 9/10), (min-height: 531px) {
-  #menu {
-    background: linear-gradient(
-      0deg,
-      #031521f5 0%,
-      #05131c93 28%,
-      transparent 50%,
-      #06142038 75%,
-      #061420aa
-    );
-  }
-  .topline {
-    top: var(--safe);
-    left: 5%;
-    font-size: 11px;
-  }
-  #home {
-    inset: 0;
-    width: 100%;
-    transform: none;
-    align-items: center;
-    justify-content: space-between;
-    padding: calc(var(--safe) + 8vh) 0 var(--foot);
-    gap: 0;
-  }
-  .tag {
-    display: none;
-  }
-  .word {
-    text-align: center;
-  }
-  .caption {
-    font-size: 13px;
-    text-shadow: 0 1px 4px #000;
-  }
-  h1 {
-    font-size: min(19vw, 10.3vh);
-  }
-  .buttons {
-    width: min(82%, 355px);
-    gap: 10px;
-  }
-  .buttons button {
-    min-height: clamp(47px, 7vh, 60px);
-    font-size: 18px;
-  }
-  #tip {
-    bottom: 86px;
-    max-width: 100%;
-    font-size: 13px;
-  }
-  #notice {
-    bottom: calc(var(--foot) + 132px);
-  }
-  #hud {
-    width: calc(100% - 64px);
-    left: auto;
-    right: 7px;
-    transform: none;
-    padding: 8px 11px;
-    gap: 12px;
-  }
-}
-@media (max-height: 530px) {
+@media (max-height: 530px), (max-width: 530px) {
   :root {
     --safe: 7px;
     --foot: 10px;
@@ -576,7 +508,7 @@ h2 {
     transform: translateY(-48%);
   }
   .buttons {
-    width: min(39vw, 300px);
+    width: min(39vmax, 300px);
     gap: 8px;
   }
   .buttons button {
@@ -617,7 +549,7 @@ h2 {
     height: 62px;
   }
 }
-@media (max-width: 670px) and (min-aspect-ratio: 9/10) and (max-height: 530px) {
+@media (max-width: 670px) and (max-height: 670px) {
   .buttons {
     width: 245px;
   }
@@ -755,7 +687,7 @@ h2 {
     transform: translateY(7px);
   }
 }
-@media (max-width: 600px), (min-height: 531px) {
+@media (max-width: 600px) and (max-height: 600px) {
   .topline {
     display: none;
   }
@@ -767,7 +699,7 @@ h2 {
     font-size: 12px;
   }
 }
-@media (max-height: 520px) {
+@media (max-height: 520px), (max-width: 520px) {
   #purse {
     left: auto;
     right: 9px;
@@ -800,7 +732,7 @@ h2 {
 
 #ret.finisher {
   color: #ffd269;
-  font-size: clamp(22px, 6.1vw, 43px);
+  font-size: clamp(22px, 6.1vmax, 43px);
   animation: confirm 0.24s ease-out both;
 }
 .replaying :is(#hud, #line, #ret, #commands, #notice, #pickup) {
@@ -827,7 +759,7 @@ h2 {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: clamp(12px, 1.8vh, 16px);
+  font-size: clamp(12px, 1.8vmin, 16px);
   text-shadow: 0 2px 6px #000;
   letter-spacing: 2px;
 }
@@ -859,13 +791,13 @@ h2 {
   letter-spacing: 0.08em;
   font-weight: 1000;
   font-style: italic;
-  font-size: clamp(26px, min(10vw, 6.7vh), 64px);
+  font-size: clamp(26px, min(10vmax, 6.7vmin), 64px);
 }
 .callout small {
   display: block;
   margin-top: 3px;
   letter-spacing: 0.09em;
-  font-size: clamp(12px, 1.9vh, 19px);
+  font-size: clamp(12px, 1.9vmin, 19px);
 }
 .timeline {
   position: absolute;
@@ -902,13 +834,13 @@ h2 {
 
 /* The direction labels belong to one thumb stick. Smoke retains its own touch target. */
 #commands {
-  --ring: clamp(108px, min(32vw, 31vh), 142px);
-  --big: clamp(68px, min(21vw, 21vh), 88px);
-  --small: clamp(56px, min(16vw, 16vh), 68px);
+  --ring: clamp(108px, min(32vmax, 31vmin), 142px);
+  --big: clamp(68px, min(21vmax, 21vmin), 88px);
+  --small: clamp(56px, min(16vmax, 16vmin), 68px);
 
   --inset: max(5%, env(safe-area-inset-left), env(safe-area-inset-right));
   width: min(calc(100% - var(--inset) * 2), 1080px);
-  bottom: max(var(--foot), env(safe-area-inset-bottom), 4.4vh);
+  bottom: max(var(--foot), env(safe-area-inset-bottom), 4.4vmin);
 }
 #commands button,
 #pad {
@@ -1022,7 +954,7 @@ h2 {
 #commands .tools button {
   flex-direction: column;
   gap: 0;
-  font-size: clamp(11px, 3vw, 12px);
+  font-size: clamp(11px, 3vmax, 12px);
 }
 #commands .tools #smoke {
   right: 0;
@@ -1067,7 +999,7 @@ h2 {
   max-width: 26%;
 }
 #commands.guard {
-  --ring: clamp(120px, min(22vh, 44vw), 174px);
+  --ring: clamp(120px, min(22vmin, 44vmax), 174px);
 }
 #stick #base button {
   position: absolute;
@@ -1083,7 +1015,7 @@ h2 {
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  font-size: clamp(11px, 1.66vh, 14px);
+  font-size: clamp(11px, 1.66vmin, 14px);
   padding: 0;
 }
 #base #low {
@@ -1124,9 +1056,9 @@ h2 {
   left: 43.5%;
   background: #ffffff55;
 }
-@media (max-height: 530px) {
+@media (max-height: 530px), (max-width: 530px) {
   #commands.guard {
-    --ring: clamp(96px, 28vh, 122px);
+    --ring: clamp(96px, 28vmin, 122px);
     bottom: max(15px, env(safe-area-inset-bottom));
   }
   #stick #base button {
@@ -1158,11 +1090,11 @@ h2 {
     font-size: 12px;
   }
 }
-@media (max-height: 500px) {
+@media (max-height: 500px), (max-width: 500px) {
   #commands {
-    --ring: clamp(98px, 30vh, 120px);
-    --big: clamp(62px, 19vh, 77px);
-    --small: clamp(52px, 15vh, 60px);
+    --ring: clamp(98px, 30vmin, 120px);
+    --big: clamp(62px, 19vmin, 77px);
+    --small: clamp(52px, 15vmin, 60px);
   }
 }
 .mapChoice {
@@ -1178,37 +1110,6 @@ h2 {
 #pickup[data-kind="smoke"] {
   color: #87f5ff;
 }
-@media (max-width: 590px), (min-height: 531px) {
-  #commands #tip,
-  #commands.guard #tip {
-    bottom: calc(var(--ring) + 36px);
-    max-width: 98%;
-    left: 50%;
-  }
-  #commands.guard #tip {
-    bottom: -26px;
-    font-size: 11px;
-    padding: 3px 8px;
-  }
-  #commands.guard {
-    bottom: max(34px, calc(env(safe-area-inset-bottom) + 26px), 5vh);
-  }
-  #game:has(#commands.guard) #notice {
-    bottom: max(6px, env(safe-area-inset-bottom));
-    max-width: 95%;
-    font-size: 13px;
-    padding: 4px 8px;
-  }
-  #game:has(#notice:not(:empty)) #tip {
-    display: none;
-  }
-}
-@media (max-width: 590px) and (max-height: 540px) {
-  #commands #tip {
-    display: none;
-  }
-}
-
 .homeExtra {
   display: flex;
   gap: 8px;
@@ -1310,7 +1211,7 @@ h2 {
   border-top: 1px solid #d5edf84d;
   box-shadow: 0 -10px 24px #05131d55;
   overflow-y: auto;
-  max-height: 58vh;
+  max-height: 58vmin;
   overscroll-behavior: contain;
 }
 #bench,
@@ -1422,7 +1323,7 @@ h2 {
   cursor: default;
   font-size: 14px;
 }
-@media (max-height: 700px) {
+@media (max-height: 700px), (max-width: 700px) {
   #bench {
     padding: 0 10px max(8px, env(safe-area-inset-bottom));
   }
@@ -1450,7 +1351,7 @@ h2 {
     height: 24px;
   }
 }
-@media (max-height: 530px) and (min-aspect-ratio: 1/1) {
+@media (min-width: 1px) {
   #armory {
     grid-template-columns: 1fr minmax(310px, 49%);
     grid-template-rows: auto 1fr;
@@ -1479,7 +1380,7 @@ h2 {
 }
 @media (min-height: 531px) and (max-height: 640px) {
   #bench {
-    max-height: 60vh;
+    max-height: 60vmin;
   }
   #inspect small {
     bottom: 4px;
@@ -1489,7 +1390,7 @@ h2 {
   gap: 4px;
 }
 #rack.gear button {
-  font-size: clamp(11px, 1.8vh, 13px);
+  font-size: clamp(11px, 1.8vmin, 13px);
   white-space: nowrap;
 }
 #rack.gear svg {
@@ -1498,5 +1399,274 @@ h2 {
 @media (max-width: 350px) {
   #rack.gear button {
     font-size: 11px;
+  }
+}
+
+/* 全宽横屏与竖屏锁定兼容。安全区随游戏坐标旋转。 */
+body {
+  --side: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --safe: max(8px, env(safe-area-inset-top), 2vmin);
+  --foot: max(13px, env(safe-area-inset-bottom), 4vmin);
+  width: 100%;
+  height: 100%;
+  overscroll-behavior: none;
+}
+@media (orientation: portrait) {
+  body {
+    inset: 0 auto auto 100%;
+    width: 100vh;
+    width: 100dvh;
+    height: 100vw;
+    margin: 0;
+    transform-origin: 0 0;
+    transform: rotate(90deg);
+    --side: max(14px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+    --safe: max(8px, env(safe-area-inset-right), 2vmin);
+    --foot: max(13px, env(safe-area-inset-left), 4vmin);
+  }
+}
+#pause {
+  left: var(--side);
+  min-height: 42px;
+  width: 44px;
+}
+#home {
+  left: max(7%, calc(var(--side) + 10px));
+  transform: translateY(-46%);
+  gap: clamp(12px, 5vmin, 64px);
+}
+#account {
+  right: var(--side);
+  left: auto;
+  top: var(--safe);
+  transform: none;
+}
+#hud {
+  width: clamp(236px, 48%, 590px);
+  padding: 6px 13px;
+}
+#line {
+  top: calc(var(--safe) + 48px);
+  font-size: 13px;
+  padding: 4px 11px;
+}
+#purse {
+  top: var(--safe);
+  right: var(--side);
+  left: auto;
+  transform: none;
+  font-size: 12px;
+  padding: 8px 10px;
+}
+#commands,
+#commands.guard {
+  --ring: clamp(104px, 31vmin, 152px);
+  --big: clamp(66px, 19vmin, 90px);
+  --small: clamp(52px, 15vmin, 68px);
+  --inset: max(calc(var(--side) + 12px), 6.2%);
+  bottom: var(--foot);
+  width: calc(100% - var(--inset)*2);
+}
+#stick {
+  left: 0;
+  transform: none;
+}
+#commands.guard .tools #smoke,
+#commands #zoom {
+  right: calc(var(--big) + 14px);
+  left: auto;
+  bottom: calc(var(--small) * 0.04);
+}
+#commands.guard .tools #smoke {
+  color: #b4ffed;
+  font-size: clamp(10px, 2.7vmin, 12px);
+  white-space: nowrap;
+  gap: 2px;
+}
+#commands.guard .tools #smoke svg {
+  width: 41%;
+  height: 41%;
+}
+#commands.guard .tools #stance,
+#commands #fire,
+#commands #altFire {
+  width: var(--big);
+  height: var(--big);
+  bottom: calc(var(--ring)*0.27);
+}
+#commands.guard .tools #stance {
+  right: 0;
+  font-size: 13px;
+}
+#stance svg {
+  width: 44%;
+  height: 44%;
+}
+#commands.guard .tools #stance.active {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+#commands #altFire {
+  left: 1%;
+  right: auto;
+}
+#commands #tip,
+#commands.guard #tip {
+  display: block;
+  bottom: 0;
+  left: 50%;
+  max-width: calc(100% - 340px);
+  font-size: clamp(11px, 2.7vmin, 14px);
+  line-height: 1.35;
+}
+#commands #tip:empty,
+#game:has(#notice:not(:empty)) #commands #tip {
+  display: none;
+}
+#commands button {
+  touch-action: none;
+}
+#notice {
+  bottom: calc(var(--foot) + 27px);
+}
+#armory {
+  padding-left: var(--side);
+  padding-right: var(--side);
+}
+#bench {
+  max-height: 100%;
+}
+#card {
+  max-height: calc(100% - var(--safe) - var(--foot));
+  overscroll-behavior: contain;
+}
+@media (max-height: 460px), (max-width: 460px) {
+  #hud {
+    padding: 4px 10px;
+    gap: 9px;
+  }
+  .player label {
+    font-size: 11px;
+  }
+  .player b {
+    font-size: 14px;
+  }
+  .player div {
+    margin-top: 2px;
+    height: 4px;
+  }
+  #clock {
+    font-size: 21px;
+  }
+  #line {
+    top: calc(var(--safe) + 36px);
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+  #purse {
+    font-size: 11px;
+    padding: 6px;
+  }
+  #card {
+    padding: 10px 16px;
+    gap: 7px;
+  }
+  #card h2 {
+    font-size: 22px;
+  }
+  #card p {
+    line-height: 1.45;
+  }
+  #card button {
+    min-height: 40px;
+  }
+  #home {
+    gap: 12px;
+    transform: translateY(-48%);
+  }
+  .tag {
+    display: none;
+  }
+  .buttons {
+    width: clamp(224px, 36vmax, 300px);
+  }
+  .caption {
+    font-size: 11px;
+  }
+  #commands #tip,
+  #commands.guard #tip {
+    max-width: calc(100% - 276px);
+  }
+}
+@media (max-width: 680px) and (max-height: 680px) {
+  #commands #tip,
+  #commands.guard #tip {
+    display: none;
+  }
+  #purse {
+    right: 7px;
+    font-size: 10px;
+  }
+  #account {
+    gap: 7px;
+    padding-left: 7px;
+  }
+  .buttons button {
+    min-height: 40px;
+  }
+}
+@media (max-width: 344px), (max-height: 344px) {
+  #home {
+    gap: 9px;
+  }
+  .caption {
+    display: none;
+  }
+  .buttons {
+    gap: 6px;
+  }
+  #commands.guard,
+  #commands {
+    --ring: 96px;
+    --big: 62px;
+    --small: 50px;
+  }
+}
+
+#expand {
+  min-height: 36px;
+  font-size: 12px;
+  padding: 0 10px;
+}
+#account {
+  gap: 8px;
+}
+@media (max-width: 680px) and (max-height: 680px) {
+  #account {
+    gap: 5px;
+    font-size: 10px;
+  }
+  #sound,
+  #expand {
+    padding: 0 7px;
+  }
+}
+@media (max-height: 300px), (max-width: 300px) {
+  #home {
+    gap: 6px;
+    transform: translateY(-44%);
+  }
+  .buttons .homeExtra button {
+    min-height: 38px;
+  }
+  #card h2 {
+    font-size: 19px;
+  }
+  #card button {
+    min-height: 36px;
+  }
+  #card {
+    padding: 8px 14px;
+    gap: 6px;
   }
 }

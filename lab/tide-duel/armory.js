@@ -173,12 +173,12 @@ function makeArmory(profile, save, note, play) {
   };
   stage.onpointerdown = (e) => {
     stage.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX };
+    drag = { id: e.pointerId, x: DuelView.point(e).x };
   };
   stage.onpointermove = (e) => {
     if (drag?.id !== e.pointerId) return;
-    angle += (e.clientX - drag.x) * 0.017;
-    drag.x = e.clientX;
+    angle += (DuelView.point(e).x - drag.x) * 0.017;
+    drag.x = DuelView.point(e).x;
   };
   stage.onpointerup = stage.onlostpointercapture = stage.onpointercancel = () => (drag = null);
   return {
@@ -194,8 +194,8 @@ function makeArmory(profile, save, note, play) {
       refresh();
     },
     preview() {
-      const r = stage.getBoundingClientRect(),
-        c = $("world").getBoundingClientRect();
+      const r = DuelView.rect(stage),
+        c = DuelView.rect($("world"));
       return {
         skin: tab === "skin" ? skin : profile.kit.skin,
         angle,

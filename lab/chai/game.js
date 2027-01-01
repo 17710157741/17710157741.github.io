@@ -7,7 +7,15 @@ const stock = [
 ];
 const data = { cash: 0, order: 0, done: 0, items: [0, 0, 0, 0], muted: false };
 try {
-  Object.assign(data, JSON.parse(localStorage.chaiSave1 || "{}"));
+  const saved = JSON.parse(localStorage.chaiSave1 || "{}");
+  // Preserve the active building when adding sites to the rotation.
+  const previous = saved.siteCount || 5;
+  if (previous < sites.length && saved.order>=previous && saved.site) {
+    saved.order += (sites.length-previous)*Math.floor(saved.order/previous);
+    saved.site.order = saved.order;
+  }
+  Object.assign(data, saved);
+  data.siteCount = sites.length;
 } catch {}
 function save() {
   if (won) data.site = null;
@@ -16,7 +24,8 @@ function save() {
       order: stageNo,
       swings,
       wallet,
-      state: bricks.map((b) => (b.dead ? 0 : Math.ceil(b.hp * 10000))),
+      holes: stage[4]>=6 ? bricks.map(b=>b.holes||0) : undefined,
+      state: bricks.map((b) => (b.dead ? 0 : Math.max(1,Math.ceil(b.hp * 10000)))),
     };
   try {
     localStorage.chaiSave1 = JSON.stringify(data);
@@ -32,7 +41,7 @@ function restore() {
     if (!hp) unlink(b, false);
     else if (hp < b.hp - 0.0001) {
       b.hp = hp;
-      b.mesh.add(new T.Mesh(crackBox, crackMat));
+      if(s.holes?.[i])chipWall(b,b.p,0,s.holes[i]);else addCracks(b);
     }
   });
   fracture();
@@ -96,6 +105,7 @@ function wake() {
   try {
     if (!audio) {
       audio = new AudioContext();
+      loadShout();
       bus = audio.createDynamicsCompressor();
       bus.connect(audio.destination);
       noiseBuffer = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
@@ -131,24 +141,37 @@ function snd(freq, end, volume, len, type = "noise", when = 0) {
   g.gain.exponentialRampToValueAtTime(volume, now + 0.009);
   g.gain.exponentialRampToValueAtTime(0.0001, now + len);
   g.connect(bus);
-  src.start(now);
+  if (type === "noise") src.start(now, Math.random()*.32);
+  else src.start(now);
   src.stop(now + len);
 }
 function soundImpact(kind, n) {
-  snd(154, 32, 0.92, 0.4, "sine");
-  snd(6800, 250, 0.89, 0.23);
-  snd(790, 115, 0.97, 0.56);
-  snd(523, 440, 0.17, 0.19, "triangle");
-  for (let j = 0; j < 12; j++) {
-    let t = random() * 0.48;
-    snd(1800 + random() * 5000, 350, 0.13, 0.09, "noise", t);
-    if (kind === "window") snd(1400 + random() * 4400, 1100, 0.11, 0.14, "sine", t);
+  const glassHit = kind === "window", stone = kind === "roof";
+  const variation = .94 + Math.random()*.12;
+  if (kind==="copper") {
+    for (const [freq,level,time] of [[171,.21,.39],[423,.12,.28],[908,.066,.19],[1750,.043,.12]])
+      snd(freq*variation,freq*variation*.993,level,time,"sine");
   }
-  if (n) snd(1270, 1470, 0.053, 0.16, "sine", 0.21);
+  // Short contact transient, masonry vibration, then debris only when a block breaks.
+  snd(glassHit ? 8100 : stone ? 4200 : 2950, 1100, .52, .064);
+  snd((stone ? 510 : 760)*variation, 195, glassHit ? .28 : .95, .19);
+  if (!glassHit) {
+    snd((stone ? 107 : 138)*variation, stone ? 82 : 106, .34, .18, "sine");
+    snd(238*variation, 207, .115, .105, "sine");
+    snd(1820*variation, 1730, .042, .086, "sine");
+  }
+  for (let j=0;j<Math.min(9,n*2);j++) {
+    const delay=.041+Math.random()*.3;
+    snd(1190+Math.random()*2400,460,.127,.098,"noise",delay);
+    if (glassHit) {
+      const f=2350+Math.random()*4200;
+      snd(f,f*.98,.045,.16,"sine",delay);
+    }
+  }
 }
 function rumble(n) {
   shake = Math.max(shake, Math.min(0.13, n * 0.004));
-  snd(361, 75, 0.39 + n * 0.008, 1.55);
+  snd(361, 75, Math.min(.62,.27 + n * .004), 1.55);
   for (let j = 0; j < Math.min(n, 12); j++)
     snd(990, 160, 0.25, 0.4, "noise", 0.2 + random() * 0.91);
 }
@@ -173,10 +196,12 @@ function start() {
   generate(data.order);
   const portrait = innerWidth < innerHeight;
   player.set(portrait ? -2.4 : -4.98, 1.62, portrait ? 9 : 7.6);
+  if (stage[4]===5) player.set(-2.4,1.62,12);
+  if(stage[4]>=6)player.set(-.74,1.62,portrait?12:10);
   heading = Math.atan2(player.x, player.z - 0.33);
   speed = 0;
   pitch = 0.055;
-  overview = stage[2] > 1 ? 1.92 : 0;
+  overview = stage[4]>=5 ? 3.35 : stage[2] > 1 ? 1.92 : 0;
   wallet = 0;
   flash = scoreTime = msgTime = 0;
   won = dirty = false;
@@ -258,8 +283,12 @@ function pause() {
       wallet +
       '<button id="mute">音效　' +
       (data.muted ? "关" : "开") +
-      '</button></div><button class="wide" id="home">回到工地入口</button><button class="wide yellow" id="back">继续施工</button>',
+      '</button></div><button class="wide" id="voice">' +
+      '更换「八十」录音</button><button class="wide" id="listen">试听「八十」</button>' +
+      (shout && shout!==defaultShout ? '<button class="wide" id="resetVoice">恢复内置录音</button>' : '') +
+      '<button class="wide" id="home">回到工地入口</button><button class="wide yellow" id="back">继续施工</button>',
   );
+  bindVoice();
   $("home").onclick = () => {
     player.set(0, 1.62, 6.42);
     heading = 0;
@@ -306,7 +335,7 @@ function trace(x = innerWidth / 2, y = innerHeight / 2) {
   let point = V(),
     best = null;
   for (let b of grid.values()) {
-    if (!centerRay.intersectBox(b.box, point)) continue;
+    if (!centerRay.intersectBox(b.box, point)||throughHole(b,point)) continue;
     const dist = point.distanceTo(player);
     if (!best || dist < best.dist) best = { point: point.clone(), dist, b, direction: dir };
   }
@@ -326,10 +355,22 @@ function goTo(hit) {
   }
   walkTo = { p: hit.point.clone(), t: 0, b: hit.b };
 }
-function movePlayer(dx, dz) {
-  let nx = clamp(player.x + dx, -7.07, 7.07),
-    nz = clamp(player.z + dz, -9.6, 10.5);
+function movePlayer(dx, dz, dt) {
+  if(stage[4]>=6){
+    const x=clamp(player.x+dx,-18,18),z=clamp(player.z+dz,-18,18);
+    if(walkHarbour(x,player.z,0))player.x=x;
+    if(walkHarbour(player.x,z,0))player.z=z;
+    walkHarbour(player.x,player.z,dt);
+    return;
+  }
+  const giant = stage[4]===5;
+  let nx = giant ? clamp(player.x+dx,-19,19) : clamp(player.x + dx, -7.07, 7.07),
+    nz = giant ? clamp(player.z+dz,baseZ-19,18) : clamp(player.z + dz, -9.6, 10.5);
   function valid(x, z) {
+    if (giant) {
+      for (const b of grid.values()) if (!b.y && b.box.distanceToPoint(V(x,1,z))<.26) return false;
+      return true;
+    }
     if (x > 4.44 && x < 7.32 && z > -0.31 && z < 1.53) return false;
     if (x < -5.02 && z < 0.22 && z > -6.68) return false;
     for (let b of grid.values())
@@ -367,7 +408,7 @@ function controls(dt) {
     heading += Math.atan2(Math.sin(ang), Math.cos(ang)) * k;
     pitch += (Math.atan2(d.y, flat) - pitch) * k;
     walkTo.t += dt;
-    if (walkTo.b.dead || walkTo.t > 4.5) {
+    if (walkTo.b.dead || walkTo.t > (stage[4]>=5 ? 13 : 4.5)) {
       walkTo = null;
       notice("换个角度试试");
     } else if (
@@ -390,7 +431,7 @@ function controls(dt) {
     oz = player.z;
   movePlayer(
     (x * Math.cos(heading) + z * Math.sin(heading)) * k,
-    (-x * Math.sin(heading) + z * Math.cos(heading)) * k,
+    (-x * Math.sin(heading) + z * Math.cos(heading)) * k, dt,
   );
   if (walkTo && z === -1 && walkTo.t > 0.22 && Math.hypot(player.x - ox, player.z - oz) < 0.004) {
     walkTo = null;
@@ -422,13 +463,20 @@ function update(dt) {
     tap = false;
     action = { u: 0, speed: (1 + data.items[1] * 0.22) / 0.86 };
     swings++;
-    snd(185, 1250, 0.23, 0.26 / action.speed);
+    snd(860, 245, .16, .22 / action.speed, "noise", .36 / action.speed);
   }
   let wind = 0,
     slam = 0;
   if (action) {
     const u = (action.u += action.speed * dt);
-    wind = Math.sin(pi * sat(u / 0.41));
+    // The second syllable peaks about 0.33 seconds into the bundled take.
+    const rate = Math.max(1, .33 * action.speed / .55);
+    const lead = shout === defaultShout ? .33 / rate : .17;
+    if (!action.called && u >= .55 - lead * action.speed) {
+      action.called = true;
+      callOut(rate);
+    }
+    wind = Math.sin(pi * .5 * sat(u / .39)) * (1-sat((u-.39)/.16)**2);
     slam = u < 0.41 ? 0 : u < 0.55 ? ((u - 0.41) / 0.14) ** 2 : (1 - sat((u - 0.55) / 0.45)) ** 2;
     if (u >= 0.55 && !action.hit) {
       action.hit = true;
@@ -444,31 +492,17 @@ function update(dt) {
     }
     if (u >= 1) action = null;
   }
-  const a = eye.aspect,
-    offset = Math.min(0.52, a * 0.31);
+  const a=eye.aspect, small=sat((.98-a)/.56);
+  const reachBack=wind*(1-slam), lateral=Math.min(.71,a*(.333-.057*small));
+  const scale=Math.min(1,1.15*a);
+  tool.scale.setScalar(scale);
+  head.scale.setScalar(1+data.items[0]*.018);
   tool.position.set(
-    offset + 0.042 * wind - 0.86 * offset * slam + Math.sin(bob * 0.5) * 0.021 * speed,
-    -0.338 +
-      0.135 * wind -
-      0.02 * slam +
-      0.014 * speed * Math.cos(bob) +
-      0.006 * Math.sin(clock * 2.35),
-    -1.11 + 0.17 * wind - 0.075 * slam,
-  );
-  if (a < 0.8) {
-    tool.position.z -= 0.185;
-    tool.scale.setScalar(0.74);
-    tool.position.x -= 0.051;
-    tool.position.y -= 0.128 * (1 - slam);
-  } else tool.scale.setScalar(1);
-  tool.rotation.set(
-    0.154 + 1.04 * wind - 0.48 * slam,
-    -0.69 - 0.61 * wind - 0.74 * slam - (a < 0.8 ? 0.21 : 0),
-    -0.076 - 0.46 * wind + 0.22 * slam,
-    "ZXY",
-  );
-  head.rotation.y = -0.12;
-  head.scale.setScalar(1 + data.items[0] * 0.05);
+    lateral*(1-slam+(.14-.29*small)*reachBack)+.084*scale*slam+speed*.009*Math.sin(bob*.5),
+    (-.158-.039*small)*(1-slam)+.255*reachBack+.017*slam+.008*speed*Math.cos(bob)+.003*Math.sin(clock*2.35),
+    -1.13+.14*reachBack-.22*slam);
+  tool.rotation.set(-.86+.25*small+.38*reachBack+.41*slam,
+    -.745-.21*reachBack-.36*slam,-.075-.19*reachBack+.09*slam,"YXZ");
   if (dirty) {
     refresh();
     save();
@@ -488,6 +522,8 @@ function update(dt) {
     ? "正在清场…"
     : walkTo
       ? "正在靠近"
+      : stage[4]>=6 && swings<4 ? "沿楼梯上楼　·　击碎承重柱"
+      : stage[4]===5 && swings<4 ? "铜像高 46.05 米　·　敲击长袍下摆"
       : !swings
         ? "拖动摇杆移动　·　轻点挥锤"
         : swings < 4
@@ -496,10 +532,10 @@ function update(dt) {
             ? "拖动转向，寻找剩余墙体"
             : "";
   if (finished) {
-    const c = 1 - sat(finishTime / 2.8) ** 5;
-    const tall = stage[2];
-    eye.position.lerp(V(-5, 3 + tall * 1.35, 7 + tall * 1.2), c);
-    const target = V(0, 0.64 * tall, -stage[1] * 0.32);
+    const c = 1 - sat(finishTime / (stage[4]===5 ? 5 : 2.8)) ** (stage[4]===5 ? 42 : 5);
+    const tall = stage[4]===5 ? 7 : stage[2];
+    eye.position.lerp(stage[4]>=6 ? V(-8,8,eye.aspect<.7?19:14) : stage[4]===5 ? V(-22,16,eye.aspect<.7?45:61) : V(-5, 3 + tall * 1.35, 7 + tall * 1.2), c);
+    const target = stage[4]===5 ? V(-9, 4+18*sat((finishTime-2)/2), baseZ) : V(0, 0.64 * tall, -stage[1] * 0.32);
     const rot = eye.quaternion.clone();
     eye.lookAt(target);
     eye.quaternion.slerp(rot, 1 - c);
@@ -515,6 +551,19 @@ function update(dt) {
       eye.rotation.x += (stage[2] - 1) * 0.177 * smooth;
       eye.position.z += smooth * (stage[2] === 3 ? 1.7 : 0.6);
       eye.position.y += smooth * 0.46;
+      if(stage[4]>=6){
+        tool.position.y-=smooth;
+        const distance=Math.max(13,8.35/(eye.aspect*Math.tan(eye.fov*pi/360)));
+        eye.position.lerp(V(-distance*.39,2.65,distance),smooth);
+        eye.rotation.y=eye.rotation.y*(1-smooth)-smooth*Math.atan2(distance*.39,distance+4);
+        eye.rotation.x=eye.rotation.x*(1-smooth)+smooth*(stage[2]*storey/2-2.65)/(distance+4);
+      }
+      if (stage[4]===5) {
+        tool.position.y -= smooth;
+        eye.position.lerp(V(-6,9,eye.aspect<.7?30:56),smooth);
+        eye.rotation.set(eye.rotation.x*(1-smooth)+smooth*(eye.aspect<.7?.286:.196),
+          eye.rotation.y*(1-smooth)-smooth*(eye.aspect<.7?.16:.097),0,"YXZ");
+      }
       eye.updateMatrixWorld();
     }
   }
@@ -588,7 +637,7 @@ function bind() {
     drag.y = e.clientY;
     if (drag.dist < 5) return;
     heading -= (dx * 2.7) / Math.max(620, innerWidth);
-    pitch = clamp(pitch - (dy * 1.76) / Math.max(innerHeight, 470), -1.25, 1.32);
+    pitch = clamp(pitch - (dy * 1.76) / Math.max(innerHeight, 470), -1.25, 1.54);
   };
   $("world").onpointerup = (e) => {
     if (drag && e.pointerId === drag.id) {
@@ -668,6 +717,7 @@ function bind() {
 function render() {
   if (staticDirty) bake();
   breeze(clock);
+  viewLighting(clock);
   renderer.clear();
   renderer.render(scene, eye);
   renderer.clearDepth();
@@ -682,7 +732,7 @@ function tick(dt) {
     freeze -= dt;
     return;
   }
-  acc += dt * (finished && finishTime > 1.3 ? 0.67 : 1);
+  acc += dt * (finished && stage[4]!==5 && finishTime > 1.3 ? 0.67 : 1);
   while (acc >= 1 / 60 && !paused) {
     acc -= 1 / 60;
     simulate(1 / 60);
@@ -725,6 +775,7 @@ function assist(direct) {
   for (let b of grid.values()) {
     if (b.p.distanceTo(player) > reach() + 0.37) continue;
     const target = b.box.clampPoint(ray.closestPointToPoint(b.p, V()), V());
+    if(throughHole(b,target))continue;
     const offset = ray.distanceToPoint(target);
     const dist = player.distanceTo(target);
     if (dist <= reach() && offset < min && ray.direction.dot(target.clone().sub(player)) > 0.22) {
@@ -734,3 +785,4 @@ function assist(direct) {
   }
   return best;
 }
+

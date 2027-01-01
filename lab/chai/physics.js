@@ -5,6 +5,9 @@ const sites = [
   ["值班楼", 6, 2, 1.3, 2, 185],
   ["老砖厂", 9, 2, 1.5, 3, 240],
   ["调度中心", 7, 3, 1.7, 4, 320],
+  ["自由女神像", 8, 2, 1.94, 5, 460],
+  ["东岸客运站", 8, 2, 2.08, 6, 580],
+  ["海岬酒店", 8, 3, 2.25, 7, 780],
 ];
 let world,
   bricks = [],
@@ -62,6 +65,8 @@ function geo(x, y, z, kind) {
         (face === 1 && x > 0) ||
         (face === 0 && x < 11);
     let shade = inside ? 0.26 : 1;
+    // Ground contact darkening fades over the first two courses.
+    if (y < 2) shade *= .58 + .21 * (y + (g.attributes.position.getY(i) > 0 ? 1 : 0));
     cols.push(shade, shade, shade);
   }
   g.setAttribute("color", new T.Float32BufferAttribute(cols, 3));
@@ -82,7 +87,7 @@ function geo(x, y, z, kind) {
   return g;
 }
 function fixed(x, y, z, kind) {
-  const p = toP(x, y, z),
+  const p = toP(x,y,z), w=B, h=H,
     mat = kind === "window" ? glass : kind === "roof" ? roofMat : wall;
   const mesh = model(scene, geo(x, y, z, kind), mat, ...p.toArray());
   if (kind === "roof") {
@@ -96,7 +101,7 @@ function fixed(x, y, z, kind) {
     else mesh.scale.x = 0.66;
   }
   const col = world.createCollider(
-    R.ColliderDesc.cuboid(B / 2, H / 2, B / 2)
+    R.ColliderDesc.cuboid(w / 2, h / 2, w / 2)
       .setTranslation(p.x, p.y, p.z)
       .setFriction(0.68),
   );
@@ -109,7 +114,7 @@ function fixed(x, y, z, kind) {
     col,
     kind,
     hp: (kind === "window" ? 0.22 : kind === "roof" ? 1.3 : 1) * stage[3],
-    box: new T.Box3().setFromCenterAndSize(p, V(B, H, B)),
+    box: new T.Box3().setFromCenterAndSize(p, V(w, h, w)),
   };
   dress(block);
   grid.set(key(x, y, z), block);
@@ -129,24 +134,29 @@ function generate(n) {
   world.timestep = 1 / 60;
   world.numSolverIterations = 4;
   world.createCollider(
-    R.ColliderDesc.cuboid(18, 0.3, 18).setTranslation(0, -0.3, 0).setFriction(0.78),
+    R.ColliderDesc.cuboid(130, 0.3, 130).setTranslation(0, -0.3, 0).setFriction(0.78),
   );
   stageNo = n;
   stage = sites[n % sites.length];
-  shiftConditions(stage[4]);
-  damageScale = 1 + Math.floor(n / 5) * 0.11;
+  setSiteScale(stage[4]===5);
+  shiftConditions(stage[4]>=5 ? 4 : stage[4]);
+  harbourMode(stage[4]>=6);
+  selectLighting(stage[4]>=6);
+  damageScale = 1 + Math.floor(n / sites.length) * 0.11;
   removed.clear();
   grid = new Map();
   bricks = [];
   loose = [];
   particles = [];
   smoke = [];
-  wall = matte(0xffffff, facade(stage[4]));
+  wall = stage[4]>=5 ? matte(0xe4cfae, concrete.clone()) : matte(0xffffff, facade(stage[4]));
   wall.vertexColors = true;
   wall.bumpMap = wall.map;
   wall.bumpScale = 0.022;
   const depth = stage[1];
-  for (let floor = 0; floor < stage[2]; floor++) {
+  if (stage[4]===5) buildMonument();
+  else if(stage[4]>=6) {buildHarbour(stage[4]===7);fitOut(stage[4]===7);}
+  else for (let floor = 0; floor < stage[2]; floor++) {
     const inset = floor === 0 ? 0 : stage[4] === 3 ? 3 : floor === 2 ? 2 : 0;
     for (let z = 0; z < depth; z++)
       for (let x = inset; x < 12; x++) {
@@ -233,6 +243,7 @@ function unlink(b, pay = true) {
   b.dead = true;
   remaining--;
   scene.remove(b.mesh);
+  if(b.cells)for(const c of b.cells)if(c.collider)world.removeCollider(c.collider,true);
   world.removeCollider(b.col, true);
   if (pay) earn(b);
 }
@@ -291,8 +302,16 @@ function destroy(b, dir, force) {
   unlink(b);
   const window = b.kind === "window";
   dust(b.p, window ? 1 : 3);
-  chips(b.p, window ? 25 : 10, dir, window ? glass : null);
-  if (window) return;
+  chips(b.p, window ? 25 : 10, dir, window ? glass : b.size ? cement : b.kind === "copper" ? patina : null);
+  if (window) {
+    if(b.size)for(let i=0;i<12 && particles.length<155;i++){
+      const p=b.p.clone().add(V((random()-.5)*b.size.x,(random()-.5)*b.size.y,(random()-.5)*b.size.z));
+      const shard=model(scene,chip,glazing,...p.toArray(),.038+random()*.08,.14,.009);
+      shard.rotation.y=random()*pi;
+      particles.push({mesh:shard,v:rndVec(2.6).addScaledVector(dir,1.9),age:0,life:1.6});
+    }
+    return;
+  }
   for (let i = 0; i < 4; i++) {
     let w = B * (0.34 + random() * 0.13),
       h = H * 0.43,
@@ -301,7 +320,7 @@ function destroy(b, dir, force) {
       .clone()
       .add(V(((i % 2) - 0.5) * w, (Math.floor(i / 2) - 0.5) * h, 0))
       .addScaledVector(dir, (i % 2 ? 1 : -1) * 0.12);
-    const o = model(scene, pick(rocks), pick([rubbleMat, cement, roofMat]), 0, 0, 0, w, h, d);
+    const o = model(scene, pick(rocks), b.kind === "copper" ? patina : b.size ? pick([cement,roofMat]) : pick([rubbleMat, cement, roofMat]), 0, 0, 0, w, h, d);
     rigid(
       o,
       p,
@@ -322,19 +341,31 @@ function strike(hit) {
   let count = 0;
   for (const b of grid.values()) {
     let dist = b.p.distanceTo(center);
+    if (b.kind === "copper" || b.size) {
+      // Allow impacts to travel across neighbouring folds.
+      dist = b.box.distanceToPoint(hit.point) + (b === hit.b ? 0 : .54);
+    }
     if (dist > radius) continue;
-    b.hp -= (power * (b === hit.b ? 1.32 : 1.91 * (1 - dist / radius))) / damageScale;
+    const impact = (power * (b === hit.b ? 1.32 : 1.91 * (1 - dist / radius))) / damageScale;
+    if(b.size && b.kind==="wall"){
+      if(impact<.25 || (b!==hit.b && b.box.distanceToPoint(hit.point)>.43))continue;
+      chipWall(b,hit.point,impact*(b===hit.b?1:.42));
+      b.hp=Math.max(.001,b.hp-impact);
+      if(b.cells.filter(c=>c.piece.parent===b.mesh).length<=(b.legacy?7:24)){
+        destroy(b,dir,4.2);count++;
+      }
+      continue;
+    }
+    b.hp -= impact;
     if (b.hp <= 0) {
       destroy(b, dir, 5.5);
       count++;
     } else if (!b.mesh.children.some((child) => child.material === crackMat)) {
-      const layer = new T.Mesh(crackBox, crackMat);
-      layer.rotation.z = random() > 0.5 ? pi : 0;
-      b.mesh.add(layer);
+      addCracks(b);
     }
   }
-  chips(hit.point, 18, dir.clone().negate(), null);
-  dust(hit.point, 4);
+  chips(hit.point, 18, dir.clone().negate(), hit.b.kind==="copper" ? patina : hit.b.size ? (hit.b.kind==="window"?glazing:roofMat) : null);
+  dust(hit.point, hit.b.kind==="window" ? 1 : 7);
   fracture();
   staticDirty = true;
   checkIn = 0.08;
@@ -344,7 +375,8 @@ function strike(hit) {
 // Support travels up intact masonry and across short spans. Floating clusters fall together.
 function supports(all = false) {
   const held = new Set();
-  if (!all) {
+  if (!all && stage[4]>=6) harbourSupports(held);
+  else if (!all) {
     for (let y = 0; y < stage[2] * 8; y++) {
       const row = [];
       for (const b of grid.values())
@@ -352,7 +384,7 @@ function supports(all = false) {
           row.push(b);
           if (!y || held.has(key(b.x, y - 1, b.z))) held.add(key(b.x, y, b.z));
         }
-      let reach = y % 8 === 7 ? 5 : y % 8 === 5 ? 2 : 0;
+      let reach = stage[4]===5 ? 0 : y % 8 === 7 ? 5 : y % 8 === 5 ? 2 : 0;
       for (let i = 0; i < reach; i++) {
         const near = [];
         for (let b of row) {
@@ -370,7 +402,7 @@ function supports(all = false) {
     if (b.dead) continue;
     let batch = [b],
       k = key(b.x, b.y, b.z),
-      max = b.kind === "roof" ? 3 : Math.min(3, 7 - (b.y % 8));
+      max = b.size ? 1 : b.kind === "roof" ? 3 : Math.min(3, 7 - (b.y % 8));
     let a = b.kind === "roof" ? (b.z === stage[1] - 1 ? -32 : 32) : 512;
     for (let i = 1; i < max; i++) {
       let o = grid.get(k + a * i);
@@ -385,12 +417,14 @@ function supports(all = false) {
       g.add(o.mesh);
     }
     let s = V(B, a === 512 ? H * batch.length : H, a === 512 ? B : B * batch.length);
-    const sign = b.z === 0 ? 1 : b.z === stage[1] - 1 ? -1 : random() - 0.5;
+    if(b.size)s=b.size;
+    if (b.kind === "copper") s = b.box.clone().union(batch.at(-1).box).getSize(V());
+    const sign = b.kind==="copper" ? Math.sign(b.p.z-baseZ) : b.z === 0 ? 1 : b.z === stage[1] - 1 ? -1 : random() - 0.5;
     rigid(
       g,
       p,
       s,
-      V((b.x - 5.5) * 0.12 + random() - 0.5, random() * 0.33, sign * (0.57 + random())),
+      V((b.kind==="copper" ? b.p.x*.22 : (b.x - 5.5) * 0.12) + random() - 0.5, random() * 0.33, sign * (0.57 + random())),
       V(sign * (0.34 + random() * 1.5), random() - 0.5, (random() - 0.5) * 1.6),
       true,
     );
@@ -404,8 +438,9 @@ function simulate(dt) {
     supports();
     if (!finished && remaining <= total * 0.22) {
       finished = true;
-      finishTime = 2.8;
+      finishTime = stage[4]===5 ? 5 : 2.8;
       supports(true);
+      if (stage[4]===5) topple();
       resetInput();
     }
   }
@@ -420,7 +455,7 @@ function simulate(dt) {
     if (o.prev < -2.9 && v > o.prev * 0.53) {
       dust(o.mesh.position, 2);
       thud(-o.prev);
-      if (o.heavy && o.prev < -5) {
+      if (o.heavy && o.prev < -5 && stage[4]!==5) {
         chips(o.mesh.position, 9, V(0, 1, 0));
         loose.splice(i, 1);
         discard(o);
@@ -440,17 +475,17 @@ function simulate(dt) {
       o.age += dt;
       p.addScaledVector(o.v, dt);
       if (list === smoke) {
-        o.mesh.scale.setScalar(0.51 + o.age * 1.76);
-        o.mesh.material.opacity = 0.46 * (1 - o.age / o.life) ** 2;
+        o.mesh.scale.setScalar(0.59 + o.age * 2.18);
+        o.mesh.material.opacity = 0.54 * (1 - o.age / o.life) ** 2;
       } else {
         o.v.y -= 12 * dt;
-        if (p.y < 0.048) {
-          p.y = 0.048;
+        if (p.y < (o.floor||.048)) {
+          p.y = o.floor||.048;
           o.v.y = Math.abs(o.v.y) * 0.33;
           o.v.x *= 0.66;
           o.v.z *= 0.66;
         }
-        if (p.y > 0.05) {
+        if (p.y > (o.floor||.05)) {
           o.mesh.rotation.x += dt * 6;
           o.mesh.rotation.z -= dt * 5;
         }
@@ -466,8 +501,9 @@ function simulate(dt) {
 
 // Attach chipped brick and aggregate only to newly exposed faces.
 function fracture() {
+  if(stage[4]>=6)return breakHarbourEdges();
   for (let b of grid.values()) {
-    if (b.kind === "window") continue;
+    if (b.kind === "window" || b.kind === "copper") continue;
     for (let [x, y, z, dx, dy, dz] of [
       [1, 0, 0, B, 0, 0],
       [-1, 0, 0, -B, 0, 0],
@@ -513,11 +549,24 @@ function clearStatic() {
   }
   fixedBatches = [];
 }
+const shadedMaterials=new Map();
+function shaded(mat){
+  if(!shadedMaterials.has(mat)){
+    const copy=mat.clone();
+    copy.vertexColors=true;
+    applyLightMap(copy);
+    shadedMaterials.set(mat,copy);
+  }
+  return shadedMaterials.get(mat);
+}
 function bake() {
+  if(stage[4]>=6)relight();
   staticDirty = false;
   clearStatic();
   const groups = new Map();
-  for (const b of grid.values()) {
+  const intact = [...grid.values()];
+  if (stage[4]===5 && !finished) intact.push({mesh:monument});
+  for (const b of intact) {
     scene.remove(b.mesh);
     b.mesh.updateMatrixWorld(true);
     b.mesh.traverse((o) => {
@@ -532,6 +581,7 @@ function bake() {
       normal = new T.Matrix3();
     let total = 0,
       indexCount = 0;
+    const shadeInterior=stage[4]>=6 && mat.isMeshStandardMaterial && !mat.transparent;
     for (const o of objects) {
       const g = o.geometry;
       total += g.attributes.position.count;
@@ -555,12 +605,22 @@ function bake() {
         v.fromBufferAttribute(a.position, i)
           .applyMatrix4(o.matrixWorld)
           .toArray(pos, (i + k) * 3);
+        if(shadeInterior){
+          const h=(v.y+.02)%storey;
+          const depth=sat((-v.z-.65)/2.4)*sat((v.z+11)/1.8);
+          const occlusion=1-.29*Math.exp(-Math.abs(h)*4)-.16*Math.exp(-Math.abs(storey-deck-h)*4);
+          const light=occlusion*(1-.18*depth);
+          const j=(i+k)*3;
+          colors[j]=light*1.04;colors[j+1]=light;colors[j+2]=light*(1-.09*depth);
+        }
         v.fromBufferAttribute(a.normal, i)
           .applyNormalMatrix(normal)
           .toArray(nor, (i + k) * 3);
       }
       uv.set(a.uv.array, k * 2);
-      if (a.color) colors.set(a.color.array, k * 3);
+      if(a.color && shadeInterior){
+        for(let l=0;l<a.color.array.length;l++)colors[k*3+l]*=a.color.array[l];
+      }else if (a.color) colors.set(a.color.array, k * 3);
       k += length;
     }
     geo.setIndex(new T.BufferAttribute(idx, 1));
@@ -570,9 +630,10 @@ function bake() {
       ["uv", uv, 2],
     ])
       geo.setAttribute(name, new T.BufferAttribute(arr, size));
-    if (mat.vertexColors) geo.setAttribute("color", new T.BufferAttribute(colors, 3));
-    let m = model(scene, geo, mat, 0, 0, 0);
+    if (mat.vertexColors||shadeInterior) geo.setAttribute("color", new T.BufferAttribute(colors, 3));
+    let m = model(scene, geo, shadeInterior?shaded(mat):mat, 0, 0, 0);
     if (mat === crackMat) m.castShadow = false;
+    if(mat===glazing||mat===shadowPool)m.castShadow=false;
     fixedBatches.push(m);
   }
 }

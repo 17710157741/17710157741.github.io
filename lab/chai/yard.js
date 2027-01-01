@@ -46,7 +46,7 @@ function lights(s) {
   return sun;
 }
 const sun = lights(scene);
-lights(handScene);
+const hammerLight=lights(handScene);
 Object.assign(sun.shadow.camera, {
   left: -14,
   right: 14,
@@ -186,67 +186,63 @@ for (let objects of batches.values()) {
 scene.remove(yard);
 yard.clear();
 batches.clear();
-const tool = group(handScene),
-  head = group(tool, 0, 0.46, 0);
-const dark = matte(0x736d65, steelMap, 0.54, 0.32),
-  silver = matte(0xffffff, steelMap, 0.43, 0.27);
-const resin = matte(0xffa01b, concrete, 0.66),
-  leather = matte(0x51483e, concrete),
-  glove = matte(0xd19b5c, concrete);
-const handle = cyl(tool, resin, 0, 0.18, 0, 0.024, 0.91);
-handle.scale.z = 0.018;
-cyl(tool, dark, 0, 0.279, 0, 0.026, 0.148);
-for (let i = 0; i < 28; i++)
-  cyl(tool, i === 25 ? resin : dark, 0, -0.224 + 0.012 * i, 0, 0.031, 0.0116);
-for (let y of [0.196, 0.363, 0.55]) cyl(tool, dark, 0, y, 0, 0.03, 0.017);
-const shape = new T.Shape();
-for (let [i, [x, y]] of [
-  [-6, -4],
-  [-4, -6],
-  [4, -6],
-  [6, -4],
-  [6, 4],
-  [4, 6],
-  [-4, 6],
-  [-6, 4],
-].entries())
-  shape[i ? "lineTo" : "moveTo"](x * 0.011, y * 0.011);
-shape.closePath();
-const forged = new T.ExtrudeGeometry(shape, {
-  depth: 0.304,
-  bevelThickness: 0.009,
-  bevelSize: 0.006,
-  bevelSegments: 2,
-});
-forged.center();
-forged.rotateY(pi / 2);
-const uv = forged.attributes.uv;
-for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3.1, uv.getY(i) * 5.5);
-model(head, forged, dark, 0, 0, 0);
-for (let s of [-1, 1]) {
-  model(head, forged, silver, s * 0.152, 0, 0, 0.19, 0.968, 0.968);
-  model(head, forged, dark, s * 0.105, 0, 0, 0.042, 1.024, 1.024);
-  model(head, forged, resin, s * 0.082, 0, 0, 0.072, 1.014, 1.014);
+const tool=group(handScene), head=group(tool);
+// The striking faces and haft share a rigid, perpendicular joint.
+const haftMap=tex(canvas(256,1024,(g,w,h)=>{
+  const im=g.createImageData(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=x+6*Math.sin(y*.009+x*.018)+9*noise(x*.023,y*.004);
+    const v=19*Math.sin(u*.39)+12*Math.sin(u*1.3)+23*(random()-.5);
+    const i=4*(y*w+x);
+    im.data.set([179+v,119+v*.85,66+v*.59,255],i);
+  }
+  g.putImageData(im,0,0);
+  for(let i=0;i<750;i++)rect(g,"#4d250e25",random()*w,random()*h,random()*2,random()*72);
+}));
+const oak=matte(0xfff0d9,haftMap,.65);
+oak.bumpMap=haftMap;oak.bumpScale=.0006;
+const forgeMap=tex(canvas(768,320,(g,w,h)=>{
+  rect(g,"#454b50",0,0,w,h);
+  for(let i=0;i<22500;i++)rect(g,pick(["#11161b38","#a4aaad30"]),random()*w,random()*h,random()*4,random()*2);
+  for(let i=0;i<450;i++){
+    const x=random()*w,y=random()*h;
+    stroke(g,"#f1e7d34a",random()*1.7,x,y,x+random()*48,y+random()*10-5);
+  }
+  weather(g,w,h,.32);
+}));
+const forgedSteel=matte(0xffffff,forgeMap,.48,.56),
+  polished=matte(0xe4e8ec,steelMap,.32,.61);
+forgedSteel.bumpMap=forgeMap;forgedSteel.bumpScale=.00043;
+handScene.environment=skyMap.clone();
+handScene.environment.mapping=T.EquirectangularReflectionMapping;
+const haft=model(tool,new T.CylinderGeometry(.032,.039,1.29,32),oak,0,-.685,0);
+haft.scale.z=.81;
+for(const [y,r,h,mat] of [[-.113,.041,.092,forgedSteel],[-.158,.042,.009,polished],[-.078,.047,.021,polished]]){
+  cyl(tool,mat,0,y,0,r,h).scale.z=r*.87;
 }
-const stamp = tex(
-  canvas(256, 128, (g) => {
-    rect(g, "#383532", 0, 0, 256, 128);
-    g.fillStyle = "#cec8b6";
-    g.font = "900 57px Arial";
-    g.fillText("5 KG", 60, 87);
-    weather(g, 256, 128);
-  }),
-);
-const plate = box(head, matte(0xffffff, stamp), 0, 0, 0.073, 0.12, 0.064, 0.003);
-cyl(tool, leather, 0, -0.405, 0, 0.077, 0.494);
-cyl(tool, matte(0xff7624, concrete), 0, -0.415, 0, 0.092, 0.408);
-cyl(tool, silver, 0, -0.298, 0, 0.094, 0.048);
-model(tool, ball, glove, 0.026, -0.058, 0, 0.059, 0.127, 0.072);
-for (let i = 0; i < 4; i++) {
-  let y = 0.026 - 0.042 * i;
-  model(tool, ball, i < 2 ? glove : leather, -0.008, y, 0.028, 0.062, 0.025, 0.042).rotation.z =
-    0.15;
-  model(tool, ball, leather, -0.046, y, 0, 0.025, 0.025, 0.042);
+const bevelProfile=[[.071,.054],[.053,.079],[-.053,.079],[-.071,.054],[-.071,-.054],[-.053,-.079],[.053,-.079],[.071,-.054]];
+function forgeBand(x1,x2,s1,s2,mat){
+  const pos=[],uv=[];
+  for(let j=0;j<8;j++){
+    for(const [end,k] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+      const [z,y]=bevelProfile[(j+k)%8],s=end?s2:s1,x=end?x2:x1;
+      pos.push(x,y*s,z*s);
+      if(x1===x2)uv.push(.5+z*s/.15,.5+y*s/.17);
+      else uv.push(.5+x/.41,.5+(j%4===1?z:y)*s/.19);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();
+  model(head,geo,mat,0,0,0);
 }
-model(tool, ball, glove, 0.023, 0.021, 0.054, 0.03, 0.081, 0.028).rotation.z = -0.66;
-cyl(tool, leather, 0.014, -0.156, 0, 0.075, 0.08);
+const rings=[[-.203,0],[-.203,.916],[-.194,1],[-.167,1],[-.143,.949],[-.092,1.035],[.092,1.035],[.143,.949],[.167,1],[.194,1],[.203,.916],[.203,0]];
+for(let i=1;i<rings.length;i++)forgeBand(rings[i-1][0],rings[i][0],rings[i-1][1],rings[i][1],i<=3||i>=9?polished:forgedSteel);
+const weightInk=tex(canvas(512,192,(g,w,h)=>{
+  g.textAlign="center";g.textBaseline="middle";g.font="900 142px Arial";
+  g.fillStyle="#101416";g.fillText("80KG",256,108);
+  g.fillStyle="#f1deab";g.fillText("80KG",256,103);
+  for(let i=0;i<750;i++)g.clearRect(random()*w,random()*h,random()*5,random()*3);
+}));
+model(head,new T.PlaneGeometry(.178,.068),new T.MeshStandardMaterial({map:weightInk,transparent:true,depthWrite:false}),0,0,.074);

@@ -83,19 +83,127 @@ function cancelAim(){
 }
 addEventListener("resize",cancelAim);
 addEventListener("blur",cancelAim);
+// A fish commits to each leap. Only its decision to take off uses the knife position.
+const fallTime=.19;
+let rival;
+function spawnRival(){
+ const side=Math.random()<.5?-1:1;
+ return {
+  pose:{x:side*1.76,z:Math.random()*1.7-.64,y:0,yaw:1.55+side*.41,roll:0,pitch:0,bend:0},
+  leap:null,wait:.35+Math.random()*.38,rest:0,energy:2+Math.floor(round/3),last:Math.floor(Math.random()*4),
+  alert:0,remaining:limit,misses:0,knife:null,splash:1,landX:0,landZ:0
+ }
+}
+function leapAway(threat,counter=false){
+ const r=rival,p=r.pose;
+ const type=(r.last+1+Math.floor(Math.random()*3))%4;
+ const sign=p.x>.27?-1:p.x<-.27?1:(threat?.x??0)>p.x?-1:1;
+ const targetX=sign*(1.2+Math.random()*.74);
+ const dz=counter?p.z:threat?threat.z-p.z:p.z;
+ const targetZ=(dz>0?-1:1)*(.52+Math.random()*1.4);
+ const heading=Math.atan2(targetZ-p.z,p.x-targetX);
+ const turn=Math.atan2(Math.sin(heading-p.yaw),Math.cos(heading-p.yaw));
+ r.leap={start:{...p},x:targetX,z:targetZ,turn,sign,type,age:0,
+  rebound:!!threat&&!counter&&round>=3&&r.energy>1&&Math.random()<.38+.10*(round-3),
+  duration:(threat?.365:.49)-round*.011+Math.random()*.043};
+ r.last=type;r.alert=0;
+ if(threat){
+  r.energy--;
+  tone(245,690,.15,.058,"triangle")
+ }
+}
+function advanceFish(dt){
+ const r=rival,p=r.pose;
+ r.splash+=dt;
+ if(!r.leap){
+  r.rest=Math.max(0,r.rest-dt);r.wait-=dt;
+  p.bend=.24*Math.sin(motion*8.6);
+  p.roll=.12*Math.sin(motion*6);
+  if(!r.rest){
+   if(r.energy===0)r.energy=2+Math.floor(round/3);
+   if(aimPointer!==null&&aiming()&&!$("aim").hidden){
+    const threat=scene.boardPoint(cursor.x,cursor.y);
+    r.alert=Math.hypot(p.x-threat.x,p.z-threat.z)<1.86?r.alert+dt:0;
+    if(r.alert>.105)leapAway(threat)
+   }else r.alert=0;
+   if(!r.leap&&r.wait<=0)leapAway(null)
+  }
+  return
+ }
+ const l=r.leap,s=l.start;
+ l.age+=dt;
+ const u=clamp(l.age/l.duration),k=1-(1-u)**2.1,arc=4*u*(1-u);
+ p.x=s.x+(l.x-s.x)*k;
+ p.z=s.z+(l.z-s.z)*k+.41*Math.sin(2*Math.PI*u)*arc;
+ p.y=[.79,1.26,.55,.98][l.type]*arc;
+ p.yaw=s.yaw+l.turn*mix(u)+(l.type===2?l.sign*.9*arc:0);
+ p.roll=s.roll*(1-u)+l.sign*(l.type===1?Math.PI*2*mix(u):[1.21,0,.49,2.1][l.type]*Math.sin(2*Math.PI*u));
+ p.pitch=(l.type===3?.67:.28)*Math.sin(Math.PI*2*u);
+ p.bend=s.bend*(1-u)+l.sign*.93*Math.sin(2*Math.PI*u);
+ if(u===1){
+  r.leap=null;r.rest=r.energy===0?1.12:.23-.015*round;
+  r.wait=r.rest+.14+Math.random()*.31;r.splash=0;r.landX=p.x;r.landZ=p.z;
+  p.roll=p.pitch=p.bend=0;
+  if(l.rebound)leapAway({x:p.x,z:p.z},true)
+ }
+}
+function pursue(dt){
+ const r=rival;
+ if(phase==="result"){
+  if(success)chopping(time);
+  if(time>.32)$("aim").hidden=true;
+  if(time>(success?2.16:.93)){
+   if(!life||round===6)finish();else begin()
+  }
+  return
+ }
+ const step=phase==="swing"?Math.max(0,Math.min(dt,fallTime-(time-dt))):dt;
+ motion+=step;r.remaining=Math.max(0,r.remaining-step);
+ advanceFish(step);
+ if(phase==="swing"){
+  if(time<fallTime)return;
+  // Refresh only the raycast meshes. Rendering the hit or miss remains a single frame.
+  drawHunt(true);
+  const contact=scene.pick(3,shot.x,shot.y);
+  Object.assign(shot,contact);
+  if(shot.hit){resolveShot();return}
+  r.knife=shot.point;r.misses++;phase="recover";time=0;smack();$("aim").className="no";
+  call(shot.dodged?["侧身甩尾","翻滚脱身","急转折返","腾空摆尾"][r.last]:"切空了！");
+  return
+ }
+ if(r.remaining<=0){shot=null;resolveShot();return}
+ if(phase==="recover"&&time>=.245){
+  shot=null;phase="live";time=0;cancelAim()
+ }
+ if(aiming()){
+  const tired=!r.leap&&!r.energy;
+  const word=tired?"好机会！":r.leap?"预判落点":moves[3];
+  if($("call").textContent!==word)call(word,tired)
+ }
+}
 function hunt(extra=false){
  cancelAim();shot=null;phase=extra?"bonus":"live";time=0;
  if(!extra)motion=Math.random()*32;
  speed=.68+.096*(round-1);
  limit=extra?2:6-.4*(round-1);
+ if(kind===3){limit=7-.32*(round-1);rival=spawnRival()}else rival=null;
  call(extra?"追击！":moves[kind]);
  $("instruct").innerHTML=extra?"再拍一次　+180 分<small>这次拍空不扣心</small>":(kind?"点哪儿，打哪儿":"点尾巴或它的影子")+"<small>按住拖动瞄准，松手出击</small>";
+ if(rival)$("instruct").innerHTML="趁鱼落地，点按下刀<small>长按拖动能诱它起跳，切空可继续追</small>";
  draw()
 }
 function fire(x,y){
  if(!aiming())return;
  wake();cancelAim();showAim(x,y);
- shot=scene.pick(kind,x,y);shot.reaction=time;shot.extra=phase==="bonus";
+ if(rival){
+  const point=scene.boardPoint(x,y),p=rival.pose;
+  // A near strike provokes a dodge only when the fish has recovered its footing.
+  const dodged=!rival.leap&&!rival.rest&&Math.hypot(p.x-point.x,p.z-point.z)<2.19;
+  if(dodged)leapAway(point);
+  shot={x,y,point,dodged,reaction:limit-rival.remaining,extra:false}
+ }else{
+  shot=scene.pick(kind,x,y);shot.reaction=time;shot.extra=phase==="bonus"
+ }
  phase="swing";time=0;
  tone(490,90,.13,.06,"triangle")
 }
@@ -126,34 +234,36 @@ function resolveShot(){
  hud()
 }
 function tickHunt(dt){
+ if(rival){pursue(dt);return}
  if(aiming()){
   if(time>=limit){resolveShot();return}
   motion+=dt*speed
  }else if(phase==="swing"){
   if(time>=.135)resolveShot()
  }else if(phase==="result"){
-  const cutting=kind===3&&success;
-  if(cutting)chopping(time);
-  else if(!success||time>.38)motion+=dt*speed;
+  if(!success||time>.38)motion+=dt*speed;
   if(time>.39)$("aim").hidden=true;
-  if(time>(cutting?2.16:.93)){
+  if(time>.93){
    if(bonus){bonus=false;hunt(true)}
    else if(!life||round===6)finish();
    else begin()
   }
  }
 }
-function drawHunt(){
- const result=phase==="result",fx=result&&shot?time:-1;
- const drop=phase==="swing"?time/.135:fx>=0?1-clamp((time-.22)/.48):0;
+function drawHunt(probe=false){
+ const result=phase==="result",recover=phase==="recover";
+ const fx=(result||recover)&&shot?time:-1;
+ const drop=phase==="swing"?time/(rival?fallTime:.135):recover?1-clamp(time/.245):fx>=0?1-clamp((time-.22)/.48):0;
  const hop=fx>=0&&!success?Math.sin(Math.PI*clamp(time/.65)):0;
  const pull=result&&success&&!kind?mix(clamp(time/.18))*(1-mix(clamp((time-.38)/.52))):0;
- $("timer").hidden=!aiming();
- if(aiming()){
-  $("timer").classList.toggle("urgent",limit-time<1.3);
-  $("timer").firstElementChild.style.transform="scaleX("+clamp(1-time/limit)+")"
+ $("timer").hidden=rival?result:!aiming();
+ if(!$("timer").hidden){
+  const left=rival?rival.remaining:limit-time;
+  $("timer").classList.toggle("urgent",left<1.3);
+  $("timer").firstElementChild.style.transform="scaleX("+clamp(left/limit)+")"
  }
- scene(kind,motion,pull,drop,false,fx,false,true,false,trick,0,result&&success&&kind!==0,{motion,hop,shot})
+ if(rival&&aiming()&&!$("aim").hidden)rival.knife=scene.boardPoint(cursor.x,cursor.y);
+ scene(kind,motion,pull,drop,false,fx,false,true,false,trick,0,result&&success&&kind!==0,{motion,hop,shot,rival,probe})
 }
 const cost=25;
 let stamina,cool,early,chain,style,from,to,endingBeat,perfectDodge;
@@ -243,7 +353,7 @@ function chopping(age){
 function pause(){
  if(state!=="play")return;
  cancelAim();gesture=null;view("pause");$("tag").textContent=stages[level];$("title").textContent="歇一会儿";
- $("result").innerHTML=attack?"直接点目标，或按住拖到想打的位置再松手。<br>键盘用方向键瞄准，空格出手。":"攻击落下时点屏幕即可闪避。<br>每次消耗 25 体力，停手后自动恢复。<br>被击中后本局结束。";
+ $("result").innerHTML=attack&&kind===3?"刀落下时碰到鱼才算命中。<br>诱它起跳，再切落点。切空可追，超时扣心。":attack?"直接点目标，或按住拖到想打的位置再松手。<br>键盘用方向键瞄准，空格出手。":"攻击落下时点屏幕即可闪避。<br>每次消耗 25 体力，停手后自动恢复。<br>被击中后本局结束。";
  $("again").textContent="继续游戏";$("retry").hidden=false
 }
 function finish(){

@@ -44,6 +44,8 @@ function soundIcon(){
 }
 $("sound").onclick=()=>{data.sound=!data.sound;save();wake();soundIcon();tone(690,1000,.13)};
 function mode(){
+ $("home").classList.toggle("cat",level===0);
+ $("hud").classList.toggle("cat",level===0);
  $("name").textContent=stages[level];
  $("record").textContent="第 "+([3,0,1,2].indexOf(level)+1)+" / 4 关　"+(data[level+"-0"]?.won||0)+" 次闪避　"+(data[level+"-1"]?.stars?"★".repeat(data[level+"-1"].stars):"☆☆☆");
  $("dodge").innerHTML=roles[level][0]+"<small>无限生存</small>";
@@ -147,13 +149,16 @@ $("hud").onpointerdown=e=>{
  act()
 };
 $("hud").onpointermove=e=>{
- if(gesture?.id!==e.pointerId||time>.23||phase!=="result")return;
+ if(gesture?.id!==e.pointerId||time>.43||phase!=="result")return;
  const x=e.clientX-gesture.x,y=e.clientY-gesture.y;
  if(Math.hypot(x,y)<13)return;
  trick=lastTrick=Math.abs(x)>Math.abs(y)?(x<0?0:1):(y<0?2:3);
  if(!bonus)call(styles[kind][trick],true);gesture=null
 };
-$("hud").onpointerup=$("hud").onpointercancel=()=>gesture=null;
+$("hud").onpointerup=e=>{
+ if(e.pointerId===gesture?.id){$("hud").onpointermove(e);gesture=null}
+};
+$("hud").onpointercancel=()=>gesture=null;
 $("hit").onclick=e=>{if(e.detail===0)act()};
 document.onkeydown=e=>{
  if(e.repeat)return;
@@ -219,7 +224,9 @@ function draw(){
 }
 let last=performance.now();
 function frame(now){
- const dt=Math.max(0,Math.min(.11,(now-last)/1000));last=now;
+ const elapsed=(now-last)/1000;
+ if(state==="play"||state==="home")scene.quality(elapsed);
+ const dt=Math.max(0,Math.min(.11,elapsed));last=now;
  if(state==="play"&&document.querySelector("lab-switcher")?.shadowRoot?.querySelector("dialog[open]"))pause();
  if(state==="home"||state==="play"){
  clock+=dt;if(state==="play")tick(dt);draw()

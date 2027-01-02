@@ -63,3 +63,13 @@ body{background:radial-gradient(ellipse at 50% 30%,#548482,#16343c)}
 #call{font-size:41px}
 #life{color:#ff5639}
 #box button:active{translate:0 2px}
+
+#home.cat #logo{top:44px;transform:rotate(-5deg) skewX(-5deg) scale(.8)}
+#home.cat .select{top:573px}
+html,body{height:100%;width:100%}
+#home,#hud{background:radial-gradient(ellipse at 48% 49%,transparent 42%,#210c0838 103%),linear-gradient(180deg,#0b241f22,transparent 35%,transparent 62%,#21130985 100%)}
+
+#hud.cat #call{top:87px}
+#hud.cat #combo{top:158px}
+#hud.cat #call.hot{font-size:45px}
+#home.cat #logo{top:34px}

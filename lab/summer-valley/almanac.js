@@ -123,7 +123,7 @@ const almanac=(()=>{
   if(panel.hidden)return false
   if(k==='escape'){toggle(false);return true}
   if(k==='t'){if(!e.repeat)studio.setHour((mode+1)%4);return true}
-  if(['m','c','p','h','r'].includes(k)){toggle(false);return false}
+  if(['m','c','p','h','r','g','l'].includes(k)){toggle(false);return false}
   return true
  }
  fill($('seasonSteps'),seasons.map((s,i)=>'<img src="season-'+i+'.webp" alt=""><b>'+s+'</b>'),[0,1,2,3],i=>transitionTo(i))

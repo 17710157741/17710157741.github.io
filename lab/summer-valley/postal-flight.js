@@ -53,7 +53,7 @@ const mailFlight=(()=>{
  let tint
  function stepMotes(dt){
   const skin=airPost.trail
-  if(skin&&phase==='play'&&!studio.active&&!isBusy()){
+  if(skin>0&&skin<=3&&phase==='play'&&!studio.active&&!isBusy()){
    trailClock+=dt
    if(trailClock>=.034){
     trailClock%=.034
@@ -192,7 +192,7 @@ const mailFlight=(()=>{
    airPost.delivered(index,precision)
   }
   if(!dispatch.hidden)showCourse()
-  hud.textContent=stage==='fly'?(guide===leg?(innerWidth<600?'拖动接管':'拖动接管 · Shift 加速'):'靠近投递点'):'夏山空邮'
+  hud.textContent=stage==='fly'?(guide===leg?(innerWidth<600?'拖动接管':'拖动接管 · Shift 加速'):'靠近投递点'):'画境空邮'
   return true
  }
  function render(dt){

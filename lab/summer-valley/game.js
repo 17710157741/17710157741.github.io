@@ -318,7 +318,9 @@ async function begin(){
  if(document.readyState==='loading')await new Promise(resolve=>window.addEventListener('DOMContentLoaded',resolve,{once:true}))
  await art.decode();paint.value.image=await createImageBitmap(art,{imageOrientation:"flipY"});paint.value.needsUpdate=true
  studio.init()
+ thrust.init()
  landmarks=[buildBalloons(),buildRail(),buildBeacon(),buildLavender(),buildCableway(),buildObservatory(),buildFireflies(),buildButterflies(),buildSwans(),buildDeer(),buildHarvest(),buildBreeze()]
+ landmarks.push(buildWildlife())
  lightRig.install()
  mailFlight.init()
  phase='intro';time=0;last=performance.now()
@@ -331,6 +333,10 @@ if(start.dataset.pending)begin()
 let y=2,yaw=0,pitch=0,roll=0,unlocked=false,stick=[0,0],age=0
 const prevPos=new T.Vector3(),v=new T.Vector3()
 onkeydown=e=>{
+ if(hangar.opened){
+  if(e.key.toLowerCase()==='g'&&!e.repeat)hangar.close()
+  return
+ }
  if(almanac.key(e))return
  if(studio.key(e))return
  if(e.key.toLowerCase()==='p'&&!e.repeat&&!drawer.open){
@@ -345,6 +351,8 @@ onkeydown=e=>{
  }
  if(e.key.toLowerCase()==='m'&&!e.repeat){drawer.open?closeDrawer():openBook();return}
  if(drawer.open)return
+ if(e.key.toLowerCase()==='g'&&!e.repeat){find('wardrobe').click();return}
+ if(e.key==='Shift'&&!e.repeat)thrust.start()
  if(e.key.toLowerCase()==='f'&&!e.repeat)mailFlight.drop()
  if(e.key==='Escape'&&mailFlight.index>=0){mailFlight.end();return}
  if(e.key==='Escape')clearGuide()
@@ -354,18 +362,24 @@ onkeydown=e=>{
  if(e.key==='Enter'||e.key===' ')begin()
  if(e.key.toLowerCase()==='r'&&phase==='play')fly()
 }
-onkeyup=e=>keys[e.key.toLowerCase()]=false
+onkeyup=e=>{
+ if(e.key==='Shift'&&keys.shift)thrust.finish()
+ keys[e.key.toLowerCase()]=false
+}
 function release(){down=null;stick=[0,0]}
-onblur=()=>{keys={};release()}
+onblur=()=>{keys={};release();thrust.cancel()}
 onpointerdown=e=>{if(!studio.active&&phase==='play'&&e.target===renderer.domElement)down=[e.clientX,e.clientY,e.pointerId]}
 onpointermove=e=>{if(down&&e.pointerId===down[2])stick=[clamp((e.clientX-down[0])/73,1),clamp((down[1]-e.clientY)/73,1)]}
 onpointerup=onpointercancel=e=>{if(down&&e.pointerId===down[2])release()}
-let boosting=false,bankView=0
-boost.onpointerdown=e=>{boosting=true;boost.setPointerCapture(e.pointerId)}
-boost.onlostpointercapture=()=>boosting=false
+let bankView=0
+find('wardrobe').onclick=()=>{
+ if(phase!=='play'||mailFlight.busy||studio.active||['align','aim'].includes(mailFlight.stage))return
+ thrust.cancel();hangar.open()
+}
 home.onclick=()=>fly()
 viewMode.onclick=()=>controls.classList.toggle('clean')
 function fly(){
+ thrust.cancel()
  mailFlight.end(true)
  find('lightBar').hidden=false
  find('postOffice').hidden=false
@@ -378,6 +392,7 @@ function steer(dt){
  const turn=clamp(key('arrowright','d')-key('arrowleft','a')+stick[0],1)
  const lift=clamp(key('arrowup','w')-key('arrowdown','s')+stick[1],1)
  prevPos.set(x,y,-z)
+ thrust.update(dt)
  if(mailFlight.motion(dt,turn||lift))return
  if(guide&&(turn||lift))clearGuide()
  if(guide)guidedMotion(dt)
@@ -387,7 +402,7 @@ function steer(dt){
  pitch+=(lift*1.04-pitch)*smooth
  yaw+=roll*dt*1.85
  const cruise=ease((Math.hypot(x,z)-82)/175)
- const speed=(keys.shift||boosting?62:keys[' ']?2.5:8+24*cruise)*(.2+.8*ease(time/1.7))
+ const speed=thrust.flight(cruise)
  x+=sin(yaw)*cos(pitch)*dt*speed
  z+=cos(yaw)*cos(pitch)*dt*speed
  y+=sin(pitch)*dt*speed
@@ -440,24 +455,24 @@ function goals(dt){
  if(mailFlight.update(dt))return
  if(guide){hud.textContent='拖动或按方向键接管';return}
  if(Math.hypot(x,z)>125){
- const area= Math.hypot(x,z)>1570?'返航边界':Math.hypot(x+237,z+320)<139?'薰衣草庄园':Math.hypot(x-582,z+312)<157?'星岭天文台':Math.hypot(x+290,(z-470)*.46)<136?'雪岭缆车线':z>1000?'山后湖区':z>610?'雪山之巅':z>250?'雪山南坡':'夏山林海'
+ const area= Math.hypot(x,z)>1570?'返航边界':Math.hypot(x+237,z+320)<139?'薰衣草庄园':Math.hypot(x-582,z+312)<157?'星岭天文台':Math.hypot(x+290,(z-470)*.46)<136?'雪岭缆车线':z>1000?'山后湖区':z>610?'雪山之巅':z>250?'雪山南坡':'画境林海'
  hud.textContent=area+'　'+Math.round(y)+' m'
  return
  }
  if(!unlocked){hud.textContent=abs(x)>3||z>20?'回桥头再过桥解锁花环':'沿木桥飞向对岸';return}
- if(!next){hud.textContent='✿ 9 / 9　夏山漫游';return}
+ if(!next){hud.textContent='✿ 9 / 9　画境漫游';return}
  const d=next.position,angle=Math.atan2(d.x-x,-d.z-z)-yaw
  const rel=Math.atan2(sin(angle),cos(angle))
  const dir=abs(rel)<.13?'↑':rel<0?'←':'→'
  hud.textContent='✿ '+score+'/9　'+dir+' '+Math.round(current.distanceTo(d))+' m'+(abs(d.y-y)>2?(d.y>y?' 升高':' 降低'):'')
 }
-document.addEventListener('visibilitychange',()=>{last=performance.now();keys={};release();boosting=false})
+document.addEventListener('visibilitychange',()=>{last=performance.now();keys={};release();thrust.cancel()})
 function frame(now){
- if(studio.paused||drawer.open||airPost.opened||document.hidden){last=now;requestAnimationFrame(frame);return}
+ if(studio.paused||drawer.open||airPost.opened||hangar.opened||document.hidden){last=now;thrust.cancel();requestAnimationFrame(frame);return}
  const real=max(0,(now-last)/1000)
  const dt=min(phase==='intro'?.36:.18,real);last=now;time+=dt
  if(phase==='intro'&&time>=8){
-  renderer.domElement.style.clipPath='none';blend.value=1;start.hidden=true;fly()
+  renderer.domElement.style.clipPath='none';blend.value=1;start.hidden=true;find('signature').hidden=true;fly()
  }
  lightRig.tick(dt,real)
  elapsed+=dt
@@ -465,6 +480,11 @@ function frame(now){
  const spread=intro?ease((time-.38)/4.7):1
  opening.visible=intro&&time<4.64
  if(intro){
+ const mark=find('signature')
+ const show=ease((time-4.45)/1.13),fade=ease((time-6.64)/1.03)
+ mark.hidden=show===0||fade===1
+ mark.style.opacity=show*(1-fade)
+ mark.style.transform='translate(-50%,'+(9-9*show-6*fade)+'px)'
  const w=min(innerWidth,innerHeight*.7962),h=w/.7962
  const dx=(innerWidth-w)*.5*(1-spread),dy=(innerHeight-h)*.5*(1-spread)
  renderer.domElement.style.clipPath='inset('+dy+'px '+dx+'px)'
@@ -476,7 +496,12 @@ function frame(now){
  }else{
  const count=max(1,Math.ceil(dt/.04))
  for(let i=0;i<count&&!studio.active&&!almanac.open;i++){steer(dt/count);goals(dt/count)}
- tip.hidden=time>5||!!guide||mailFlight.index>=0
+ tip.hidden=time>10.5||!!guide||mailFlight.index>=0
+ if(!tip.hidden){
+  const touch=matchMedia('(pointer:coarse)').matches
+  const hint=time<4?'方向键或拖动控制飞行':time<7?(touch?'轻点加速键冲刺 · 按住持续加速':'轻按 Shift 冲刺 · 按住持续加速'):(touch?'点纸飞机换装 · 点相机拍照':'G 更换外观　·　C 取景拍照')
+  if(tip.textContent!==hint)tip.textContent=hint
+ }
  }
  if(intro)goals(dt)
  const focal=.73*min(1,camera.aspect/.7962)*(1-spread)+(.76+.17*sin(u*Math.PI))*spread+.088*sin(spread*Math.PI)
@@ -484,7 +509,8 @@ function frame(now){
   opening.material.uniforms.extent.value.set(camera.aspect/art.naturalWidth*art.naturalHeight/focal*.73,.73/focal)
   opening.material.uniforms.progress.value=-.26+time*.34
  }
- camera.fov=2*Math.atan(.5/focal)*180/Math.PI;camera.updateProjectionMatrix()
+ thrust.show()
+ camera.fov=2*Math.atan(.5/focal)*180/Math.PI+thrust.zoom*8;camera.updateProjectionMatrix()
  const valleyBelow=y-terrain(x+sin(yaw)*88,z+cos(yaw)*88)
  const tilt=.07*ease((y-140)/140)+.48*ease((valleyBelow-18)/216)-.53*ease((-valleyBelow-4)/63)
  bankView+=(tilt-bankView)*(1-Math.exp(-dt*3.1))
@@ -499,7 +525,7 @@ function frame(now){
  mailFlight.render(dt)
  studio.position(dt)
  confetti.step(dt)
- vapour(plane,!intro&&(boosting||keys.shift||abs(roll)>.44&&y>9),dt)
+ vapour(plane,!intro&&(boostPower>.15||abs(roll)>.44&&y>9),dt)
  dust.visible=!intro&&!studio.active&&seasonWeights.value.y>.36;dust.position.x=sin(now*.0006)
  for(const m of chunks)m.visible=camera.position.distanceTo(m.boundingSphere.center)<m.boundingSphere.radius+540
  millStep(elapsed)

@@ -1,0 +1,63 @@
+#foldingDesk{padding:0;border:0;border-radius:10px;width:min(732px,94vw);max-width:96vw;max-height:94dvh;color:#15454a;box-shadow:0 12px 58px #14272099;overscroll-behavior:contain;scrollbar-width:thin}
+#foldingDesk,#foldingDesk *{touch-action:pan-y}
+#foldingDesk::backdrop{background:#0b293cad;backdrop-filter:blur(8px)}
+#paperDesk{padding:clamp(14px,2.4vw,25px);background:linear-gradient(140deg,#fffdf4,#f6ebd2);display:grid;gap:14px}
+#paperDesk :is(header,nav,footer){display:flex;align-items:center;gap:9px}
+#paperDesk header{justify-content:space-between}
+#paperDesk header small{font:bold 10px Georgia;letter-spacing:2px;color:#a8482d}
+#foldingHeading{font:600 clamp(21px,3vw,29px)/1.24 SimSun,serif;letter-spacing:3px;margin:4px 0 0}
+#paperDesk button{background:none;color:inherit;position:relative;text-shadow:none;border:1px solid #264a4952;justify-content:center;backdrop-filter:none;padding:8px 14px;cursor:pointer;font-size:13px;white-space:nowrap;letter-spacing:.5px}
+#paperDesk button:hover{background:#fce5b2}
+#paperDesk #leaveDesk{padding:10px}
+#paperView{margin:0;position:relative;display:flex;isolation:isolate;border-radius:6px;overflow:hidden;height:clamp(103px,22vh,173px);align-items:center;padding:0 5%;background:#346e85;justify-content:space-between}
+#paperView:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,#123b46eb,#235b7945),url('view-ridge.webp') center 37% / cover}
+#foldName{color:white;display:grid;gap:6px;white-space:nowrap;letter-spacing:2px}
+#foldName b{font:600 clamp(19px,2.6vw,27px) SimSun,serif}
+#foldName small{font-size:13px;color:#ffe4a3}
+#paperDesk canvas{display:block;position:relative;height:100%;width:auto;filter:drop-shadow(0 3px 3px #16282666)}
+#foldPreview{position:relative;display:flex;align-items:center;justify-content:flex-end;width:71%;height:100%}
+#paperDesk #foldPreview canvas{height:82%;transform:rotate(70deg) skewY(-21deg) scaleX(.79);filter:drop-shadow(4px 7px 3px #052d4359);margin-right:8%}
+#foldPreview svg{position:absolute;right:26%;top:20%;height:82%;width:73%;color:#fffde7;transform:rotate(-7deg);mask-image:linear-gradient(90deg,transparent 4%,black 58%)}
+#foldPreview .thread{animation:threadFlow 2s linear infinite}
+@keyframes threadFlow{to{stroke-dashoffset:106}}
+#paperDesk nav button[aria-pressed=true],#paperDesk #foldFly{background:#165356;color:#fff9e7}
+#foldCount{font-size:12px;margin-left:auto}
+#foldChoices{display:grid;grid-template-columns:repeat(6,1fr);gap:9px}
+#paperDesk #foldChoices button{flex-direction:column;gap:6px;background:#fffdf5;border-radius:6px;padding:4px 4px 7px;border:1px solid #99826140;min-width:0}
+#foldChoices div{width:100%;height:clamp(43px,8vh,64px);background:linear-gradient(155deg,#b2d8d1,#568a90);border-radius:3px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#foldChoices div svg{width:82%;height:100%;color:#fffddf}
+#paperDesk #foldChoices canvas{height:78%;transform:rotate(25deg) skewY(-8deg)}
+#paperDesk #foldChoices button[aria-pressed=true]{border-color:#a84e33;background:#fbe2b8;color:#8f3818;box-shadow:0 0 0 1px #b64d28}
+#paperDesk #foldChoices button:hover{border-color:#b64d28}
+#foldChoices button>svg{position:absolute;right:6px;top:6px;color:white;background:#194250;border-radius:5px;width:18px;height:18px;padding:2px}
+#foldChoices .sealed div{filter:saturate(.6);opacity:.69}
+#foldHint{font-size:13px;margin-right:auto}
+#paperDesk #foldMail{border-color:#a35833;color:#9e4c20}
+@media(max-width:600px){
+ #paperDesk{gap:11px}
+ #foldChoices{grid-template-columns:repeat(4,1fr);gap:7px}
+ #foldChoices div{height:clamp(39px,7.7dvh,60px)}
+ #paperView{height:105px}
+ #paperDesk #foldChoices button{gap:4px;font-size:12px}
+ #paperDesk button{padding:7px 10px;font-size:12px}
+ #foldHint{font-size:12px}
+ #foldName small{letter-spacing:1px;font-size:12px}
+ #paperDesk footer{gap:6px}
+ #foldPreview svg{right:33%}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #paperDesk{grid-template-columns:30% auto;gap:9px;padding:12px}
+ #paperDesk header small{display:none}
+ #paperDesk header{grid-column:1/-1}
+ #foldingHeading{font-size:19px}
+ #paperView{grid-column:1;grid-row:2/4;height:auto;flex-direction:column;padding:17px 0 8px}
+ #foldPreview{width:93%;height:120px}
+ #foldPreview svg{right:37%;height:52%;top:32%}
+ #paperDesk #foldPreview canvas{height:70%}
+ #paperDesk #leaveDesk{padding:6px}
+ #foldChoices{grid-template-columns:repeat(6,1fr);gap:5px}
+ #foldChoices div{height:36px}
+ #paperDesk #foldChoices button{font-size:11px;gap:3px;padding:3px;letter-spacing:0}
+ #paperDesk button{padding:5px 10px}
+ #paperDesk footer{grid-column:1/-1}
+}

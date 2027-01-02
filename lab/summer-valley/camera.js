@@ -21,11 +21,13 @@ const studio=(()=>{
   ['dome','星空之眼',2,[504,123,-271],[582,110,-312],56,220]
  ].map(([id,name,mode,point,spot,fov,range])=>({id,name,mode,point,spot,fov,range}))
  const album={},prefix='summer-valley.lens.v1.',tracked={}
- for(const s of scenes)try{
+ const targets=scenes.concat(wildlifeScenes)
+ let wildlife=false
+ for(const s of targets)try{
   const o=JSON.parse(localStorage.getItem(prefix+s.id))
   if(o&&/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(o.url))album[s.id]=o
  }catch{}
- const total=()=>Object.keys(album).length
+ const total=(list=scenes)=>list.filter(s=>album[s.id]).length
  const live=new THREE.Vector3(),location=new THREE.Vector3(),screen=new THREE.Vector3(),origin=new THREE.Vector3()
  const matrix=new THREE.Matrix4(),rotation=new THREE.Quaternion()
  let active=false,az=0,alt=0,drag=null,journey=null,subject=null,lock=null,anim=0,timer=0
@@ -47,7 +49,7 @@ const studio=(()=>{
  $('timeOfDay').onclick=nextHour
  function toWorld(v,p){return v.set(p[0],p[1],-p[2])}
  function releaseInput(){release();drag=null;keys={};boosting=false}
- function count(){$('photoCount').textContent=total()+' / 9'}
+ function count(){$('photoCount').textContent=total(targets)+' / '+targets.length}
  function enter(s=null){
   if(phase!=='play'||mailFlight.busy||drawer.open||airPost.opened)return
   releaseInput()
@@ -71,7 +73,7 @@ const studio=(()=>{
  }
  function closeFilm(){
   panel.close();last=performance.now();releaseInput()
-  $('exposure').removeAttribute('src')
+  gallery.releaseView()
  }
  function leave(){
   if(panel.open)closeFilm()
@@ -83,6 +85,7 @@ const studio=(()=>{
   leave();clearGuide();mailFlight.end()
   controls.classList.remove('clean')
   setHour(s.mode)
+  if(s.season!==undefined)almanac.transitionTo(s.season)
   if(s.id==='wing'&&(almanac.season===3||seasonWeights.value.w>.08))almanac.transitionTo(0)
   if(s.id==='bridge'&&(almanac.season!==1||seasonWeights.value.y<.5))almanac.transitionTo(1)
   journey={id:'photo',point:s.point,name:s.name,subject:s}
@@ -147,7 +150,8 @@ const studio=(()=>{
    }
   }else for(const mesh of group){
    if(!mesh.visible||!mesh.parent.visible)continue
-   live.setFromMatrixPosition(mesh.matrixWorld);live.y+=s.id==='rail'?3:s.id==='deer'?mesh.scale.x:-6
+   live.setFromMatrixPosition(mesh.matrixWorld)
+   live.y+=s.id==='rail'?3:s.id==='deer'?mesh.scale.x:s.id==='lift'?-6:0
    if(visible(s,live))return true
   }
   return false
@@ -158,7 +162,7 @@ const studio=(()=>{
   lock=null
   if(anim<1||!lightRig.ready)text=subject?'寻找 · '+subject.name:'光线变换中'
   else{
-   const candidates=subject?[subject,...scenes.filter(s=>s!==subject)]:scenes
+   const candidates=subject?[subject,...targets.filter(s=>s!==subject)]:targets
    let nearby=null,wrong=null
    for(const s of candidates){
     if(camera.position.distanceTo(toWorld(live,s.spot))>s.range+12)continue
@@ -167,6 +171,7 @@ const studio=(()=>{
     if(!wrong)wrong=s
    }
    if(lock)text='✦　'+lock.name+'　·　按下快门'
+   else if(nearby?.hint)text=nearby.hint
    else if(wrong)text=wrong.name+' · 切换到'+hours[wrong.mode]
    else if(nearby)text=({bridge:seasonWeights.value.y<.5?'流萤在夏夜出现 · 切换至夏季':'寻找 · 桥上流萤',rail:'等待列车入镜',wing:seasonWeights.value.w>.88?'雪天无蝶 · 切换至春季':'等待蝴蝶停落',lift:'等待吊厢经过',swan:'等待天鹅游近'})[nearby.id]||'寻找 · '+nearby.name
    else text=timer<5?'拖动取景 · 滚轮或滑杆变焦':'自由摄影 · 在手记里选择取景地'
@@ -183,17 +188,12 @@ const studio=(()=>{
   try{localStorage.setItem(prefix+s.id,JSON.stringify(entry));return true}catch{return false}
  }
  function print(s,url,note){
-  $('shotList').hidden=true;$('printShot').hidden=false
-  $('filmTitle').textContent=s?s.name:'自由摄影'
+  const title=s?s.name:'自由摄影'
+  gallery.preview(url,title)
+  $('filmTitle').textContent=title
   const season=s?album[s.id]?.season:almanac.name
   $('rollCount').textContent=(season?season+' · ':'')+hours[s?s.mode:lightRig.mode]
-  $('exposure').src=url
   $('photoStory').textContent=note
-  $('saveShot').onclick=()=>{
-   const a=document.createElement('a')
-   a.href=url;a.download='飞入夏山 · '+$('filmTitle').textContent+' · '+Date.now()+'.'+url.slice(11,url.indexOf(';'))
-   a.click()
-  }
   if(!panel.open)panel.showModal()
   panel.scrollTop=0
  }
@@ -202,86 +202,100 @@ const studio=(()=>{
   renderer.render(scene,camera)
   evaluate()
   const url=renderer.domElement.toDataURL('image/png')
-  let note='本张为自由摄影，点击「保存照片」即可下载。'
+  const place=camera.position.y>215?'雪山之巅':camera.position.z< -1000?'山后湖区':camera.position.z< -220?'雪山南坡':camera.position.z>200?'南坡林海':'溪谷村落'
+  let note=place+'　·　'+$('calendar').querySelector('time').textContent
   if(lock){
    const saved=record(lock)
-   note=saved?(total()===scenes.length?'九景已集齐。夏山的三种光线，都留在了你的手记里。':'已收进追光手记　·　'+total()+' / 9'):'本次会话已收录，浏览器存储不足，请下载照片。'
+   wildlife=wildlifeScenes.includes(lock)
+   const list=wildlife?wildlifeScenes:scenes
+   note=saved?(wildlife?'动物图鉴':'追光九景')+'　·　'+total(list)+' / '+list.length+(total(list)===list.length?'　已集齐，可以下载海报。':''):'手记仅在本次游戏中保留，请另存照片。'
    count();chime()
   }
   releaseInput();print(lock,url,note)
+  gallery.storePicture(place)
  }
- function book(){
+ function book(wild=false){
   if(!active)return
   releaseInput()
-  $('filmTitle').textContent='追光手记'
-  $('rollCount').textContent=total()+' / 9'
-  $('shotList').hidden=false;$('printShot').hidden=true
-  $('subjectGrid').innerHTML=scenes.map((s,i)=>{
+  wildlife=wild
+  const list=wild?wildlifeScenes:scenes
+  gallery.section('shotList')
+  $(wild?'wildScenes':'nineScenes').setAttribute('aria-pressed',true)
+  $('filmTitle').textContent=wild?'动物图鉴':'追光手记'
+  $('rollCount').textContent=total(list)+' / '+list.length
+  $('subjectGrid').classList.toggle('fauna',wild)
+  $('subjectGrid').innerHTML=list.map((s,i)=>{
    const shot=album[s.id]
    return '<article class="'+(shot?'collected':'')+'"><button class="negative '+(shot?'':'empty')+'" data-index="'+i+'" aria-label="'+(shot?'查看':'前往')+s.name+'"><img alt="" src="'+(shot?shot.url:'shot-'+s.id+'.webp')+'"><span>'+icons[s.mode]+hours[s.mode]+'</span><i>'+(shot?'✓':'0'+(i+1))+'</i></button><div><strong>'+s.name+'</strong><button class="takeMe" data-index="'+i+'">'+(shot?'重拍':'前往')+'</button></div></article>'
   }).join('')
-  $('savePrint').hidden=total()!==scenes.length
-  $('fieldHelp').textContent=total()===scenes.length?'九景已集齐，可以把自己的作品印成一张海报。':'选择取景地，纸飞机会带你前往。手记保留每处最新一张，拍齐九景可以下载海报。'
+  $('savePrint').textContent=wild?'下载动物海报':'下载九景海报'
+  $('savePrint').hidden=total(list)!==list.length
+  $('fieldHelp').textContent=total(list)===list.length?'已集齐，可以把你的照片印成一张海报。':wild?'选择一种动物，纸飞机会带你飞到推荐季节与时段。等它入镜，拍齐四种动物换一张专属海报。':'选择取景地，纸飞机会带你前往。手记保留每处最新一张，全部原图收在「我的相册」。'
   if(!panel.open)panel.showModal()
   panel.scrollTop=0
  }
- // A contact sheet is composed solely from the player's nine exposures.
+ // Both posters use the player's own exposures.
  $('savePrint').onclick=async()=>{
-  if(total()!==scenes.length)return
+  const wild=wildlife,list=wild?wildlifeScenes:scenes,n=wild?2:3
+  if(total(list)!==list.length)return
   const out=document.createElement('canvas'),p=out.getContext('2d')
-  const pics=await Promise.all(scenes.map(async s=>{
+  const pics=await Promise.all(list.map(async s=>{
    const img=new Image()
    img.src=album[s.id].url
    await img.decode();return img
   }))
-  const tall=pics.filter(im=>im.width<im.height).length>4
+  const tall=pics.filter(im=>im.width<im.height).length>list.length/2
   const w=tall?480:724,h=tall?647:462,margin=90,gap=28
-  out.width=2*margin+3*w+2*gap
-  out.height=3*(h+117)+370
+  out.width=2*margin+n*w+(n-1)*gap
+  out.height=n*(h+117)+370
   const side=out.width-margin,base=out.height-85
   p.fillStyle='#faf4df';p.fillRect(0,0,out.width,out.height)
   const print=(s,x,y,font,color,align='left')=>{
    p.font=font;p.fillStyle=color;p.textAlign=align;p.fillText(s,x,y)
   }
   const teal='#154349',rust='#a74726'
-  print('S U M M E R   V A L L E Y     /     P H O T O   J O U R N A L',margin,89,'600 23px Georgia',rust)
-  print('飞入夏山　·　追光手记',margin,204,'bold 83px SimSun,serif',teal)
+  print('P A I N T E D   R E A L M     /     P H O T O   J O U R N A L',margin,89,'600 23px Georgia',rust)
+  print(wild?'画境　·　动物图鉴':'画境　·　追光手记',margin,204,'bold 83px SimSun,serif',teal)
   p.save();p.translate(side-79,144);p.rotate(-.16)
   for(const r of [74,81]){
    p.strokeStyle=rust;p.lineWidth=3;p.beginPath();p.arc(0,0,r,0,Math.PI*2);p.stroke()
   }
-  print('夏 山',0,-9,'bold 30px SimSun,serif',rust,'center')
-  print('09 / 09',0,33,'bold 29px Georgia',rust,'center')
+  print('画 境',0,-9,'bold 30px SimSun,serif',rust,'center')
+  print(wild?'04 / 04':'09 / 09',0,33,'bold 29px Georgia',rust,'center')
   p.restore()
   pics.forEach((im,i)=>{
-   const a=margin+(i%3)*(w+gap),b=272+Math.floor(i/3)*(h+117)
+   const a=margin+(i%n)*(w+gap),b=272+Math.floor(i/n)*(h+117)
    const scale=Math.max(w/im.width,h/im.height)
    p.drawImage(im,(im.width-w/scale)/2,(im.height-h/scale)/2,w/scale,h/scale,a,b,w,h)
    print('0'+(i+1),a,b+h+54,'bold italic 33px Georgia',rust)
-   print(scenes[i].name,a+60,b+h+55,'bold 33px SimSun,serif',teal)
-   const season=album[scenes[i].id].season
-   print((season?season+' · ':'')+hours[scenes[i].mode],a+w,b+h+52,'25px Microsoft YaHei,sans-serif',teal,'right')
+   print(list[i].name,a+60,b+h+55,'bold 33px SimSun,serif',teal)
+   const season=album[list[i].id].season
+   print((season?season+' · ':'')+hours[list[i].mode],a+w,b+h+52,'25px Microsoft YaHei,sans-serif',teal,'right')
   })
   p.fillStyle='#65827a';p.fillRect(margin,base-26,side-margin,2)
-  print('晴昼　 /　 晚霞　 /　 星夜',margin,base+29,'26px Microsoft YaHei,sans-serif',teal)
+  print(wild?'花径　 /　 松林　 /　 湖湾　 /　 雪岭':'晴昼　 /　 晚霞　 /　 星夜',margin,base+29,'26px Microsoft YaHei,sans-serif',teal)
   print(new Date().toLocaleDateString('sv-SE').replaceAll('-','.'),side,base+29,'bold 28px Georgia',rust,'right')
   const a=document.createElement('a')
-  a.download='飞入夏山 · 我的九景海报.jpg';a.href=out.toDataURL('image/jpeg',.95);a.click()
+  a.download=wild?'画境 · 我的动物图鉴.jpg':'画境 · 我的九景海报.jpg';a.href=out.toDataURL('image/jpeg',.95);a.click()
  }
  $('subjectGrid').onclick=e=>{
   const b=e.target.closest('button')
   if(!b)return
-  const s=scenes[+b.dataset.index],shot=album[s.id]
+  const s=(wildlife?wildlifeScenes:scenes)[+b.dataset.index],shot=album[s.id]
   if(shot&&b.classList.contains('negative'))print(s,shot.url,'摄于 '+shot.date+'　·　追光手记')
   else depart(s)
  }
  function key(e){
   const k=e.key.toLowerCase()
-  if(panel.open)return true
+  if(panel.open){gallery.key(e);return true}
   if(phase!=='play'||drawer.open||airPost.opened||mailFlight.busy)return false
   if(k==='t'){if(!e.repeat)nextHour();return true}
   if(k==='c'&&!['aim','align'].includes(mailFlight.stage)){
    if(!e.repeat)active?leave():enter()
+   return true
+  }
+  if(k==='l'&&!['aim','align'].includes(mailFlight.stage)){
+   if(!e.repeat){if(!active)enter();gallery.open()}
    return true
   }
   if(!active)return false
@@ -313,7 +327,10 @@ const studio=(()=>{
  lens.oninput=labelZoom
  $('cameraMode').onclick=()=>enter()
  $('leaveCamera').onclick=leave
- $('fieldBook').onclick=$('toRoll').onclick=book
+ $('fieldBook').onclick=$('nineScenes').onclick=()=>book()
+ $('wildScenes').onclick=()=>book(true)
+ $('toRoll').onclick=()=>book(wildlife)
+ $('showGallery').onclick=()=>gallery.open()
  $('shutter').onclick=take
  $('closeFilm').onclick=$('retake').onclick=closeFilm
  panel.oncancel=e=>{e.preventDefault();closeFilm()}

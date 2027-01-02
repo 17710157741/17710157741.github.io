@@ -82,7 +82,7 @@ function guidedMotion(dt){
 function refreshBook(){
  activeStop=null
  const n=countCards()
- bookTitle.textContent='夏山明信片'
+ bookTitle.textContent='画境明信片'
  find('pages').innerHTML=valleyStops.map((s,i)=>
   '<button class="print '+(earned[s.id]?'visited':'')+'" data-index="'+i+'"><img alt="" src="view-'+s.id+'.webp">'+
   '<div><b>'+s.name+'</b><small>'+(earned[s.id]?'已抵达':'去探索')+'</small></div></button>').join('')
@@ -121,10 +121,10 @@ async function saveCard(){
  p.translate(1276,897);p.rotate(-.16);p.strokeStyle=p.fillStyle='#b95231'
  p.lineWidth=3;p.beginPath();p.arc(0,0,94,0,2*Math.PI);p.stroke()
  p.lineWidth=1;p.beginPath();p.arc(0,0,87,0,2*Math.PI);p.stroke()
- p.textAlign='center';p.font='bold 22px serif';p.fillText('飞 入 夏 山',0,-32)
+ p.textAlign='center';p.font='bold 22px serif';p.fillText('画　境',0,-32)
  p.font='bold 23px monospace';p.fillText(dateOf(s),0,7)
- p.font='15px Georgia';p.fillText('SUMMER VALLEY',0,42)
- const a=document.createElement('a');a.download='飞入夏山 · '+s.name+'.png';a.href=page.toDataURL();a.click()
+ p.font='15px Georgia';p.fillText('PAINTED REALM',0,42)
+ const a=document.createElement('a');a.download='画境 · '+s.name+'.png';a.href=page.toDataURL();a.click()
 }
 postBook.onclick=openBook
 find('closeBook').onclick=closeDrawer

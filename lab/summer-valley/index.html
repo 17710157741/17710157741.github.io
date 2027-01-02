@@ -2,7 +2,9 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>飞入夏山 · Summer Valley</title><script defer src="/lab/switcher.js"></script>
+<title>画境 · Painted Realm</title><script defer src="/lab/switcher.js"></script>
+<meta name="description" content="驾驶纸飞机飞入画里的四季。穿过木桥、雪岭和湖湾，寻访小动物，把沿途的光影收进相册。">
+<meta name="application-name" content="画境">
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;background:#102e36;color:#fffdf1;font:14px/1.35 "Microsoft Yahei",system-ui;touch-action:none;user-select:none;--space:clamp(13px,3vw,28px)}
@@ -27,25 +29,31 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 .clean button{opacity:0;background:none;backdrop-filter:none}
 .clean button:hover,.clean button:active{opacity:1}
 @media(max-width:600px){button span{display:none}button{padding:10px}#boost svg{width:23px;height:23px}#tip{font-size:12px}}
-</style><link rel="stylesheet" href="postcards.css?v=9">
-<link rel="stylesheet" href="airmail.css?v=9">
-<link rel="stylesheet" href="camera.css?v=9">
-<link rel="stylesheet" href="almanac.css?v=9">
+</style><link rel="stylesheet" href="postcards.css?v=10">
+<link rel="stylesheet" href="airmail.css?v=10">
+<link rel="stylesheet" href="camera.css?v=10">
+<link rel="stylesheet" href="almanac.css?v=10">
+<link rel="stylesheet" href="hangar.css?v=10">
+<link rel="stylesheet" href="realm.css?v=10">
 <div id="world"></div>
+<div id="signature" aria-hidden="true" hidden>
+ <div>画境<i>四季</i></div><small>PAINTED REALM</small>
+</div>
 <div id="controls">
  <div id="hud" hidden></div>
  <div id="tip" hidden>方向键或拖动控制飞行</div>
  <button hidden id="home" aria-label="回到桥头" title="回到桥头 · R"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4 10a8.6 8.6 0 1 1 2.5 8"/></svg><span>回到桥头</span></button>
- <button hidden id="boost" aria-label="按住加速" title="按住加速 · Shift"><svg viewBox="0 0 24 24"><path d="m6 5 7 7-7 7m8-14 7 7-7 7"/></svg><span>按住加速</span></button>
+ <button hidden id="boost" aria-label="轻点冲刺，按住加速" title="轻点冲刺，按住加速 · Shift"><svg viewBox="0 0 24 24"><path d="m6 5 7 7-7 7m8-14 7 7-7 7"/></svg><span>按住加速</span><output id="flightSpeed" hidden></output></button>
  <button hidden id="viewMode" aria-label="隐藏或显示提示" title="隐藏或显示提示 · H"><svg viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
  <div id="lightBar" hidden>
   <button id="calendar" title="四季时钟 · Y" aria-controls="seasonPanel" aria-expanded="false"></button>
   <button id="timeOfDay" title="切换光线 · T" aria-label="切换光线"></button>
   <button id="cameraMode" title="追光摄影 · C" aria-label="进入摄影模式"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4q1 0 1 1v11H2V8q0-1 1-1z"/><circle cx="12" cy="13" r="4"/></svg><span>摄影</span></button>
+  <button id="wardrobe" title="纸飞机外观 · G" aria-label="纸飞机外观"><svg viewBox="0 0 24 24"><path d="M2 17 21 3l-5 18-6-5-5 3 2-5 14-11M10 16 21 3"/></svg><span>外观</span></button>
  </div>
- <button id="postBook" hidden title="夏山明信片 · M" aria-label="夏山明信片"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>明信片</span><b id="countCards"></b></button>
+ <button id="postBook" hidden title="画境明信片 · M" aria-label="画境明信片"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>明信片</span><b id="countCards"></b></button>
  <button id="stamp" hidden aria-live="polite"></button>
- <button hidden id="postOffice" title="夏山邮局 · P" aria-label="夏山邮局"><svg viewBox="0 0 24 24"><path d="M4 13v-2a6 6 0 0 1 6-6h5a6 6 0 0 1 6 6v6H4v-4zm8 4v5m4-5v-6a6 6 0 0 0-6-6m-3 6h6M3 5v4m0-4h4V2H3z"/></svg>邮局<i></i></button>
+ <button hidden id="postOffice" title="画境邮局 · P" aria-label="画境邮局"><svg viewBox="0 0 24 24"><path d="M4 13v-2a6 6 0 0 1 6-6h5a6 6 0 0 1 6 6v6H4v-4zm8 4v5m4-5v-6a6 6 0 0 0-6-6m-3 6h6M3 5v4m0-4h4V2H3z"/></svg>邮局<i></i></button>
  <div id="dispatch" hidden><span id="mailRoute"></span><button id="mailGuide"></button><button id="mailExit" aria-label="取消送信" title="取消送信">×</button></div>
  <div id="wind" hidden><div id="meter"><div id="windPrompt">指针进入金色区时投信</div><div id="dial"><i></i><b></b></div></div><button id="dropMail">投信 <kbd>F</kbd></button></div>
  <div id="receipt" hidden aria-live="polite"><div id="replySeal"></div><div><small id="deliveryMark"></small><h3 id="replyHead"></h3><p id="replyNote"></p><footer><button id="carryOn">自由飞行</button><button id="nextLetter">下一封信</button></footer></div></div>
@@ -55,7 +63,8 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
  <header>
   <div id="cameraNav"><button id="leaveCamera"><svg viewBox="0 0 24 24"><path d="M20 12H4m8-8-8 8 8 8"/></svg>继续飞行</button>
   <button id="cameraSeason" aria-controls="seasonPanel" title="四季时钟 · Y" aria-expanded="false"></button></div>
-  <button id="fieldBook"><svg viewBox="0 0 24 24"><path d="M4 19h16V4H4zM4 16l5-6 4 5 3-3 4 5"/><circle cx="15" cy="8" r="1"/></svg>追光手记 <b id="photoCount"></b></button>
+  <div id="finderNav"><button id="showGallery" title="我的相册 · L" aria-label="我的相册"><svg viewBox="0 0 24 24"><path d="M5 17h16V4H5ZM2 9v11h15M6 15l5-6 4 5 3-3 3 4"/><circle cx="16" cy="8" r="1"/></svg>相册</button>
+  <button id="fieldBook"><svg viewBox="0 0 24 24"><path d="M12 7Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-5-2-10 2v13"/></svg>手记 <b id="photoCount"></b></button></div>
  </header>
  <div id="subjectHint" aria-live="polite"></div>
  <div class="frameLines"></div>
@@ -83,20 +92,30 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 </div>
 <dialog id="film" aria-labelledby="filmTitle">
  <section id="photoPaper">
-  <header><div><small>SUMMER VALLEY　 /　 LIGHT STUDIES</small><h2 id="filmTitle">追光手记</h2></div><b id="rollCount"></b>
+  <header><div><small>PAINTED REALM　 /　 LIGHT STUDIES</small><h2 id="filmTitle">追光手记</h2></div><b id="rollCount"></b>
    <button id="closeFilm" aria-label="返回取景"><svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg></button>
   </header>
+  <nav id="filmTabs" aria-label="摄影收藏">
+   <button id="nineScenes">追光九景</button><button id="wildScenes">动物图鉴</button><button id="myPhotos">我的相册</button>
+  </nav>
   <section id="shotList"><div id="subjectGrid"></div><div id="portfolio"><p id="fieldHelp"></p><button id="savePrint" hidden>下载九景海报</button></div></section>
+  <section id="photoShelf" hidden>
+   <div id="shelfTools"><select id="sortAlbum" aria-label="筛选照片"><option value="">全部照片</option><option value="fav">我的收藏</option><option>春</option><option>夏</option><option>秋</option><option>冬</option></select>
+   <button id="photoDir" hidden>自动存到文件夹</button></div>
+   <div id="shelfGrid"></div><p id="shelfHelp"></p>
+   <footer id="shelfPaging" hidden><button id="galleryBack">上一页</button><span id="galleryPage"></span><button id="galleryMore">下一页</button></footer>
+  </section>
   <section id="printShot" hidden>
-   <figure><img id="exposure" alt="本次摄影作品"></figure>
-   <p id="photoStory"></p>
-   <footer><button id="toRoll">查看手记</button><button id="retake">继续取景</button><button id="saveShot">保存照片</button></footer>
+   <figure><img id="exposure" alt="本次摄影作品"><button id="previousPhoto" aria-label="上一张" hidden>‹</button><button id="nextPhoto" aria-label="下一张" hidden>›</button></figure>
+   <p id="photoStory"></p><p id="saveState" role="status"></p>
+   <footer><button id="toRoll">查看手记</button><button id="favoritePhoto" hidden>收藏</button><button id="deletePhoto" hidden>删除</button><button id="retake">继续取景</button><button id="shareShot" hidden>存到相册</button><button id="saveShot">下载原图</button></footer>
+   <div id="deleteCheck" hidden>从游戏相册删除这张照片？<button id="keepPhoto">取消</button><button id="erasePhoto">确认删除</button></div>
   </section>
  </section>
 </dialog>
 <dialog id="drawer" aria-labelledby="bookTitle">
  <div id="paper">
-  <header><div><small>SUMMER VALLEY　 /　 POST</small><h2 id="bookTitle">夏山明信片</h2></div>
+  <header><div><small>PAINTED REALM　 /　 1.0.0</small><h2 id="bookTitle">画境明信片</h2></div>
    <button id="closeBook" title="继续飞行" aria-label="继续飞行"><svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg></button>
   </header>
   <div id="overview">
@@ -104,7 +123,7 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
    <footer><span id="albumProgress"></span><p id="footnote"></p><button id="cancelFlight">停止领航</button></footer>
   </div>
   <div id="focusCard" hidden>
-   <img id="cardPicture" alt="夏山风景">
+   <img id="cardPicture" alt="画境风景">
    <section><p id="cardNote"></p><b id="stampDate"></b></section>
    <footer><button id="backBook">返回图册</button><button id="download">保存图片</button><button id="toStop">带我飞过去</button></footer>
   </div>
@@ -112,7 +131,7 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 </dialog>
 <dialog id="office" aria-labelledby="officeName">
  <section id="mailPage">
-  <header><div><small>SUMMER VALLEY　 /　 AIR MAIL</small><h2 id="officeName">夏山邮局</h2></div><span id="deliveryCount"></span><button id="closeOffice" aria-label="关闭邮局"><svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg></button></header>
+  <header><div><small>PAINTED REALM　 /　 AIR MAIL</small><h2 id="officeName">画境邮局</h2></div><span id="deliveryCount"></span><button id="closeOffice" aria-label="关闭邮局"><svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg></button></header>
   <div id="mailGrid">
    <nav id="inbox" aria-label="选择信件"></nav>
    <article id="stationery">
@@ -127,28 +146,32 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 </dialog>
 <div id="start" onclick="this.dataset.pending=1" role="button" aria-label="点击进入画中" tabindex="0"><img id="art" src="painting.webp?v=2" alt="雪山下的木桥和村庄"></div>
 <script src="three.js"></script>
-<script src="cottages.js?v=9"></script>
-<script src="almanac.js?v=9"></script>
-<script src="daylight.js?v=9"></script><script src="grove.js?v=9"></script>
-<script src="brook.js?v=9"></script>
-<script src="flight.js?v=9"></script>
-<script src="postcards.js?v=9"></script>
-<script src="windmill.js?v=9"></script>
-<script src="balloons.js?v=9"></script>
-<script src="rail.js?v=9"></script>
-<script src="beacon.js?v=9"></script>
-<script src="lavender.js?v=9"></script>
-<script src="cableway.js?v=9"></script>
-<script src="observatory.js?v=9"></script>
-<script src="airmail.js?v=9"></script>
-<script src="postal-flight.js?v=9"></script>
-<script src="swans.js?v=9"></script><script src="butterflies.js?v=9"></script>
-<script src="fireflies.js?v=9"></script><script src="lighting.js?v=9"></script>
-<script src="deer.js?v=9"></script>
-<script src="camera.js?v=9"></script>
-<script src="harvest.js?v=9"></script><script src="breeze.js?v=9"></script>
-<script src="game.js?v=9"></script>
-<script src="mountains.js?v=9"></script>
+<script src="cottages.js?v=10"></script>
+<script src="almanac.js?v=10"></script>
+<script src="daylight.js?v=10"></script><script src="grove.js?v=10"></script>
+<script src="brook.js?v=10"></script>
+<script src="flight.js?v=10"></script>
+<script src="postcards.js?v=10"></script>
+<script src="windmill.js?v=10"></script>
+<script src="balloons.js?v=10"></script>
+<script src="rail.js?v=10"></script>
+<script src="beacon.js?v=10"></script>
+<script src="lavender.js?v=10"></script>
+<script src="cableway.js?v=10"></script>
+<script src="observatory.js?v=10"></script>
+<script src="airmail.js?v=10"></script>
+<script src="postal-flight.js?v=10"></script>
+<script src="swans.js?v=10"></script><script src="butterflies.js?v=10"></script>
+<script src="fireflies.js?v=10"></script><script src="lighting.js?v=10"></script>
+<script src="deer.js?v=10"></script>
+<script src="wildlife.js?v=10"></script>
+<script src="gallery.js?v=10"></script>
+<script src="camera.js?v=10"></script>
+<script src="hangar.js?v=10"></script>
+<script src="thrust.js?v=10"></script>
+<script src="harvest.js?v=10"></script><script src="breeze.js?v=10"></script>
+<script src="game.js?v=10"></script>
+<script src="mountains.js?v=10"></script>
 </html>
 
 

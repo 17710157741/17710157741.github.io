@@ -809,6 +809,12 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
   const p=free.rival.pose;
   x=p.x;y=p.y;z=p.z;ry=p.yaw;rx=p.roll;rz=p.pitch;
   q+=p.curl;raise=p.lift;
+  if(free.recoil){
+   const kick=free.recoil;
+   y+=kick*(fish?.36:cat?.08:.27);
+   rz+=kick*(fish?.28:cat?.06:.52);
+   if(fish)rx+=kick*.55
+  }
  }else if(!cat){
  x-=q*(fish?1.73:2.05);z+=q*.81;y+=fly?q*.92+.28:0;
  if(back){

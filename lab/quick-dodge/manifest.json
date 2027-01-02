@@ -1,1 +1,1 @@
-{"schema_version":1,"game_id":"quick-dodge","content_version":"1.5.0","min_client_version":"1.5.0","rollout":"production","files":{"cover.webp":{"path":"cover.webp","kind":"image","bytes":99378,"sha256":"9fa06f9751decc6e0a926e1945f39c83f7b2f92ea28114961f1d1ff51d532cf2"}}}
+{"schema_version":1,"game_id":"quick-dodge","content_version":"1.6.0","min_client_version":"1.6.0","rollout":"production","files":{"cover.webp":{"path":"cover.webp","kind":"image","bytes":99378,"sha256":"9fa06f9751decc6e0a926e1945f39c83f7b2f92ea28114961f1d1ff51d532cf2"}}}

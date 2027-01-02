@@ -67,7 +67,7 @@ function hud(){
  $("combo").innerHTML=combo>=2?"<span>"+combo+" 连击</span>":""
 }
 function start(){
- wake();view("play");score=combo=best=perfect=round=won=0;life=3;phase="";stamina=100;cool=early=0;from=to=place();gesture=null;begin();
+ wake();view("play");last=performance.now();hotspot=null;chaseTime=pressure=totalHits=0;engaged=finished=false;score=combo=best=perfect=round=won=0;life=3;phase="";stamina=100;cool=early=0;from=to=place();gesture=null;begin();
 }
 let shot=null,aimPointer=null,speed,motion,limit;
 const cursor={x:210,y:400};
@@ -89,7 +89,7 @@ function spawnRival(extra){
   pose:{x:kind===0?-1.15:side*1.76,z:kind===0?-.61:Math.random()*1.7-.64,
    y:kind===1?.56:0,yaw:kind===3?1.55+side*.41:kind===0?-.015:-.61,
    roll:0,pitch:0,bend:0,lift:0,curl:0},
-  leap:null,wait:.35+Math.random()*.38,rest:0,energy:extra?1:2+Math.floor(round/3),
+  leap:null,wait:.35+Math.random()*.38,rest:0,energy:extra?1:Math.max(1,3+Math.floor(round/3)-pressure),
   last:Math.floor(Math.random()*6),alert:0,remaining:limit,extra,misses:0,tool:null,splash:1,landX:0,landZ:0
  }
 }
@@ -104,15 +104,24 @@ function leapAway(threat,counter=false){
   else if(threat&&type>=4)type=(type+round)%4
  }
  const sign=p.x>.27?-1:p.x<-.27?1:(threat?.x??0)>p.x?-1:1;
- const targetX=sign*(fish?1.2+Math.random()*.74:1.55+Math.random()*.95);
+ // Mix short sidesteps with long crosses so the opposite corner is not a guaranteed hit.
+ const short=!counter&&round>=2&&Math.random()<.38;
+ let targetX=sign*(short?.12+Math.random()*.76:fish?1.2+Math.random()*.74:1.55+Math.random()*.95);
  const dz=counter?p.z:threat?threat.z-p.z:p.z;
- const targetZ=(dz>0?-1:1)*(.52+Math.random()*(fish?1.4:1.93));
+ let targetZ=(dz>0?-1:1)*(short?1.92+Math.random()*.42:.52+Math.random()*(fish?1.4:1.93));
+ // After three nearby strikes, run along a flank instead of crossing the same spot.
+ if(hotspot?.count>=3){
+  const edge=hotspot.x>224?-1:hotspot.x<196?1:p.x>=0?1:-1;
+  targetX=edge*(fish?1.89+Math.random()*.16:2.24+Math.random()*.22);
+  targetZ=(p.z>0?-1:1)*(1.55+Math.random()*.55);
+  if(cat){targetX=hotspot.x<186?.83:-1.45;type=targetX<0?4:3}
+ }
  const heading=fish?Math.atan2(targetZ-p.z,p.x-targetX):Math.atan2(targetX-p.x,targetZ-p.z);
  const turn=Math.atan2(Math.sin(heading-p.yaw),Math.cos(heading-p.yaw));
  const fold=fish&&type>=4;
- r.leap={start:{...p},x:targetX,z:targetZ,turn,sign,type,age:0,
-  rebound:!fold&&!!threat&&!counter&&round>=3&&r.energy>1&&Math.random()<.38+.10*(round-3),
-  duration:fold?.85:cat?.47:(threat?(fly?.34:.38):.5)-round*.011+Math.random()*.043};
+ r.leap={start:{...p},sidestep:cat&&hotspot?.count>=3,x:targetX,z:targetZ,turn,sign,type,age:0,
+  rebound:!fold&&!!threat&&!counter&&round>=2&&r.energy>1&&Math.random()<.4+.085*(round-2),
+  duration:fold?.82:cat?.39+Math.random()*.075:(threat?(fly?.32:.355):.435)-round*.01+Math.random()*.065};
  r.last=type;r.alert=0;
  if(threat){
   r.energy--;
@@ -128,7 +137,7 @@ function advanceRival(dt){
   p.roll=kind===0?0:.09*Math.sin(motion*6);
   if(kind===1)p.y=.56+.16*Math.sin(motion*7);
   if(!r.rest){
-   if(r.energy===0)r.energy=2+Math.floor(round/3);
+   if(r.energy===0)r.energy=Math.max(1,3+Math.floor(round/3)-pressure);
    if(aimPointer!==null&&aiming()&&cursor.active){
     r.alert+=dt;
     if(r.alert>.105){
@@ -147,9 +156,11 @@ function advanceRival(dt){
  if(kind===0){
   // Tail folds under the rump as the hips shift away from the foot.
   const a=mix(clamp(u/.32))*(1-mix(clamp((u-.59)/.41)));
-  p.curl=a;p.x=s.x+[.72,-.63,.43,.89,-.58,.53][n]*a;
+  p.curl=a;p.x=(l.sidestep?s.x+(l.x-s.x)*k:s.x)+[.72,-.63,.43,.89,-.58,.53][n]*a;
   p.z=s.z-(n===4?.94:.44)*a;p.y=(n===2?.51:n===5?.23:0)*arc;
-  p.yaw=s.yaw+[.14,-.27,.1,.49,-.33,.29][n]*wave;p.pitch=(n===1?.16:-.075)*arc
+  const shelter=l.sidestep?(l.x<0?-.29:.28):-.015;
+  p.yaw=s.yaw+(shelter-s.yaw)*k+[.14,-.27,.1,.49,-.33,.29][n]*wave*(l.sidestep?.23:1);
+  p.pitch=(n===1?.16:-.075)*arc;
  }else if(kind===3&&n>=4){
   p.lift=(n===4?-1:1)*mix(clamp(u/.23))*(1-mix(clamp((u-.7)/.30)));
   // Brace against the planted half while drawing the threatened end inward.
@@ -177,26 +188,56 @@ function advanceRival(dt){
   }
  }
  if(u===1){
-  r.leap=null;r.rest=r.energy===0?1.08:.235-.015*round;
-  r.wait=r.rest+.14+Math.random()*.31;r.splash=0;r.landX=p.x;r.landZ=p.z;
+  r.leap=null;r.rest=r.energy===0?.73:.175-.013*round;
+  r.wait=r.rest+.09+Math.random()*.22;r.splash=0;r.landX=p.x;r.landZ=p.z;
   p.roll=p.pitch=p.bend=p.curl=p.lift=0;
   if(l.rebound)leapAway({x:p.x,z:p.z},true)
  }
 }
+const chaseGoal=10,guardSize=5;
+let chaseTime,engaged,pressure,finished,totalHits,hotspot;
+const ready=()=>won>=guardSize&&chaseTime>=chaseGoal;
+function showChase(){
+ const open=ready(),done=finished;
+ const remaining=Math.max(0,guardSize-won);
+ const guard=$("guard");
+ guard.classList.toggle("open",open);
+ guard.querySelector("span").textContent=done?"挑战成功":open?"最后一击":"对手体力";
+ for(let j=0;j<guard.children[1].children.length;j++){
+  guard.children[1].children[j].classList.toggle("spent",j>=remaining)
+ }
+ const elapsed=Math.floor(chaseTime*10)/10;
+ guard.querySelector("b").textContent="追击 "+elapsed.toFixed(1)+" 秒";
+ $("round").textContent=targets[kind]+" · 命中 "+totalHits;
+}
+function chaseHint(){
+ if(rival.extra)return "追加一拍　+180 分<small>这次超时不扣心</small>";
+ if(ready())return "再中一次就赢！<small>看准它落地的瞬间</small>";
+ if(won===guardSize)return "继续命中可重置时限<small>追满 10 秒后，再中一次就赢</small>";
+ return (won?"再":"")+"命中 "+(guardSize-won)+" 次耗尽体力<small>"+(chaseTime>=chaseGoal?"已追满 10 秒，耗尽体力后再中一次":"追满 10 秒后，打出最后一击")+"</small>"
+}
 function pursue(dt){
  const r=rival;
  if(phase==="result"){
-  const cutting=kind===3&&success;
+  const cutting=kind===3&&finished;
   if(cutting)chopping(time);
   if(!kind)motion+=dt;
-  if(time>(cutting?2.16:.93)){
-   if(bonus){bonus=false;hunt(true)}
-   else if(!life||round===6)finish();else begin()
+  if(time>(cutting?2.16:finished||!life?.93:success?.48:.76)){
+   if(finished||!life)finish();
+   else if(bonus){bonus=false;hunt(true)}
+   else begin()
   }
   return
  }
  const step=phase==="swing"?Math.max(0,Math.min(dt,fallTime-(time-dt))):dt;
- motion+=step*speed*(!kind&&r.rest?.18:1);r.remaining=Math.max(0,r.remaining-step);
+ const before=chaseTime;
+ if(engaged)chaseTime+=step;
+ motion+=step*speed*(!kind&&r.rest?.3:1);
+ r.remaining=Math.max(0,r.remaining-step);
+ if(before<chaseGoal&&chaseTime>=chaseGoal&&!r.extra){
+  $("instruct").innerHTML=chaseHint();
+  if(ready())tone(680,1500,.2,.1,"triangle")
+ }
  advanceRival(step);
  if(phase==="swing"){
   if(time<fallTime)return;
@@ -204,7 +245,8 @@ function pursue(dt){
   Object.assign(shot,scene.pick(kind,shot.x,shot.y));
   if(shot.hit){resolveShot();return}
   r.tool=kind===3?shot.point:null;r.misses++;phase="recover";time=0;smack();
-  call(shot.dodged?styles[kind][r.last]:"打空了！");
+  if(!r.extra)r.remaining=Math.max(0,r.remaining-.35);
+  call(hotspot.count>=3?"换个落点！":shot.dodged?styles[kind][r.last]:"打空了！");
   return
  }
  if(r.remaining<=0){shot=null;resolveShot();return}
@@ -213,30 +255,41 @@ function pursue(dt){
  }
  if(aiming()){
   const tired=!r.leap&&!r.energy;
-  const word=tired?"好机会！":r.extra?"追击！":moves[kind];
-  if($("call").textContent!==word)call(word,tired)
+  const word=r.extra?"追击！":ready()?"最后一击！":tired?"好机会！":moves[kind];
+  if($("call").textContent!==word)call(word,tired||ready())
  }
 }
 function hunt(extra=false){
  cancelAim();shot=null;phase=extra?"bonus":"live";time=0;
- if(!extra)motion=Math.random()*32;
- speed=kind===0?.85+.06*round:1;
- limit=extra?2.65:7-.32*(round-1);
+ const previous=engaged&&rival;
+ if(!previous)motion=Math.random()*32;
+ speed=kind===0?1.13+.075*round:1;
+ limit=extra?2.25:5.4-.26*(round-1);
  rival=spawnRival(extra);
- call(extra?"追击！":moves[kind]);
- $("instruct").innerHTML=extra?"再拍一次　+180 分<small>这次拍空不扣心</small>":
-  ["点尾巴或它的影子","趁苍蝇停下，点它一下","点小强，趁它急停追击","趁鱼落地，点按下刀"][kind]+"<small>打空可继续追，超时扣心</small>";
+ if(previous){
+  // Carry the current target across hits. Its next jump starts where the last one ended.
+  const p=previous.pose;
+  if(kind!==0)Object.assign(rival.pose,{x:p.x,z:p.z,yaw:p.yaw});
+  else{rival.pose.x=Math.max(-1.45,Math.min(.83,p.x));rival.pose.yaw=p.yaw}
+  rival.last=previous.last;
+  if(kind===3)rival.tool=previous.tool;
+  if(success&&!extra)leapAway(null)
+ }
+ call(extra?"追击！":ready()?"最后一击！":moves[kind],ready());
+ $("instruct").innerHTML=chaseHint();
  draw()
 }
 function fire(x,y){
  if(!aiming())return;
- wake();cancelAim();rememberPoint(x,y);
+ wake();engaged=true;cancelAim();rememberPoint(x,y);
+ hotspot=hotspot&&Math.hypot(x-hotspot.x,y-hotspot.y)<35?
+  {...hotspot,count:hotspot.count+1}:{x,y,count:1};
  const point=scene.boardPoint(x,y),p=rival.pose;
  const threat=scene.pick(kind,x,y);
  const close=kind===3&&Math.hypot(p.x-point.x,p.z-point.z)<2.19;
  const dodged=!rival.leap&&!rival.rest&&(close||threat.hit);
  if(dodged)leapAway({...point,along:threat.along});
- shot={x,y,point,dodged,reaction:limit-rival.remaining,extra:rival.extra};
+ shot={x,y,point,dodged,finisher:ready(),reaction:limit-rival.remaining,extra:rival.extra};
  phase="swing";time=0;
  tone(490,90,.13,.06,"triangle")
 }
@@ -245,23 +298,29 @@ function resolveShot(){
  success=!!shot?.hit;endingBeat=0;
  bonus=false;phase="result";time=0;cancelAim();
  if(shot){
+  if(kind===3)rival.tool=shot.point;
   smack()
  }
  if(success){
+  totalHits++;
   const precise=shot.reaction<.6;
+  const pressing=!extra&&won===guardSize&&!shot.finisher;
   if(!extra){
-   lastTrick=trick;combo++;won++;best=Math.max(combo,best);if(precise)perfect++;
-   bonus=kind===1&&round%2===0
+   lastTrick=trick;combo++;best=Math.max(combo,best);if(precise)perfect++;
+   if(shot.finisher&&ready()){finished=true;won++}
+   else if(pressing)pressure=Math.min(3,pressure+1);
+   else won++;
+   bonus=kind===1&&!finished&&!pressing&&won%2===0
   }
   const points=extra?180:(precise?160:100)+Math.min(100,(combo-1)*20);
   score+=points;
-  call(extra?"双连击！":precise?"神反应！":"命中！",true);
-  $("instruct").innerHTML="+"+points+" 分<small>"+(bonus?"准备再拍一次！":Math.round(shot.reaction*1000)+" 毫秒")+"</small>";
+  call(finished?"拿下！":extra?"双连击！":pressing?"追击！":"体力 −1",true);
+  $("instruct").innerHTML="+"+points+" 分<small>"+(finished?chaseTime.toFixed(1)+" 秒完成":bonus?"准备再拍一次！":pressing?"已重置追击时限":extra?"追加成功":"继续追击！")+"</small>";
   tone(480,1040,.22,.11,"triangle");tone(930,1530,.15,.07,"sine",.12)
  }else{
   if(!extra){life--;combo=0}
-  call(shot?"打空了！":"时间到！");
-  $("instruct").textContent=extra?"追击结束，不扣心":life?"还有 "+life+" 次机会":"机会用完了";
+  call("时间到！");
+  $("instruct").textContent=extra?"追击结束，不扣心":life?"进度保留，还有 "+life+" 次机会":"机会用完了";
   tone(245,72,.25,.13,"triangle")
  }
  hud()
@@ -269,15 +328,18 @@ function resolveShot(){
 function drawHunt(probe=false){
  const result=phase==="result",recover=phase==="recover";
  const fx=(result||recover)&&shot?time:-1;
- const drop=phase==="swing"?time/fallTime:recover?1-clamp(time/.245):fx>=0?1-clamp((time-.22)/.48):0;
+ const drop=phase==="swing"?time/fallTime:recover?1-clamp(time/.245):fx<0?0:
+   finished?1-clamp((time-.22)/.48):1-clamp((time-.08)/.37);
  const pull=result&&success&&!kind?mix(clamp(time/.18))*(1-mix(clamp((time-.38)/.52))):0;
+ showChase();
  $("timer").hidden=result;
  if(!result){
+  $("timer").dataset.left=(Math.ceil(rival.remaining*10)/10).toFixed(1)+" 秒";
   $("timer").classList.toggle("urgent",rival.remaining<1.3);
   $("timer").firstElementChild.style.transform="scaleX("+clamp(rival.remaining/limit)+")"
  }
  if(aiming()&&cursor.active&&(kind===3||aimPointer===null))rival.tool=scene.boardPoint(cursor.x,cursor.y);
- scene(kind,motion,pull,drop,false,fx,false,true,false,rival.last,0,result&&success&&kind!==0,{shot,rival,probe})
+ scene(kind,motion,pull,drop,false,fx,false,true,false,rival.last,0,result&&success&&kind!==0&&(kind!==3||finished),{shot,rival,probe,recoil:result&&success&&!finished?Math.sin(Math.PI*clamp(time/.46)):0})
 }
 const cost=25;
 let stamina,cool,early,chain,style,from,to,endingBeat,perfectDodge;
@@ -290,8 +352,8 @@ function energy(){
  $("track").firstElementChild.style.transform="scaleX("+stamina/100+")"
 }
 function begin(){
- bonus=false;round++;kind=level;trick=(lastTrick+1+Math.floor(Math.random()*5))%6;
- $("hud").classList.toggle("free",attack);$("power").hidden=attack;$("life").hidden=!attack;$("timer").hidden=!attack;
+ bonus=false;round=attack?won+1:round+1;kind=level;trick=(lastTrick+1+Math.floor(Math.random()*5))%6;
+ $("hud").classList.toggle("free",attack);$("guard").hidden=!attack;$("power").hidden=attack;$("life").hidden=!attack;$("timer").hidden=!attack;
  $("hud").classList.remove("danger");
  if(attack){hud();hunt();return}
  from=to;early=0;perfectDodge=false;
@@ -368,16 +430,16 @@ function chopping(age){
 function pause(){
  if(state!=="play")return;
  cancelAim();gesture=null;view("pause");$("tag").textContent=stages[level];$("title").textContent="歇一会儿";
- $("result").innerHTML=attack?"点哪里就打哪里。<br>工具落下时碰到目标才算命中。<br>打空可追，超时扣心。":"攻击落下时点屏幕即可闪避。<br>每次消耗 25 体力，停手后自动恢复。<br>被击中后本局结束。";
+ $("result").innerHTML=attack?"命中 5 次耗尽体力，追满 10 秒后再命中一次获胜。<br>首次出手开始计时，暂停和结算不计时。<br>打空减 0.35 秒，超时扣心，命中进度保留。":"攻击落下时点屏幕即可闪避。<br>每次消耗 25 体力，停手后自动恢复。<br>被击中后本局结束。";
  $("again").textContent="继续游戏";$("retry").hidden=false
 }
 function finish(){
  view("end");
- const old=data[key()]||{},clear=attack&&life>0,stars=clear?life:0;
+ const old=data[key()]||{},clear=attack&&finished&&chaseTime>=chaseGoal&&life>0,stars=clear?life:0;
  data[key()]={won:Math.max(won,old.won||0),score:Math.max(score,old.score||0),stars:Math.max(stars,old.stars||0)};save();
  $("tag").textContent=stages[level]+"　/　"+(attack?"出手":"闪避");
  $("title").textContent=!attack?"坚持了 "+won+" 回合":clear?(life===3?"毫发无伤！":"挑战成功！"):"差一点点！";
- $("result").innerHTML=(clear?"<span>"+"★".repeat(stars)+"☆".repeat(3-stars)+"</span>":"")+"<strong>"+score+" 分</strong>"+(attack?"神反应 ":"极限闪避 ")+perfect+" 次　·　最高 "+best+" 连击<br>"+(score>(old.score||0)?"刷新纪录！":"历史最高 "+data[key()].score+" 分");
+ $("result").innerHTML=(clear?"<span>"+"★".repeat(stars)+"☆".repeat(3-stars)+"</span>":"")+"<strong>"+score+" 分</strong>"+(attack?"追击 "+chaseTime.toFixed(1)+" 秒<br>":"")+(attack?"神反应 ":"极限闪避 ")+perfect+" 次　·　最高 "+best+" 连击<br>"+(score>(old.score||0)?"刷新纪录！":"历史最高 "+data[key()].score+" 分");
  next=clear;$("again").textContent=clear?level===2?"回到第一关":"下一关":"再来一次";$("retry").hidden=!clear;
  tone(clear?520:300,clear?1200:140,.45,.12,"triangle")
 }

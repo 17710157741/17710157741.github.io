@@ -102,3 +102,19 @@ html,body{height:100%;width:100%}
 #hud.danger #call.hot{font-size:55px}
 #hud:not(.free) #instruct small{font-weight:700}
 
+
+#guard{position:absolute;top:593px;left:55px;width:310px;display:flex;align-items:center;gap:10px;padding:8px 12px;color:#ffefc8;background:#331b12db;border-radius:20px;box-shadow:0 2px 0 #fcdc9180;pointer-events:none}
+#guard span{font-size:15px;min-width:60px}
+#guard b{font-size:15px;min-width:99px;font-variant-numeric:tabular-nums}
+#guard div{display:flex;flex:1;gap:4px;transform:skewX(-11deg)}
+#guard i{height:13px;border-radius:3px;flex:1;background:linear-gradient(#ffca72,#ff6740);transition:background .16s}
+#guard .spent{background:#ffffff32}
+#guard.open i{background:#ffcf391a;border:1px solid #ffdc55}
+#guard.open{color:#ffdc55}
+#hud.free #timer{overflow:visible;left:135px;top:652px;width:164px;pointer-events:none}
+#timer div{border-radius:8px}
+#timer:before,#timer:after{position:absolute;top:-7px;white-space:nowrap;font-size:15px;line-height:20px;color:#fff4ce;text-shadow:0 2px 3px #371b0d,0 0 5px #371b0d}
+#timer:before{content:"出手时限";right:170px}
+#timer:after{content:attr(data-left);left:170px;font-variant-numeric:tabular-nums}
+#timer.urgent:after{color:#ff9b72}
+

@@ -69,27 +69,113 @@ function hud(){
 function start(){
  wake();view("play");score=combo=best=perfect=round=won=0;life=3;phase="";begin();
 }
+let shot=null,aimPointer=null,speed,motion,limit;
+const cursor={x:210,y:400};
+function aiming(){return attack&&state==="play"&&(phase==="live"||phase==="bonus")}
+function showAim(x,y){
+ cursor.x=x;cursor.y=y;
+ const a=$("aim");a.hidden=false;a.className="";
+ a.style.left=x+"px";a.style.top=y+"px"
+}
+function cancelAim(){
+ const id=aimPointer;aimPointer=null;$("aim").hidden=true;
+ if(id!==null&&$("hud").hasPointerCapture(id))$("hud").releasePointerCapture(id)
+}
+addEventListener("resize",cancelAim);
+addEventListener("blur",cancelAim);
+function hunt(extra=false){
+ cancelAim();shot=null;phase=extra?"bonus":"live";time=0;
+ if(!extra)motion=Math.random()*32;
+ speed=.68+.096*(round-1);
+ limit=extra?2:6-.4*(round-1);
+ call(extra?"追击！":moves[kind]);
+ $("instruct").innerHTML=extra?"再拍一次　+180 分<small>这次拍空不扣心</small>":(kind?"点哪儿，打哪儿":"点尾巴或它的影子")+"<small>按住拖动瞄准，松手出击</small>";
+ draw()
+}
+function fire(x,y){
+ if(!aiming())return;
+ wake();cancelAim();showAim(x,y);
+ shot=scene.pick(kind,x,y);shot.reaction=time;shot.extra=phase==="bonus";
+ phase="swing";time=0;
+ tone(490,90,.13,.06,"triangle")
+}
+function resolveShot(){
+ const extra=shot?.extra||phase==="bonus";
+ success=!!shot?.hit;
+ bonus=false;phase="result";time=0;cancelAim();
+ if(shot){
+  smack();showAim(shot.x,shot.y);$("aim").className=success?"yes":"no"
+ }
+ if(success){
+  const precise=shot.reaction<.6;
+  if(!extra){
+   lastTrick=trick;combo++;won++;best=Math.max(combo,best);if(precise)perfect++;
+   bonus=kind===1&&round%2===0
+  }
+  const points=extra?180:(precise?160:100)+Math.min(100,(combo-1)*20);
+  score+=points;
+  call(extra?"双连击！":precise?"神反应！":"命中！",true);
+  $("instruct").innerHTML="+"+points+" 分<small>"+(bonus?"准备再拍一次！":Math.round(shot.reaction*1000)+" 毫秒")+"</small>";
+  tone(480,1040,.22,.11,"triangle");tone(930,1530,.15,.07,"sine",.12)
+ }else{
+  if(!extra){life--;combo=0}
+  call(shot?"打空了！":"时间到！");
+  $("instruct").textContent=extra?"追击结束，不扣心":life?"还有 "+life+" 次机会":"机会用完了";
+  tone(245,72,.25,.13,"triangle")
+ }
+ hud()
+}
+function tickHunt(dt){
+ if(aiming()){
+  if(time>=limit){resolveShot();return}
+  motion+=dt*speed
+ }else if(phase==="swing"){
+  if(time>=.135)resolveShot()
+ }else if(phase==="result"){
+  if(!success||time>.38)motion+=dt*speed;
+  if(time>.39)$("aim").hidden=true;
+  if(time>.93){
+   if(bonus){bonus=false;hunt(true)}
+   else if(!life||round===6)finish();
+   else begin()
+  }
+ }
+}
+function drawHunt(){
+ const result=phase==="result",fx=result&&shot?time:-1;
+ const drop=phase==="swing"?time/.135:fx>=0?1-clamp((time-.22)/.48):0;
+ const hop=fx>=0&&!success?Math.sin(Math.PI*clamp(time/.65)):0;
+ const pull=result&&success&&!kind?mix(clamp(time/.18))*(1-mix(clamp((time-.38)/.52))):0;
+ $("timer").hidden=!aiming();
+ if(aiming()){
+  $("timer").classList.toggle("urgent",limit-time<1.3);
+  $("timer").firstElementChild.style.transform="scaleX("+clamp(1-time/limit)+")"
+ }
+ scene(kind,motion,pull,drop,false,fx,false,true,false,trick,0,result&&success&&kind!==0,{motion,hop,shot})
+}
 function begin(){
  bonus=false;round++;kind=level;trick=(lastTrick+1+Math.floor(Math.random()*3))%4;
- const difficulty=Math.min(1,(round-1)/ (attack?7:14));
- windowTime=(attack?.74:.63)-difficulty*.245-(kind===3?0:kind*.038)+(round===1?.18:0);
+ $("hud").classList.toggle("free",attack);$("hit").hidden=attack;$("timer").hidden=!attack;
+ if(attack){hud();hunt();return}
+ const difficulty=Math.min(1,(round-1)/14);
+ windowTime=.63-difficulty*.245-(kind===3?0:kind*.038)+(round===1?.18:0);
  feints=round===1?0:Math.random()<.30+kind*.14+difficulty*.31?1:0;
  if(round===3||round===5)feints=1;
  if(kind===2&&round>=5&&Math.random()<.6)feints=2;
  scare=0;
- $("instruct").innerHTML=(attack?"等"+(kind?"它":"尾巴")+"进圈，点一下！":"看到「闪！」点一下！")+"<small>"+(attack?(kind?"小心半路折返，别拍空":"只踩地上的影子，别惊动猫咪"):"点按自动闪避，划动自选方向")+"　·　全屏可点</small>";
- $("hit").textContent=attack?moves[kind]:verbs[kind];hud();
+ $("instruct").innerHTML="看到「闪！」点一下！<small>点按自动闪避，划动自选方向　·　全屏可点</small>";
+ $("hit").textContent=verbs[kind];hud();
  hold(round===1?1.45:kind===2?.35:.61)
 }
-function hold(base){phase="hold";time=0;delay=base+Math.random()*(kind===1?.68:kind===2?.9:1.04);call(attack?"瞄准圈内…":"稳住…")}
+function hold(base){phase="hold";time=0;delay=base+Math.random()*(kind===1?.68:kind===2?.9:1.04);call("稳住…")}
 function cue(){
  time=0;
- if(attack&&!feints&&phase==="hold"){phase="approach";return}
- if(feints){phase="fake";feints--;scare=.28+Math.random()*.17;call("？");tone(205,145,.13,.06,"triangle")}
- else{phase="live";call(attack?(kind===3?"切！":kind?"拍！":"踩！"):"闪！",true);tone(720,1260,.105,.1,"triangle")}
+  if(feints){phase="fake";feints--;scare=.28+Math.random()*.17;call("？");tone(205,145,.13,.06,"triangle")}
+ else{phase="live";call("闪！",true);tone(720,1260,.105,.1,"triangle")}
 }
 function act(direction){
- if(Number.isInteger(direction)&&!attack&&phase==="live")trick=direction;
+ if(attack)return;
+ if(Number.isInteger(direction)&&phase==="live")trick=direction;
  if(state!=="play")return;
  if(phase==="bonus"){
   score+=180;phase="result";time=0;impact=0;thumpAt=.13;success=late=true;
@@ -101,30 +187,30 @@ function act(direction){
  settle(good,phase==="fake"?"上当了！":"太早啦！")
 }
 function settle(good,bad){
- const precise=good&&(attack?time<.31:time<.29);
+ const precise=good&&time<.29;
  const reaction=Math.round(time*1000);
  success=good;late=phase==="live";impact=time;phase="result";time=0;
  if(good){
  lastTrick=trick;bonus=kind===1&&round>=2&&round%2===0;combo++;won++;best=Math.max(combo,best);if(precise)perfect++;
  const points=(precise?160:100)+Math.min(100,(combo-1)*20);score+=points;
- feedback=bonus?"准备再点！":!attack?styles[kind][trick]:precise?"神反应！":attack?"得手！":"躲开啦！";
+ feedback=bonus?"准备再点！":styles[kind][trick];
  $("combo").innerHTML="";
- $("instruct").innerHTML=reaction+" 毫秒　+"+points+" 分<small>"+(combo>1?combo+" 连击！":attack?"干净利落！":"好险，差一点！")+"</small>";
+ $("instruct").innerHTML=reaction+" 毫秒　+"+points+" 分<small>"+(combo>1?combo+" 连击！":"好险，差一点！")+"</small>";
  tone(kind===1?270:380,kind===1?1300:955,.2,.1,"triangle");tone(950,1520,.14,.07,"sine",.16)
  }else{
  life--;combo=0;feedback=bad;
  $("instruct").innerHTML=(late?"等不及啦，下次快一点":"先看清，再点！")+"<small>"+(life?"还有 "+life+" 次机会":"机会用完了")+"</small>";
  tone(260,62,.36,.15,"triangle");tone(100,40,.24,.1,"sawtooth")
  }
- thumpAt=attack&&late&&!success?-1:!attack&&!late?.62:.13;
+ thumpAt=!late?.62:.13;
  if(kind===1)tone(195,330,.18,.033,"sawtooth");
  if(!kind&&!good){tone(470,850,.15,.07,"triangle",.19);tone(850,410,.23,.08,"triangle",.32)}
  hud();call(feedback,good);
 }
 function pause(){
  if(state!=="play")return;
- view("pause");$("tag").textContent=stages[level];$("title").textContent="歇一会儿";
- $("result").innerHTML=attack?"等目标真正进入圈内再点。<br>看到问号要忍住！":"看到「闪！」点按，或向左、右、上、下划动选择动作。<br>问号是假动作，忍住别点！";
+ cancelAim();gesture=null;view("pause");$("tag").textContent=stages[level];$("title").textContent="歇一会儿";
+ $("result").innerHTML=attack?"直接点目标，或按住拖到想打的位置再松手。<br>键盘用方向键瞄准，空格出手。":"看到「闪！」点按，或向左、右、上、下划动选择动作。<br>问号是假动作，忍住别点！";
  $("again").textContent="继续游戏";$("retry").hidden=false
 }
 function finish(){
@@ -137,18 +223,36 @@ function finish(){
  next=clear;$("again").textContent=clear?level===2?"回到第一关":"下一关":"再来一次";$("retry").hidden=!clear;
  tone(clear?520:300,clear?1200:140,.45,.12,"triangle")
 }
-$("again").onclick=()=>{if(state==="pause"){view("play");if(phase==="bonus")time=0;else if(phase!=="result")hold(.6)}else{if(next)select(level+1);start()}};
+$("again").onclick=()=>{if(state==="pause"){view("play");if(attack)return;if(phase==="bonus")time=0;else if(phase!=="result")hold(.6)}else{if(next)select(level+1);start()}};
 $("retry").onclick=start;$("pause").onclick=pause;
 $("back").onclick=()=>{view("home");kind=level;mode()};
 let gesture=null;
+function locate(e){
+ const r=$("art").getBoundingClientRect();
+ const x=(e.clientX-r.left)*420/r.width,y=(e.clientY-r.top)*800/r.height;
+ return x>=0&&y>=0&&x<=420&&y<=800?{x,y}:null
+}
+function moveAim(e){
+ const p=locate(e);
+ if(p)showAim(p.x,p.y);else $("aim").hidden=true;
+ return p
+}
 $("hud").onpointerdown=e=>{
  if(e.button||!e.isPrimary||e.target.closest("#pause"))return;
  e.preventDefault();$("hud").setPointerCapture(e.pointerId);
- if(attack||phase!=="live"){act();return}
+ if(attack){
+  if(aiming()&&aimPointer===null){aimPointer=e.pointerId;moveAim(e);wake()}
+  return
+ }
+ if(phase!=="live"){act();return}
  gesture={id:e.pointerId,x:e.clientX,y:e.clientY};
  act()
 };
 $("hud").onpointermove=e=>{
+ if(attack){
+  if(aiming()&&(aimPointer===e.pointerId||aimPointer===null&&e.pointerType==="mouse"&&!e.buttons))moveAim(e);
+  return
+ }
  if(gesture?.id!==e.pointerId||time>.43||phase!=="result")return;
  const x=e.clientX-gesture.x,y=e.clientY-gesture.y;
  if(Math.hypot(x,y)<13)return;
@@ -156,24 +260,40 @@ $("hud").onpointermove=e=>{
  if(!bonus)call(styles[kind][trick],true);gesture=null
 };
 $("hud").onpointerup=e=>{
+ if(e.pointerId===aimPointer){
+  const pos=locate(e);cancelAim();
+  if(pos)fire(pos.x,pos.y);
+  return
+ }
  if(e.pointerId===gesture?.id){$("hud").onpointermove(e);gesture=null}
 };
-$("hud").onpointercancel=()=>gesture=null;
+$("hud").onpointercancel=$("hud").onlostpointercapture=e=>{
+ if(e.pointerId===aimPointer)cancelAim();
+ if(e.pointerId===gesture?.id)gesture=null
+};
+$("hud").onpointerleave=()=>{if(aiming()&&aimPointer===null)$("aim").hidden=true};
+$("hud").oncontextmenu=e=>e.preventDefault();
 $("hit").onclick=e=>{if(e.detail===0)act()};
 document.onkeydown=e=>{
+ if(aiming()&&e.code.startsWith("Arrow")){
+  e.preventDefault();
+  if(aimPointer===null)showAim(420*clamp((cursor.x+(e.code==="ArrowRight"?18:e.code==="ArrowLeft"?-18:0))/420),
+    800*clamp((cursor.y+(e.code==="ArrowDown"?18:e.code==="ArrowUp"?-18:0))/800));
+  return
+ }
  if(e.repeat)return;
  if(state==="play"&&["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.code)){
  e.preventDefault();act(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].indexOf(e.code));return
  }
  if(e.code==="Escape"){if(state==="pause")$("again").click();else pause()}
- if(e.code==="Space"){e.preventDefault();if(state==="play")act();else if(state==="home")$("dodge").click();else $("again").click()}
+ if(e.code==="Space"){e.preventDefault();if(aiming()&&aimPointer===null)fire(cursor.x,cursor.y);else if(state==="play")act();else if(state==="home")$("dodge").click();else $("again").click()}
  if(state==="home"&&["ArrowRight","ArrowLeft"].includes(e.code))select(level+(e.code==="ArrowRight"?1:-1))
 };
 document.onvisibilitychange=()=>{if(document.hidden)pause()};
 function tick(dt){
  time+=dt;
+ if(attack){tickHunt(dt);return}
  if(phase==="hold"&&time>delay)cue();
- if(phase==="approach"&&time>.19)cue();
  if(phase==="fake"&&time>scare)hold(.27);
  if(phase==="live"&&time>=windowTime)settle(false,"慢了一步！");
  if(phase==="result"&&thumpAt>=0&&time>=thumpAt){smack();thumpAt=-1}
@@ -182,45 +302,30 @@ function tick(dt){
   $("instruct").innerHTML="追加挑战　再点一下！<small>额外 180 分，错过不扣心</small>";
   tone(970,1550,.14);return
  }
- if(phase==="bonus"&&time>.59){if(attack&&round===6)finish();else begin();return}
- if(phase==="result"&&time>1.08){if(!life||(attack&&round===6))finish();else begin()}
+ if(phase==="bonus"&&time>.59){begin();return}
+ if(phase==="result"&&time>1.08){if(!life)finish();else begin()}
 }
 function draw(){
  const home=state==="home",fake=phase==="fake",live=phase==="live";
- let d=.035*Math.sin(clock*4),q=0,fx=-1,a=false,ring=false;
- if(home){d+=.05*Math.sin(clock*2)}
- else{
- q=attack?.91:0;
- if(phase==="approach")q=.91-.64*mix(clamp(time/.19));
- else if(fake){
- const bounce=Math.sin(Math.PI*time/scare);
- if(attack)q-=(kind===2?.35:.28)*bounce;else d+=.36*bounce
- }else if(phase==="bonus"){q=0;d=.6*mix(time/.6);a=true;ring=attack}
- else if(live){
- a=true;ring=attack;
- const v=time/windowTime;
- if(attack)q=.27*(1-mix(clamp(v*4)))+.12*Math.sin(v*Math.PI*2);else d=.07+.54*v*v
- }else if(phase==="result"){
- const strike=mix(clamp(time/.145)),lift=mix(clamp((time-.43)/.48));
- d=(attack?0:late?.07+.54*(impact/windowTime)**2:0)*(1-strike)+strike*(1-lift);
- let flee=attack?!success:success;
- if(attack&&kind===0&&success)flee=true;
- q=flee?mix(clamp(time/.113)):0;
- if(attack&&!late)q=.91;
- if(!attack&&!late){q=Math.sin(Math.PI*clamp(time/.55));d=mix(clamp((time-.5)/.14))*(1-mix(clamp((time-.7)/.35)))}
- if(attack&&success&&kind!==0)q=.91*mix(clamp((time-.64)/.4));
- if(attack&&late&&!success)d=.15*Math.sin(Math.PI*clamp(time/.54));
- if(!attack&&success)q*=1-mix(clamp((time-.61)/.42));
-
- if(!attack&&!success&&kind===0)q=.68*mix(clamp((time-.12)/.12))*(1-mix(clamp((time-.7)/.34)));
- fx=attack&&late&&!success?-1:time-(!attack&&!late?.62:.13)
- }}
+ if(attack&&!home){drawHunt();return}
+ let d=.035*Math.sin(clock*4),q=0,fx=-1;
  const resolving=!home&&phase==="result";
- const flee=resolving&&(attack?!success:success&&late);
- const evade=flee?clamp(time/1.055):0;
- if(!home&&attack&&kind===0&&resolving&&success)q=mix(clamp(time/.125));
-
- scene(kind,clock,q,d,a,fx,home,!home&&attack,ring,trick,evade,resolving&&late&&(attack?success:!success)&&kind!==0)
+ if(home)d+=.05*Math.sin(clock*2);
+ else if(fake)d+=.36*Math.sin(Math.PI*time/scare);
+ else if(phase==="bonus")d=.6*mix(time/.6);
+ else if(live)d=.07+.54*(time/windowTime)**2;
+ else if(resolving){
+  const strike=mix(clamp(time/.145)),lift=mix(clamp((time-.43)/.48));
+  d=(late?.07+.54*(impact/windowTime)**2:0)*(1-strike)+strike*(1-lift);
+  if(!late){
+   q=Math.sin(Math.PI*clamp(time/.55));d=mix(clamp((time-.5)/.14))*(1-mix(clamp((time-.7)/.35)))
+  }
+  if(success)q=mix(clamp(time/.113))*(1-mix(clamp((time-.61)/.42)));
+  if(!success&&kind===0)q=.68*mix(clamp((time-.12)/.12))*(1-mix(clamp((time-.7)/.34)));
+  fx=time-(!late?.62:.13)
+ }
+ const evade=resolving&&success&&late?clamp(time/1.055):0;
+ scene(kind,clock,q,d,live,fx,home,false,false,trick,evade,resolving&&late&&!success&&kind!==0)
 }
 let last=performance.now();
 function frame(now){

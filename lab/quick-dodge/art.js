@@ -291,6 +291,7 @@ function catModel(){
  Tail.setAttribute("position",vert);Tail.setAttribute("normal",normal);Tail.setAttribute("uv",uv);Tail.setIndex(indices);
  const plume=obj(body,Tail,coat("tail"));plume.frustumCulled=false;
  const axis=new V(),n1=new V(),n2=new V(),r=new V(),center=new V();
+ const spine=Array.from({length:53},()=>new V());
  const knots=Array.from({length:6},()=>new V());
  const curve=new T.CatmullRomCurve3(knots,false,"centripetal");
  const shadowDots=Array.from({length:9},()=>shadow(root,1.11,1.18,0,0,.32,-1.018));
@@ -302,21 +303,17 @@ function catModel(){
   ears.forEach((v,j)=>v.rotation.z=(j?-.39:.39)+.17*pow(Math.max(0,sin(3*t+j*.65)),19));
   const blink=1-.92*pow(Math.max(0,sin(t*1.46+.95)),155);
   for(const eye of eyes)eye.scale.y=blink;
-  // Tip lags the base. During a strike the white tip crosses the landing ring.
+  // Tip lags the base.
   const phase=2.57*t+.22*sin(t*1.4);
   const sway=sin(phase),wave=sin(phase-1.24);
   const pull=Math.min(1,Math.max(0,q));
-  const steer=attack&&!evade?1:0;
   let sx=.33+1.93*wave,sz=3.99-.71*wave*wave;
   let curl=.56*cos(phase-1.6);
-  if(steer){
-   sx=1.78-2.94*pull+(.15+pull*.5)*wave;sz=3.55-.84*pull+.14*sway;curl=.32*wave
-  }
-  if(!steer&&!home){
+  if(!attack&&!home){
    const land=T.MathUtils.smoothstep(d,.07,.63);
    sx+=(1.68-sx)*land;sz+=(3.41-sz)*land;curl*=1-land
   }
-  const hide=steer?0:pull;
+  const hide=pull;
   const retreat=[[-1.88,-.25,1.58], [1.69,.06,.57],[-.15,2.38,1.43],[-1.04,.62,.56]][m];
   const bx=.18*sway;
   knots[0].set(0,.56,.67);
@@ -338,7 +335,7 @@ function catModel(){
   n1.set(1,0,0);
   for(let n=0;n<=count;n++){
    const u=n/count;
-   curve.getPoint(u,center);curve.getTangent(u,axis);
+   curve.getPoint(u,center);spine[n].copy(center);curve.getTangent(u,axis);
    n2.crossVectors(axis,n1).normalize();n1.crossVectors(n2,axis).normalize();
    const cap=Math.max(0,(u-.923)/.077);
    const radius=(.261+.066*sin(u*PI)-.013*u)*sqrt(Math.max(.00001,1-cap*cap));
@@ -357,7 +354,7 @@ function catModel(){
   }
   normal.needsUpdate=vert.needsUpdate=true
  }
- return {root,body,bend,h:1.045}
+ return {root,body,bend,spine,h:1.045}
 }
 
 function bugModel(fly){
@@ -594,8 +591,6 @@ kitchenDetails();
 
 const actors=[catModel(),bugModel(true),bugModel(false),fishModel()],tools=[shoe(),racket(),shoe(true),knife()];
 const contact=shadow(world,5,2.1),cast=shadow(world,3.55,3.84);
-function glow(color){return new T.MeshBasicMaterial({color,transparent:true,opacity:.91,depthWrite:false,side:T.DoubleSide})}
-const mark=obj(world,new T.RingGeometry(1.16,1.255,56),glow("#fffae3"));mark.rotation.x=-PI/2;
 const chips=Array.from({length:16},(_,i)=>box(world,["#fff1c4","#ffcb2e","#b7e9ef"][i%3],0,0,0,.065,.09,.19));
 world.traverse(o=>{
  if(o.isMesh&&!o.material.transparent){
@@ -604,7 +599,7 @@ world.traverse(o=>{
  }
 });
 let prev=-1;
-function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false){
+function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=null){
  const fish=i===3,fly=i===1,cat=i===0;
  if(prev!==i){
  for(let j=0;j<4;j++)actors[j].root.visible=tools[j].visible=sides[j].visible=j===i;
@@ -620,6 +615,19 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false){
  x=cat?-1.15:fish?-1.46:-1.25;z=cat?-.61:fly?1.18:.82;
  y=fly?.38+sin(t*4)*.26:0;
  ry+=sin(t*2)*(cat?.022:.07);
+ }else if(free&&!cat){
+  const v=free.motion,hop=free.hop;
+  if(fish){
+   x=1.76*sin(v*1.41)+.29*sin(3.2*v);z=.23+2.42*cos(1.13*v);
+   ry+=.51*sin(1.82*v);y=.21*abs(sin(v*4.3))+.92*hop;
+   rx=.24*sin(4.3*v)+hop*1.5
+  }else if(fly){
+   x=2.28*sin(1.87*v)+.54*cos(4.36*v);z=.38+2.41*sin(v*2.35);
+   y=.61+.37*sin(5.2*v)+hop;ry+=.77*cos(v*3.1);rz=.28*cos(v*4.2)+hop
+  }else{
+   x=2.72*sin(2.07*v+.48*sin(3.4*v));z=.1+2.61*cos(1.53*v);
+   ry=Math.atan2(2.1*cos(2.07*v+.48*sin(3.4*v)),-1.6*sin(1.53*v))+hop*2.2
+  }
  }else if(!cat){
  x-=q*(fish?1.73:2.05);z+=q*.81;y+=fly?q*.92+.28:0;
  if(back){
@@ -657,29 +665,70 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false){
   tx=2.46*(1-a)+1.35*a;
   tz=-.36*(1-a)+(attack?2.96:3.26)*a
  }
- const ty=(home?.21:1.18)*(1-a)+.086+.12*sin(t*3)*(1-a)+(fish?.645:0)*a+(fish?.43:fly?1:.59)*a*(hit?1:0);
+ let ty=(home?.21:1.18)*(1-a)+.086+.12*sin(t*3)*(1-a)+(fish?.645:0)*a+(fish?.43:fly?1:.59)*a*(hit?1:0);
  tool.position.set(tx+(fish?.26*a:0),ty,tz);
  tool.rotation.set(fish?-.09*(1-a):.04*(1-a),.62*(1-a)+(fish?-.26:.18)*a,fish?.93*a+.18:.036*cos(t*3));
  if(cat||i===2)tool.rotation.y=1.02*(1-a)+1.19*a;
  if(cat&&fx>=0&&fx<.34)tool.rotation.z+=.08*sin(fx*19);
  if(fly){tool.rotation.x=-.07*(1-a);tool.rotation.y=.42*(1-a)}
+ const point=free?.shot?.point;
+ if(free){
+  // Align the cutting edge, sole or swatter face with the release ray.
+  tx=cat?3.9:4.63;ty=1.46;tz=cat?-1.42:-3.1;
+  if(point){
+   const offset=new V(fish?-.68:0,fish?.04:.02,cat||i===2?-.61:0).applyEuler(tool.rotation);
+   tx+=(point.x-offset.x-tx)*a;tz+=(point.z-offset.z-tz)*a;
+   ty+=(point.y-offset.y-ty)*a+.64*sin(a*PI)
+  }
+  tool.position.set(tx,ty,tz)
+ }
  cast.position.set(tx+.17+ty*.2,cat?.071:.016,tz+.28);
- cast.rotation.z=tool.rotation.y;cast.material.opacity=.82/(1+ty*1.45);
- mark.visible=attack;mark.position.set(x0,cat?.078:.055,z0);mark.material.color.set(ring?"#aaff3c":"#fff7d1");
- mark.scale.setScalar(ring?1+.045*cos(t*28):1);
+ cast.rotation.z=tool.rotation.y;cast.material.opacity=.82/(1+Math.max(0,ty)*1.45);
  chips.forEach((v,j)=>{
- v.visible=fx>=0&&fx<.56;
+ v.visible=fx>=0&&fx<.56&&(!free||free.shot?.hit||j%4===0);
  if(!v.visible)return;
  const f=fx/.56,b=j*2.39;
- v.position.set(x0+cos(b)*(.43+f*2.45),.23+sin(f*PI)*(.78+(j%4)*.43),z0+sin(b)*f*2.46);
+ v.position.set((point?.x??x0)+cos(b)*(.13+f*2.45),(point?.y??0)+.23+sin(f*PI)*(.78+(j%4)*.43),(point?.z??z0)+sin(b)*f*2.46);
  v.rotation.set(j+f*9,b,f*7);const s=1-f*f;v.scale.set(.067*s,.083*s,.214*s)
  });
- const punch=fx>=0?Math.max(0,1-fx*4):0;
+ const punch=!free&&fx>=0?Math.max(0,1-fx*4):0;
  const lean=back?arc:0;
- camera.position.set(.13*sin(t*.9)+lean*1.44,.05+12.85+.22*lean,10.21+.28*lean);
+ camera.position.set((free?0:.13*sin(t*.9))+lean*1.44,.05+12.85+.22*lean,10.21+.28*lean);
  camera.lookAt(x*.2*lean+punch*.08*sin(t*96),.01,(home?0:.19)+.23*lean+punch*.14*cos(t*85));
  cameraReady=true;renderer.render(world,camera)
 }
+// Test against the last displayed 3D pose. Tolerance only affects scoring, never the chosen point.
+const picker=new T.Raycaster(),ndc=new T.Vector2();
+draw.pick=(i,x,y)=>{
+ const {body,spine}=actors[i];
+ const castAt=(px,py)=>picker.setFromCamera(ndc.set(px/210-1,1-py/400),camera);
+ let hit=false,height=i===0?.073:0;
+ if(spine){
+  const p=new V(),screen=new V();
+  function near(){
+   screen.copy(p).project(camera);
+   return Math.hypot((screen.x+1)*210-x,(1-screen.y)*400-y)<24
+  }
+  for(let n=13;n<spine.length&&!hit;n++){
+   p.copy(spine[n]).applyMatrix4(body.matrixWorld);
+   hit=near();
+   const h=p.y-height;p.x+=h*5/9;p.z+=h/3;p.y=height;
+   hit=hit||near()
+  }
+ }else{
+  for(let j=-1;j<8&&!hit;j++){
+   const angle=j*PI/4,r=j<0?0:11;
+   castAt(x+r*cos(angle),y+r*sin(angle));
+   const surface=picker.intersectObject(body,true)[0];
+   if(surface){hit=true;height=Math.max(0,surface.point.y)}
+  }
+ }
+ castAt(x,y);
+ const ray=picker.ray;
+ const point=ray.at((height-ray.origin.y)/ray.direction.y,new V());
+ if(!hit&&i%2===1&&(abs(point.x)>6||abs(point.z)>5.3))ray.at((-.8-ray.origin.y)/ray.direction.y,point);
+ return {hit,point,x,y}
+};
 draw.quality=quality;
 return draw
 })();

@@ -80,13 +80,6 @@ html,body{height:100%;width:100%}
 #timer{position:absolute;top:651px;left:103px;width:214px;height:13px;border:3px solid #40221b;border-radius:10px;overflow:hidden;background:#422519b0;pointer-events:none}
 #timer div{height:100%;background:#ffdf5a;transform-origin:left}
 #timer.urgent div{background:#ff694f}
-#aim{pointer-events:none;position:absolute;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #32180b);width:46px;height:46px;color:#ffef83;background:radial-gradient(circle,currentColor 0 2px,transparent 3px)}
-#aim:before,#aim:after{content:"";position:absolute;inset:21px 0;border-radius:3px;background:linear-gradient(to right,currentColor 30%,transparent 30% 70%,currentColor 70%)}
-#aim:after{transform:rotate(90deg)}
-#aim.yes,#aim.no{transform:translate(-50%,-50%) rotate(45deg);color:#abff72}
-#aim.no{color:#ff8269}
-#hud.free{cursor:crosshair}
-
 #hud:not(.free) #instruct{top:614px;font-size:21px}
 #hud:not(.free) #call{top:86px;font-size:39px}
 #hud:not(.free) #call.hot{font-size:48px}

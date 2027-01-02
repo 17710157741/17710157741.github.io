@@ -232,7 +232,7 @@ function fishModel(){
  function flap(p,points,col,x,y,z){
  let s=new T.Shape();points.forEach(([a,b],i)=>i?s.lineTo(a,b):s.moveTo(a,b));
  const f=slab(p,col,s,.038,.019);f.position.set(x,y,z);
- if(p===body)fins.push({mesh:f,z});
+ if(p===body)fins.push({mesh:f,x,y,z});
  if(p===body)for(let k=1;k<10;k++){
   const t=k/10,[u,v]=points[1],[a,b]=points[2];
   tube(f,"#537386",.006,[[.04,.061,0],[.5*(u+(a-u)*t),.061,-.6*(v+(b-v)*t)],[u+(a-u)*t,.061,-(v+(b-v)*t)]])
@@ -258,16 +258,39 @@ function fishModel(){
  ball(head,"#a4f5ff",-1.208,.432,-.125,.019,.016,.019);
  tube(head,"#c2d5ce",.012,[[-1.09,.16,-.54],[-.883,.42,-.10],[-.997,.318,.35],[-1.11,.185,.51]]);
  const underside=head.clone(true);underside.scale.y=-1;head.add(underside);
- function bend(a){
- const arr=g.attributes.position;
- for(let i=0;i<arr.count;i++){
- let f=Math.max(0,(pos[i*3]+.75)/2.04);arr.setZ(i,pos[i*3+2]+a*f*f)}
- for(const {mesh,z} of fins){
-  const u=Math.max(0,(mesh.position.x+.75)/2.04);
-  mesh.position.z=z+a*u*u;
-  mesh.rotation.y=-Math.atan(a*u*.98)
+ // Sweep the lifted half along an arc. Continue along its tangent at the head/fin
+ // so rigid details stay attached and the other half stays flat on the board.
+ const curveLen=.98;
+ function frameAt(x){
+  const dir=Math.sign(lift),s=Math.max(0,dir*x),curvature=Math.abs(lift)*1.48/curveLen;
+  if(!s||curvature<.001)return {x,y:0,a:0};
+  const u=Math.min(s,curveLen),angle=curvature*u;
+  return {x:dir*(sin(angle)/curvature+(s-u)*cos(angle)),
+          y:(1-cos(angle))/curvature+(s-u)*sin(angle),a:dir*angle}
  }
- arr.needsUpdate=true;g.computeVertexNormals();tail.position.z=a;tail.rotation.y=-Math.atan(a*.98)
+ let lift=0;
+ function bend(a,t,q,m,attack,ring,home,evade,d,raise=0){
+  lift=raise;body.userData.lift=raise;
+  const arr=g.attributes.position;
+  for(let n=0;n<=rows;n++){
+   const start=n*(cols+1),x=pos[start*3],f=Math.max(0,(x+.75)/2.04);
+   const p=frameAt(x),sn=sin(p.a),cs=cos(p.a);
+   for(let j=start;j<=start+cols;j++){
+    const y=pos[j*3+1];
+    arr.setXYZ(j,p.x-y*sn,p.y+y*cs,pos[j*3+2]+a*f*f)
+   }
+  }
+  for(const {mesh,x,y,z} of fins){
+   const f=Math.max(0,(x+.75)/2.04),p=frameAt(x);
+   mesh.position.set(p.x-y*sin(p.a),p.y+y*cos(p.a),z+a*f*f);
+   mesh.rotation.set(0,-Math.atan(a*f*.98),p.a,"ZYX")
+  }
+  const front=frameAt(-1.26),rear=frameAt(1.27);
+  head.rotation.z=front.a;
+  head.position.set(front.x+1.26*cos(front.a),front.y+1.26*sin(front.a),0);
+  tail.position.set(rear.x,rear.y,a);
+  tail.rotation.set(0,-Math.atan(a*.98),rear.a,"ZYX");
+  arr.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()
  }
  return {root,body,bend,h:.51,slice:filletRig(root,body,skinMesh,pos,cols,tail,head)}
 }
@@ -418,7 +441,7 @@ function catModel(){
    sx+=(1.68-sx)*land;sz+=(3.41-sz)*land;curl*=1-land
   }
   const hide=pull;
-  const retreat=[[-1.88,-.25,1.58], [1.69,.06,.57],[-.15,2.38,1.43],[-1.04,.62,.56]][m];
+  const retreat=[[-1.88,-.25,1.58], [1.69,.06,.57],[-.15,2.38,1.43],[-1.04,.62,.56],[.16,.03,.18],[2.18,1.46,1.2]][m];
   const bx=.18*sway;
   knots[0].set(0,.56,.67);
   knots[1].set(bx,.54,1.43);
@@ -772,6 +795,7 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
  board.visible=i%2===1;floor.visible=!cat;floor.position.y=board.visible?-.8:-.106;prev=i}
  const {root,body,bend,h}=actors[i],tool=tools[i];
  const m=move%4;
+ let raise=0;
  const z0=cat?2.74:.56,x0=cat?.53:-.35;
  let x=cat?-1.15:x0,y=0,z=cat?-.61:z0,rx=0,ry=cat?-.015:fish?-.19:-.62,rz=0;
  const arc=sin(evade*PI),back=evade>.001,spin=evade>.02?Math.min(1,evade*1.72):0;
@@ -781,18 +805,10 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
  x=cat?-1.15:fish?-.91:-1.25;z=cat?-.61:fly?1.18:.82;
  y=fly?.38+sin(t*4)*.26:0;
  ry+=sin(t*2)*(cat?.022:.07);if(fish)ry=-.38+.09*sin(t*1.7);
- }else if(free&&!cat){
-  const v=free.motion,hop=free.hop;
-  if(fish){
-   const p=free.rival.pose;
-   x=p.x;y=p.y;z=p.z;ry=p.yaw;rx=p.roll;rz=p.pitch
-  }else if(fly){
-   x=2.28*sin(1.87*v)+.54*cos(4.36*v);z=.38+2.41*sin(v*2.35);
-   y=.61+.37*sin(5.2*v)+hop;ry+=.77*cos(v*3.1);rz=.28*cos(v*4.2)+hop
-  }else{
-   x=2.72*sin(2.07*v+.48*sin(3.4*v));z=.1+2.61*cos(1.53*v);
-   ry=Math.atan2(2.1*cos(2.07*v+.48*sin(3.4*v)),-1.6*sin(1.53*v))+hop*2.2
-  }
+ }else if(free){
+  const p=free.rival.pose;
+  x=p.x;y=p.y;z=p.z;ry=p.yaw;rx=p.roll;rz=p.pitch;
+  q+=p.curl;raise=p.lift;
  }else if(!cat){
  x-=q*(fish?1.73:2.05);z+=q*.81;y+=fly?q*.92+.28:0;
  if(back){
@@ -835,7 +851,23 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
     else{x+=sin(t*12)*.17*jump;z+=.4*jump}
     if(back&&m===3)x+=sin(evade*tau*2)*arc*.7
    }
-  }else q+=.78*jump
+  }else q+=.78*jump;
+  if(move>=4&&back){
+   if(fish){
+    x=from.x;z=from.z;ry=from.yaw;rx=rz=y=0;
+    raise=(move===4?-1:1)*T.MathUtils.smoothstep(evade,0,.17)*(1-T.MathUtils.smoothstep(evade,.53,.9))
+   }else if(cat){
+    x+=(move===4?-.5:.6)*arc;z-=move===4?.76*arc:0;
+    y=move===5?.42*arc:0;ry+=.32*sin(evade*tau)
+   }else if(fly){
+    y=.28+arc*(move===4?2.45:.41);rx=.28*arc;ry=from.yaw+(move===4?-.54:1.41)*sin(evade*tau);
+    rz=.61*arc;if(move===5)z+=1.36*arc*sin(evade*tau)
+   }else{
+    y=move===4?0:.58*arc;ry=from.yaw+(move===4?2.23:-.8)*sin(evade*tau);
+    if(move===4)z+=1.14*arc*sin(evade*tau);
+    rz=move===5?1.52*arc:0
+   }
+  }
  }
  const size=fish?(home?1.32:free?1.13:1.36):1;
  const cutting=fish&&hit&&fx>=0;
@@ -846,10 +878,11 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
  body.scale.set(1+.15*squash,1-.56*squash+.018*cos(t*5),1+.12*squash).multiplyScalar(size);
  if(fish)actors[i].slice(cutting?fx:-1,size,ry);
  const flex=free?.rival?.pose.bend??((fish?.24+.67*strain:.17+.54*strain)*sin(t*(back?24:5)));
- bend(flex,t,q,m,attack,ring,home,evade,d);
+ bend(raise?flex*.16:flex,t,q,move,attack,ring,home,evade,d,raise);
  if(free?.probe){root.updateMatrixWorld(true);return}
- contact.position.set(x+.055+.19*y,cat?.071:.012,z-.03);
- contact.scale.set(cat?1.06:fish?size:.58,cat?2.37:fish?size:1.04,1);contact.rotation.z=ry;contact.material.opacity=(cutting?.49:.89)/(1+y*1.95);
+ const shift=-.83*size*raise;
+ contact.position.set(x+.055+.19*y+shift*cos(ry),cat?.071:.012,z-.03-shift*sin(ry));
+ contact.scale.set(cat?1.06:fish?size*(1-.46*abs(raise)):.58,cat?2.37:fish?size:1.04,1);contact.rotation.z=ry;contact.material.opacity=(cutting?.49:.89)/(1+y*1.95);
  const u=home?0:Math.min(1,Math.max(0,d)),a=u*u*(3-2*u);
  let tx=(home?(fish?1.47:fly?1.66:1.83):1.89)*(1-a)+(x0+(fish?.02:0))*a,
  tz=(home?-1.68:-1.72)*(1-a)+(z0+(cat?.54:0))*a;
@@ -871,9 +904,12 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
  if(free){
   // Align the cutting edge, sole or swatter face with the release ray.
   tx=cat?3.9:4.63;ty=1.46;tz=cat?-1.42:-3.1;
-  if(fish){
-   const hover=free.rival.knife;
-   tx=hover?.x??.06;tz=hover?.z??-.8;ty=2.44
+  const hover=free.rival.tool;
+  if(fish){tx=.06;tz=-.8;ty=2.44}
+  if(hover){
+   const offset=new V(fish?-.68:0,.02,cat||i===2?-.61:0).applyEuler(tool.rotation);
+   tx=hover.x-offset.x;tz=hover.z-offset.z;
+   ty=1.79-offset.y
   }
   if(point){
    const offset=new V(fish?-.68:0,fish?.04:.02,cat||i===2?-.61:0).applyEuler(tool.rotation);
@@ -886,13 +922,14 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
   const {from,to,waiting,style}=defense;
   const wind=sin(PI*waiting)*(1-a);
   const track=T.MathUtils.smoothstep(evade,.41,.98);
-  const targetX=cat?.55:T.MathUtils.lerp(from.x,to.x,track);
-  const targetZ=cat?2.75:T.MathUtils.lerp(from.z,to.z,track);
+  const reachEnd=fish&&move>=4?(move===4?-1.7:1.9)*(1-track):0;
+  const targetX=cat?.55:T.MathUtils.lerp(from.x,to.x,track)+reachEnd*cos(from.yaw);
+  const targetZ=cat?2.75:T.MathUtils.lerp(from.z,to.z,track)-reachEnd*sin(from.yaw);
   const side=cat?1:T.MathUtils.lerp(from.x>0?-1:1,to.x>0?-1:1,track);
   const offset=new V(fish?-.68:0,.02,cat||i===2?-.61:0).applyEuler(tool.rotation);
   const reach=cat?1.81:style===2?1.22:1.88;
-  tx=targetX-offset.x+side*(reach+.24*wind)*(1-a);
-  tz=targetZ-offset.z-(cat?2.69:1.62)*(1-a);
+  tx=targetX-offset.x+side*(reach+.24*wind)*(1-a)-reachEnd*cos(from.yaw)*(1-a);
+  tz=targetZ-offset.z-(cat?2.69:1.62)*(1-a)+reachEnd*sin(from.yaw)*(1-a);
   ty=.068-offset.y+(1-a)*((cat?.8:1.25)+(style===1?.96:.44)*wind)+(fly&&hit?1.19*a:0);
   // Stay above the moving surface through the last input frame.
   const surface=fish?1.39:fly?1.5:cat?.32:.93;
@@ -920,10 +957,10 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
  v.visible=fx>=0&&fx<.56&&(!free||free.shot?.hit||j%4===0);
  if(!v.visible)return;
  const f=fx/.56,b=j*2.39;
- v.position.set((point?.x??(defense&&!cat?defense.from.x:x0))+cos(b)*(.13+f*2.45),(point?.y??0)+.23+sin(f*PI)*(.78+(j%4)*.43),(point?.z??(defense&&!cat?defense.from.z:z0))+sin(b)*f*2.46);
+ v.position.set((point?.x??(defense&&!cat?tx:x0))+cos(b)*(.13+f*2.45),(point?.y??0)+.23+sin(f*PI)*(.78+(j%4)*.43),(point?.z??(defense&&!cat?tz:z0))+sin(b)*f*2.46);
  v.rotation.set(j+f*9,b,f*7);const s=1-f*f;v.scale.set(.067*s,.083*s,.214*s)
  });
- if(free?.rival&&!cutting) spray(free.rival.landX,free.rival.landZ,free.rival.splash);
+ if(fish&&free?.rival&&!cutting) spray(free.rival.landX,free.rival.landZ,free.rival.splash);
  else spray(x,z,fish&&!home?(evade>.63?(evade-.63)*1.26:fx):-1);
  const punch=(!free||cutting)&&fx>=0?Math.max(0,1-fx*4):0;
  const lean=back?arc:0;
@@ -942,12 +979,12 @@ draw.boardPoint=(x,y)=>{
 draw.pick=(i,x,y)=>{
  const {body,spine}=actors[i];
  const castAt=(px,py)=>picker.setFromCamera(ndc.set(px/210-1,1-py/400),camera);
- let hit=false,height=i===0?.073:0;
+ let hit=false,along=0,height=i===0?.073:0;
  if(spine){
   const p=new V(),screen=new V();
   function near(){
    screen.copy(p).project(camera);
-   return Math.hypot((screen.x+1)*210-x,(1-screen.y)*400-y)<24
+   return Math.hypot((screen.x+1)*210-x,(1-screen.y)*400-y)<18
   }
   for(let n=13;n<spine.length&&!hit;n++){
    p.copy(spine[n]).applyMatrix4(body.matrixWorld);
@@ -957,17 +994,25 @@ draw.pick=(i,x,y)=>{
   }
  }else{
   for(let j=-1;j<8&&!hit;j++){
-   const angle=j*PI/4,r=j<0?0:i===3?5:11;
+   const angle=j*PI/4,r=j<0?0:i===3?5:6;
    castAt(x+r*cos(angle),y+r*sin(angle));
    const surface=picker.intersectObject(body,true)[0];
-   if(surface){hit=true;height=Math.max(0,surface.point.y)}
+   if(surface){
+    if(i===3){
+     const local=body.worldToLocal(surface.point.clone());
+     along=local.x;
+     const lift=body.userData.lift;
+     if(abs(lift)>.38&&along*Math.sign(lift)>.15)continue
+    }
+    hit=true;height=Math.max(0,surface.point.y)
+   }
   }
  }
  castAt(x,y);
  const ray=picker.ray;
  const point=ray.at((height-ray.origin.y)/ray.direction.y,new V());
  if(!hit&&i%2===1&&(abs(point.x)>6||abs(point.z)>5.3))ray.at((-.8-ray.origin.y)/ray.direction.y,point);
- return {hit,point,x,y}
+ return {hit,point,x,y,along}
 };
 draw.quality=quality;
 return draw

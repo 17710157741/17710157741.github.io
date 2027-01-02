@@ -7,7 +7,7 @@ function fit(){
 fit();addEventListener("resize",fit);
 const stages=["小心猫尾巴","午餐保卫战","厨房大追捕","砧板大逃亡"];
 const targets=["尾巴","苍蝇","小强","鲜鱼"],moves=["踩影子","拍苍蝇","打小强","下刀"];
-const styles=[["闪电收尾","绕爪卷尾","翘尾跳","摆尾转身"],["侧飞急停","螺旋升空","倒挂翻飞","侧滚突围"],["横向急窜","原地旋风","后空翻","蛇形走位"],["左滚翻","右滚翻","腾空甩尾","回旋摆渡"]];
+const styles=[["闪电收尾","绕爪卷尾","翘尾跳","摆尾转身","藏尾后撤","弓背扫尾"],["侧飞急停","螺旋升空","倒挂翻飞","侧滚突围","直升俯冲","折线回旋"],["横向急窜","原地旋风","后空翻","蛇形走位","急刹变向","侧身跳"],["左滚翻","右滚翻","腾空甩尾","回旋摆渡","抬头避刀","翘尾避刀"]];
 const roles=[["我当猫","我来踩影子"],["我当苍蝇","我来拍"],["我当小强","我来打"],["我当鱼","我当厨师"]];
 let trick=0,lastTrick=3;
 const clamp=x=>Math.min(1,Math.max(0,x)),mix=x=>x*x*(3-2*x);
@@ -72,147 +72,180 @@ function start(){
 let shot=null,aimPointer=null,speed,motion,limit;
 const cursor={x:210,y:400};
 function aiming(){return attack&&state==="play"&&(phase==="live"||phase==="bonus")}
-function showAim(x,y){
- cursor.x=x;cursor.y=y;
- const a=$("aim");a.hidden=false;a.className="";
- a.style.left=x+"px";a.style.top=y+"px"
+function rememberPoint(x,y){
+ cursor.x=x;cursor.y=y;cursor.active=true
 }
 function cancelAim(){
- const id=aimPointer;aimPointer=null;$("aim").hidden=true;
+ const id=aimPointer;aimPointer=null;cursor.active=false;
  if(id!==null&&$("hud").hasPointerCapture(id))$("hud").releasePointerCapture(id)
 }
 addEventListener("resize",cancelAim);
 addEventListener("blur",cancelAim);
-// A fish commits to each leap. Only its decision to take off uses the knife position.
 const fallTime=.19;
 let rival;
-function spawnRival(){
+function spawnRival(extra){
  const side=Math.random()<.5?-1:1;
  return {
-  pose:{x:side*1.76,z:Math.random()*1.7-.64,y:0,yaw:1.55+side*.41,roll:0,pitch:0,bend:0},
-  leap:null,wait:.35+Math.random()*.38,rest:0,energy:2+Math.floor(round/3),last:Math.floor(Math.random()*4),
-  alert:0,remaining:limit,misses:0,knife:null,splash:1,landX:0,landZ:0
+  pose:{x:kind===0?-1.15:side*1.76,z:kind===0?-.61:Math.random()*1.7-.64,
+   y:kind===1?.56:0,yaw:kind===3?1.55+side*.41:kind===0?-.015:-.61,
+   roll:0,pitch:0,bend:0,lift:0,curl:0},
+  leap:null,wait:.35+Math.random()*.38,rest:0,energy:extra?1:2+Math.floor(round/3),
+  last:Math.floor(Math.random()*6),alert:0,remaining:limit,extra,misses:0,tool:null,splash:1,landX:0,landZ:0
  }
 }
 function leapAway(threat,counter=false){
  const r=rival,p=r.pose;
- const type=(r.last+1+Math.floor(Math.random()*3))%4;
+ const fly=kind===1,fish=kind===3,cat=kind===0;
+ let type=(r.last+1+Math.floor(Math.random()*5))%6;
+ if(fish){
+  // When the blade threatens one end, curl just that end away.
+  const side=threat?.along??0;
+  if(threat&&!counter&&Math.abs(side)>.51&&Math.random()<.8)type=side<0?4:5;
+  else if(threat&&type>=4)type=(type+round)%4
+ }
  const sign=p.x>.27?-1:p.x<-.27?1:(threat?.x??0)>p.x?-1:1;
- const targetX=sign*(1.2+Math.random()*.74);
+ const targetX=sign*(fish?1.2+Math.random()*.74:1.55+Math.random()*.95);
  const dz=counter?p.z:threat?threat.z-p.z:p.z;
- const targetZ=(dz>0?-1:1)*(.52+Math.random()*1.4);
- const heading=Math.atan2(targetZ-p.z,p.x-targetX);
+ const targetZ=(dz>0?-1:1)*(.52+Math.random()*(fish?1.4:1.93));
+ const heading=fish?Math.atan2(targetZ-p.z,p.x-targetX):Math.atan2(targetX-p.x,targetZ-p.z);
  const turn=Math.atan2(Math.sin(heading-p.yaw),Math.cos(heading-p.yaw));
+ const fold=fish&&type>=4;
  r.leap={start:{...p},x:targetX,z:targetZ,turn,sign,type,age:0,
-  rebound:!!threat&&!counter&&round>=3&&r.energy>1&&Math.random()<.38+.10*(round-3),
-  duration:(threat?.365:.49)-round*.011+Math.random()*.043};
+  rebound:!fold&&!!threat&&!counter&&round>=3&&r.energy>1&&Math.random()<.38+.10*(round-3),
+  duration:fold?.85:cat?.47:(threat?(fly?.34:.38):.5)-round*.011+Math.random()*.043};
  r.last=type;r.alert=0;
  if(threat){
   r.energy--;
-  tone(245,690,.15,.058,"triangle")
+  tone(fly?430:245,fly?1200:690,.15,.058,"triangle")
  }
 }
-function advanceFish(dt){
+function advanceRival(dt){
  const r=rival,p=r.pose;
  r.splash+=dt;
  if(!r.leap){
   r.rest=Math.max(0,r.rest-dt);r.wait-=dt;
   p.bend=.24*Math.sin(motion*8.6);
-  p.roll=.12*Math.sin(motion*6);
+  p.roll=kind===0?0:.09*Math.sin(motion*6);
+  if(kind===1)p.y=.56+.16*Math.sin(motion*7);
   if(!r.rest){
    if(r.energy===0)r.energy=2+Math.floor(round/3);
-   if(aimPointer!==null&&aiming()&&!$("aim").hidden){
-    const threat=scene.boardPoint(cursor.x,cursor.y);
-    r.alert=Math.hypot(p.x-threat.x,p.z-threat.z)<1.86?r.alert+dt:0;
-    if(r.alert>.105)leapAway(threat)
+   if(aimPointer!==null&&aiming()&&cursor.active){
+    r.alert+=dt;
+    if(r.alert>.105){
+     const threat=scene.pick(kind,cursor.x,cursor.y);
+     if(threat.hit)leapAway({...threat.point,along:threat.along});
+     r.alert=0
+    }
    }else r.alert=0;
    if(!r.leap&&r.wait<=0)leapAway(null)
   }
   return
  }
- const l=r.leap,s=l.start;
+ const l=r.leap,s=l.start,n=l.type;
  l.age+=dt;
- const u=clamp(l.age/l.duration),k=1-(1-u)**2.1,arc=4*u*(1-u);
- p.x=s.x+(l.x-s.x)*k;
- p.z=s.z+(l.z-s.z)*k+.41*Math.sin(2*Math.PI*u)*arc;
- p.y=[.79,1.26,.55,.98][l.type]*arc;
- p.yaw=s.yaw+l.turn*mix(u)+(l.type===2?l.sign*.9*arc:0);
- p.roll=s.roll*(1-u)+l.sign*(l.type===1?Math.PI*2*mix(u):[1.21,0,.49,2.1][l.type]*Math.sin(2*Math.PI*u));
- p.pitch=(l.type===3?.67:.28)*Math.sin(Math.PI*2*u);
- p.bend=s.bend*(1-u)+l.sign*.93*Math.sin(2*Math.PI*u);
+ const u=clamp(l.age/l.duration),k=1-(1-u)**2.1,arc=4*u*(1-u),wave=Math.sin(2*Math.PI*u),spin=2*Math.PI*mix(u);
+ if(kind===0){
+  // Tail folds under the rump as the hips shift away from the foot.
+  const a=mix(clamp(u/.32))*(1-mix(clamp((u-.59)/.41)));
+  p.curl=a;p.x=s.x+[.72,-.63,.43,.89,-.58,.53][n]*a;
+  p.z=s.z-(n===4?.94:.44)*a;p.y=(n===2?.51:n===5?.23:0)*arc;
+  p.yaw=s.yaw+[.14,-.27,.1,.49,-.33,.29][n]*wave;p.pitch=(n===1?.16:-.075)*arc
+ }else if(kind===3&&n>=4){
+  p.lift=(n===4?-1:1)*mix(clamp(u/.23))*(1-mix(clamp((u-.7)/.30)));
+  // Brace against the planted half while drawing the threatened end inward.
+  p.x=s.x-.34*p.lift*Math.cos(s.yaw);p.z=s.z+.34*p.lift*Math.sin(s.yaw);
+  p.bend=.13*wave;p.roll=s.roll*(1-u)
+ }else{
+  p.x=s.x+(l.x-s.x)*k;p.z=s.z+(l.z-s.z)*k;
+  p.yaw=s.yaw+l.turn*mix(u);p.roll=s.roll*(1-u);p.pitch=0;
+  if(kind===3){
+   p.z+=.41*wave*arc;p.y=[.79,1.26,.55,.98][n]*arc;
+   p.yaw+=n===2?l.sign*.9*arc:0;
+   p.roll+=l.sign*(n===1?spin:[1.21,0,.49,2.1][n]*wave);
+   p.pitch=(n===3?.67:.28)*wave;p.bend=s.bend*(1-u)+l.sign*.93*wave
+  }else if(kind===1){
+   p.y=s.y+(.56-s.y)*u+(.18+[.08,1.33,.91,.56,1.51,.18][n])*arc;
+   p.x+=n===1?.82*wave*arc:n===4?l.sign*.57*arc:0;
+   p.z+=n===5?1.16*wave*arc:0;
+   p.yaw+=n===1?spin:n===5?1.18*wave:0;
+   p.roll+=n===2?spin:.53*wave;p.pitch=n===3?spin:.6*l.sign*arc
+  }else{
+   p.y=(n===2?1.42:n===5?.47:0)*arc;
+   p.z+=n===4?1.34*wave*arc:0;p.x+=n===3?.84*Math.sin(u*4*Math.PI)*arc:0;
+   p.yaw+=n===1?spin:(n===4?1.9:1.1)*wave;
+   p.roll=n===2?spin:0;p.pitch=n===5?l.sign*1.5*arc:0
+  }
+ }
  if(u===1){
-  r.leap=null;r.rest=r.energy===0?1.12:.23-.015*round;
+  r.leap=null;r.rest=r.energy===0?1.08:.235-.015*round;
   r.wait=r.rest+.14+Math.random()*.31;r.splash=0;r.landX=p.x;r.landZ=p.z;
-  p.roll=p.pitch=p.bend=0;
+  p.roll=p.pitch=p.bend=p.curl=p.lift=0;
   if(l.rebound)leapAway({x:p.x,z:p.z},true)
  }
 }
 function pursue(dt){
  const r=rival;
  if(phase==="result"){
-  if(success)chopping(time);
-  if(time>.32)$("aim").hidden=true;
-  if(time>(success?2.16:.93)){
-   if(!life||round===6)finish();else begin()
+  const cutting=kind===3&&success;
+  if(cutting)chopping(time);
+  if(!kind)motion+=dt;
+  if(time>(cutting?2.16:.93)){
+   if(bonus){bonus=false;hunt(true)}
+   else if(!life||round===6)finish();else begin()
   }
   return
  }
  const step=phase==="swing"?Math.max(0,Math.min(dt,fallTime-(time-dt))):dt;
- motion+=step;r.remaining=Math.max(0,r.remaining-step);
- advanceFish(step);
+ motion+=step*speed*(!kind&&r.rest?.18:1);r.remaining=Math.max(0,r.remaining-step);
+ advanceRival(step);
  if(phase==="swing"){
   if(time<fallTime)return;
-  // Refresh only the raycast meshes. Rendering the hit or miss remains a single frame.
   drawHunt(true);
-  const contact=scene.pick(3,shot.x,shot.y);
-  Object.assign(shot,contact);
+  Object.assign(shot,scene.pick(kind,shot.x,shot.y));
   if(shot.hit){resolveShot();return}
-  r.knife=shot.point;r.misses++;phase="recover";time=0;smack();$("aim").className="no";
-  call(shot.dodged?["侧身甩尾","翻滚脱身","急转折返","腾空摆尾"][r.last]:"切空了！");
+  r.tool=kind===3?shot.point:null;r.misses++;phase="recover";time=0;smack();
+  call(shot.dodged?styles[kind][r.last]:"打空了！");
   return
  }
  if(r.remaining<=0){shot=null;resolveShot();return}
  if(phase==="recover"&&time>=.245){
-  shot=null;phase="live";time=0;cancelAim()
+  shot=null;phase=r.extra?"bonus":"live";time=0;cancelAim()
  }
  if(aiming()){
   const tired=!r.leap&&!r.energy;
-  const word=tired?"好机会！":r.leap?"预判落点":moves[3];
+  const word=tired?"好机会！":r.extra?"追击！":moves[kind];
   if($("call").textContent!==word)call(word,tired)
  }
 }
 function hunt(extra=false){
  cancelAim();shot=null;phase=extra?"bonus":"live";time=0;
  if(!extra)motion=Math.random()*32;
- speed=.68+.096*(round-1);
- limit=extra?2:6-.4*(round-1);
- if(kind===3){limit=7-.32*(round-1);rival=spawnRival()}else rival=null;
+ speed=kind===0?.85+.06*round:1;
+ limit=extra?2.65:7-.32*(round-1);
+ rival=spawnRival(extra);
  call(extra?"追击！":moves[kind]);
- $("instruct").innerHTML=extra?"再拍一次　+180 分<small>这次拍空不扣心</small>":(kind?"点哪儿，打哪儿":"点尾巴或它的影子")+"<small>按住拖动瞄准，松手出击</small>";
- if(rival)$("instruct").innerHTML="趁鱼落地，点按下刀<small>长按拖动能诱它起跳，切空可继续追</small>";
+ $("instruct").innerHTML=extra?"再拍一次　+180 分<small>这次拍空不扣心</small>":
+  ["点尾巴或它的影子","趁苍蝇停下，点它一下","点小强，趁它急停追击","趁鱼落地，点按下刀"][kind]+"<small>打空可继续追，超时扣心</small>";
  draw()
 }
 function fire(x,y){
  if(!aiming())return;
- wake();cancelAim();showAim(x,y);
- if(rival){
-  const point=scene.boardPoint(x,y),p=rival.pose;
-  // A near strike provokes a dodge only when the fish has recovered its footing.
-  const dodged=!rival.leap&&!rival.rest&&Math.hypot(p.x-point.x,p.z-point.z)<2.19;
-  if(dodged)leapAway(point);
-  shot={x,y,point,dodged,reaction:limit-rival.remaining,extra:false}
- }else{
-  shot=scene.pick(kind,x,y);shot.reaction=time;shot.extra=phase==="bonus"
- }
+ wake();cancelAim();rememberPoint(x,y);
+ const point=scene.boardPoint(x,y),p=rival.pose;
+ const threat=scene.pick(kind,x,y);
+ const close=kind===3&&Math.hypot(p.x-point.x,p.z-point.z)<2.19;
+ const dodged=!rival.leap&&!rival.rest&&(close||threat.hit);
+ if(dodged)leapAway({...point,along:threat.along});
+ shot={x,y,point,dodged,reaction:limit-rival.remaining,extra:rival.extra};
  phase="swing";time=0;
  tone(490,90,.13,.06,"triangle")
 }
 function resolveShot(){
- const extra=shot?.extra||phase==="bonus";
+ const extra=rival.extra;
  success=!!shot?.hit;endingBeat=0;
  bonus=false;phase="result";time=0;cancelAim();
  if(shot){
-  smack();showAim(shot.x,shot.y);$("aim").className=success?"yes":"no"
+  smack()
  }
  if(success){
   const precise=shot.reaction<.6;
@@ -233,37 +266,18 @@ function resolveShot(){
  }
  hud()
 }
-function tickHunt(dt){
- if(rival){pursue(dt);return}
- if(aiming()){
-  if(time>=limit){resolveShot();return}
-  motion+=dt*speed
- }else if(phase==="swing"){
-  if(time>=.135)resolveShot()
- }else if(phase==="result"){
-  if(!success||time>.38)motion+=dt*speed;
-  if(time>.39)$("aim").hidden=true;
-  if(time>.93){
-   if(bonus){bonus=false;hunt(true)}
-   else if(!life||round===6)finish();
-   else begin()
-  }
- }
-}
 function drawHunt(probe=false){
  const result=phase==="result",recover=phase==="recover";
  const fx=(result||recover)&&shot?time:-1;
- const drop=phase==="swing"?time/(rival?fallTime:.135):recover?1-clamp(time/.245):fx>=0?1-clamp((time-.22)/.48):0;
- const hop=fx>=0&&!success?Math.sin(Math.PI*clamp(time/.65)):0;
+ const drop=phase==="swing"?time/fallTime:recover?1-clamp(time/.245):fx>=0?1-clamp((time-.22)/.48):0;
  const pull=result&&success&&!kind?mix(clamp(time/.18))*(1-mix(clamp((time-.38)/.52))):0;
- $("timer").hidden=rival?result:!aiming();
- if(!$("timer").hidden){
-  const left=rival?rival.remaining:limit-time;
-  $("timer").classList.toggle("urgent",left<1.3);
-  $("timer").firstElementChild.style.transform="scaleX("+clamp(left/limit)+")"
+ $("timer").hidden=result;
+ if(!result){
+  $("timer").classList.toggle("urgent",rival.remaining<1.3);
+  $("timer").firstElementChild.style.transform="scaleX("+clamp(rival.remaining/limit)+")"
  }
- if(rival&&aiming()&&!$("aim").hidden)rival.knife=scene.boardPoint(cursor.x,cursor.y);
- scene(kind,motion,pull,drop,false,fx,false,true,false,trick,0,result&&success&&kind!==0,{motion,hop,shot,rival,probe})
+ if(aiming()&&cursor.active&&(kind===3||aimPointer===null))rival.tool=scene.boardPoint(cursor.x,cursor.y);
+ scene(kind,motion,pull,drop,false,fx,false,true,false,rival.last,0,result&&success&&kind!==0,{shot,rival,probe})
 }
 const cost=25;
 let stamina,cool,early,chain,style,from,to,endingBeat,perfectDodge;
@@ -276,7 +290,7 @@ function energy(){
  $("track").firstElementChild.style.transform="scaleX("+stamina/100+")"
 }
 function begin(){
- bonus=false;round++;kind=level;trick=(lastTrick+1+Math.floor(Math.random()*3))%4;
+ bonus=false;round++;kind=level;trick=(lastTrick+1+Math.floor(Math.random()*5))%6;
  $("hud").classList.toggle("free",attack);$("power").hidden=attack;$("life").hidden=!attack;$("timer").hidden=!attack;
  $("hud").classList.remove("danger");
  if(attack){hud();hunt();return}
@@ -320,8 +334,9 @@ function act(direction){
 }
 function landing(){
  const dir=from.x>0?-1:1,depth=from.z>0?-1:1;
- const x=[-1.42,1.42,.64*dir,1.05*dir][trick];
- const z=[1.05,1.21,1.74,1.52][trick]*depth;
+ if(kind===3&&trick>=4)return {...from};
+ const x=[-1.42,1.42,.64*dir,1.05*dir,1.26*dir,.89*dir][trick];
+ const z=[1.05,1.21,1.74,1.52,1.64,.96][trick]*depth;
  return {x,z,yaw:from.yaw+dir*(trick===2?2.45:1.04)+.35*Math.sin(round*4)}
 }
 function settle(good){
@@ -353,7 +368,7 @@ function chopping(age){
 function pause(){
  if(state!=="play")return;
  cancelAim();gesture=null;view("pause");$("tag").textContent=stages[level];$("title").textContent="歇一会儿";
- $("result").innerHTML=attack&&kind===3?"刀落下时碰到鱼才算命中。<br>诱它起跳，再切落点。切空可追，超时扣心。":attack?"直接点目标，或按住拖到想打的位置再松手。<br>键盘用方向键瞄准，空格出手。":"攻击落下时点屏幕即可闪避。<br>每次消耗 25 体力，停手后自动恢复。<br>被击中后本局结束。";
+ $("result").innerHTML=attack?"点哪里就打哪里。<br>工具落下时碰到目标才算命中。<br>打空可追，超时扣心。":"攻击落下时点屏幕即可闪避。<br>每次消耗 25 体力，停手后自动恢复。<br>被击中后本局结束。";
  $("again").textContent="继续游戏";$("retry").hidden=false
 }
 function finish(){
@@ -377,7 +392,7 @@ function locate(e){
 }
 function moveAim(e){
  const p=locate(e);
- if(p)showAim(p.x,p.y);else $("aim").hidden=true;
+ if(p)rememberPoint(p.x,p.y);else cursor.active=false;
  return p
 }
 $("hud").onpointerdown=e=>{
@@ -393,7 +408,7 @@ $("hud").onpointerdown=e=>{
 };
 $("hud").onpointermove=e=>{
  if(attack){
-  if(aiming()&&(aimPointer===e.pointerId||aimPointer===null&&e.pointerType==="mouse"&&!e.buttons))moveAim(e);
+  if(aiming()&&aimPointer===e.pointerId)moveAim(e);
   return
  }
  if(gesture?.id!==e.pointerId||time>.43||phase!=="result")return;
@@ -414,13 +429,12 @@ $("hud").onpointercancel=$("hud").onlostpointercapture=e=>{
  if(e.pointerId===aimPointer)cancelAim();
  if(e.pointerId===gesture?.id)gesture=null
 };
-$("hud").onpointerleave=()=>{if(aiming()&&aimPointer===null)$("aim").hidden=true};
 $("hud").oncontextmenu=e=>e.preventDefault();
 
 document.onkeydown=e=>{
  if(aiming()&&e.code.startsWith("Arrow")){
   e.preventDefault();
-  if(aimPointer===null)showAim(420*clamp((cursor.x+(e.code==="ArrowRight"?18:e.code==="ArrowLeft"?-18:0))/420),
+  if(aimPointer===null)rememberPoint(420*clamp((cursor.x+(e.code==="ArrowRight"?18:e.code==="ArrowLeft"?-18:0))/420),
     800*clamp((cursor.y+(e.code==="ArrowDown"?18:e.code==="ArrowUp"?-18:0))/800));
   return
  }
@@ -435,7 +449,7 @@ document.onkeydown=e=>{
 document.onvisibilitychange=()=>{if(document.hidden)pause()};
 function tick(dt){
  time+=dt;
- if(attack){tickHunt(dt);return}
+ if(attack){pursue(dt);return}
  if(phase!=="result"||success){
   early=Math.max(0,early-dt);
   const rest=Math.max(0,dt-cool);cool=Math.max(0,cool-dt);

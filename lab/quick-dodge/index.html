@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#123c43">
+<title>闪开啦！</title><script defer src="/lab/switcher.js"></script>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="box">
+  <canvas id="art" width="840" height="1600" aria-label="闪开啦！反应挑战"></canvas>
+  <div id="home">
+    <div id="logo"><small>日 常 大 作 战</small><h1>闪开<span>啦！</span></h1></div>
+    <div class="select"><button id="prev" aria-label="上一关">‹</button><div><b id="name"></b><p id="record"></p></div><button id="next" aria-label="下一关">›</button></div>
+    <div id="modes"><button id="dodge"></button><button id="strike"></button></div>
+  </div>
+  <div id="hud" hidden>
+    <button id="pause" aria-label="暂停">Ⅱ</button>
+    <div id="life"></div>
+    <div id="tally"><b id="points"></b><span id="round"></span></div>
+    <div id="call"></div>
+    <div id="combo"></div>
+    <div id="instruct"></div>
+    <button id="hit" class="primary"></button>
+  </div>
+  <button id="sound" aria-label="音效"><svg viewBox="0 0 32 32"><path d="M4 13h5l7-6v18l-7-6H4z" fill="currentColor"/><path id="wave" d="M20 11q5 5 0 10M24 7q9 9 0 18"/></svg></button>
+  <section id="layer" hidden><div id="paper">
+    <small id="tag"></small><h2 id="title"></h2>
+    <div id="result"></div>
+    <button id="again" class="primary"></button><button id="retry">再来一次</button>
+    <button id="back">返回选关</button>
+  </div></section>
+</main>
+<script src="three.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body></html>

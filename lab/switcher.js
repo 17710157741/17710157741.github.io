@@ -1,6 +1,6 @@
 // The site export supplies only the public slugs and display titles.
 (() => {
-  const games = [{"slug":"rotating-tetris","title":"旋转方块"},{"slug":"summer-valley","title":"画境"},{"slug":"trident-fighter","title":"极域战机"},{"slug":"backyard","title":"我的后院"},{"slug":"chai","title":"拆"},{"slug":"poop-riot","title":"便便大轰炸"},{"slug":"skyhook","title":"GOAT"},{"slug":"beachcomber","title":"赶海模拟器"},{"slug":"space-telescope","title":"太空望远镜模拟器"},{"slug":"breach-line","title":"破城火线"},{"slug":"tide-duel","title":"隔海狙击"},{"slug":"tofu-duel","title":"豆腐快跑！"},{"slug":"puff-rapids","title":"喷射战士"},{"slug":"gem-run","title":"宝石跑酷"}]
+  const games = [{"slug":"rotating-tetris","title":"旋转方块"},{"slug":"summer-valley","title":"画境"},{"slug":"trident-fighter","title":"极域战机"},{"slug":"backyard","title":"我的后院"},{"slug":"chai","title":"拆"},{"slug":"poop-riot","title":"便便大轰炸"},{"slug":"skyhook","title":"GOAT"},{"slug":"beachcomber","title":"赶海模拟器"},{"slug":"space-telescope","title":"太空望远镜模拟器"},{"slug":"breach-line","title":"破城火线"},{"slug":"tide-duel","title":"隔海狙击"},{"slug":"tofu-duel","title":"豆腐快跑！"},{"slug":"puff-rapids","title":"喷射战士"},{"slug":"gem-run","title":"宝石跑酷"},{"slug":"quick-dodge","title":"闪开啦！"}]
   const slug = location.pathname.split('/')[2]
   if (!games.some(game => game.slug === slug) || document.querySelector('lab-switcher')) return
 

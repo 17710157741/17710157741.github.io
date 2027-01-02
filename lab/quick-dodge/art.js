@@ -60,6 +60,15 @@ const grain=texture(1024,1024,(c,w,h)=>{
  c.globalAlpha=rand()*.19;c.lineWidth=.25+rand()*2.2;
  c.beginPath();for(let j=0;j<12;j++){const u=x+j*18;c.lineTo(u,y+4*cos(u*.009+y*.023)+2*sin(u*.023+y*.075)+rand())}c.stroke()
  }
+ c.globalAlpha=1;
+ for(let j=0;j<340;j++){
+  const x=rand()*w,y=rand()*h;
+  const dx=rand()*16-8,dy=rand()*126-38;
+  for(let d=0;d<2;d++){
+   c.strokeStyle=d?"#ffecb54a":"#57220e55";c.lineWidth=.5+rand()*.84;
+   c.beginPath();c.moveTo(x+d,y);c.lineTo(x+d+dx,y+dy);c.stroke()
+  }
+ }
  c.globalAlpha=.35;c.lineWidth=7;c.strokeStyle="#64311c";c.beginPath();c.roundRect(24,24,976,976,42);c.stroke()
 });
 const tiles=texture(1280,1280,(c,w,h)=>{
@@ -73,7 +82,7 @@ const tiles=texture(1280,1280,(c,w,h)=>{
 const floor=box(world,new T.MeshStandardMaterial({map:tiles}),0,-.8,0,43,.2,43);
 const board=group(world);
 slab(board,"#783711",round(12,10.6,.7),.45,.09).position.y=-.59;
-const top=slab(board,new T.MeshStandardMaterial({map:grain,roughness:.52}),round(12,10.6,.7),.16,.06);
+const top=slab(board,new T.MeshStandardMaterial({map:grain,bumpMap:grain,bumpScale:.008,roughness:.48}),round(12,10.6,.7),.16,.06);
 top.position.y=-.22;
 const geo=top.geometry,uv=geo.attributes.uv;
 for(let i=0;i<uv.count;i++)uv.setXY(i,geo.attributes.position.getX(i)/12.2+.5,.5-geo.attributes.position.getZ(i)/10.8);
@@ -114,21 +123,98 @@ function eye(p,x,y,z,r){
  ball(p,coal,x+.02,y+r*.49,z+r*.61,r*.71,r*.68,r*.61);
  ball(p,"white",x+r*.23,y+r*.99,z+r*.94,r*.19,r*.18,r*.18)
 }
-const skin=texture(768,320,(c,w,h)=>{
+const skin=texture(1280,640,(c,w,h)=>{
  const g=c.createLinearGradient(0,0,0,h);
- for(const [x,a]of [[0,"#092e45"],[.23,"#155574"],[.44,"#448ba0"],[.63,"#a4ced2"],[.78,"#ecf2e7"],[1,"#f8e6d4"]])g.addColorStop(x,a);
+ for(const [x,a]of [[0,"#07152b"],[.21,"#112d49"],[.4,"#28516c"],[.51,"#578194"],[.61,"#b5ccc8"],[.73,"#f9f3dc"],[1,"#e0be9b"]])g.addColorStop(x,a);
  fill(c,g,0,0,w,h);
- for(let i=0;i<11;i++){
- c.beginPath();let x=169+i*54;c.moveTo(x,0);
- for(let y=0;y<148;y+=6)c.lineTo(x+sin(i+y*.067)*10+y*.13,y);
- for(let y=150;y>=0;y-=6)c.lineTo(x+sin(i+y*.067)*10+y*.13+(150-y)*.2,y);
- c.fillStyle="#02193695";c.fill()}
- for(let j=0;j<38;j++)for(let i=0;i<61;i++){
- c.beginPath();c.arc(144+i*11+(j%2)*5,j*9,6.2,-1.05,1.05);
- c.strokeStyle="rgba(255,255,255,"+(.08+rand()*.32)+")";c.lineWidth=1.6;c.stroke();
- c.beginPath();c.arc(145+i*11+(j%2)*5,j*9,6.2,-1.05,1.05);c.strokeStyle="#053c5838";c.lineWidth=1;c.stroke()
+ for(let i=0;i<14;i++){
+  const x=232+i*75;
+  c.beginPath();c.moveTo(x,0);
+  for(let y=0;y<267;y+=5)c.lineTo(x+sin(i+y*.039)*17+y*.13,y);
+  for(let y=267;y>=0;y-=5)c.lineTo(x+sin(i+y*.039)*17+y*.13+(267-y)*.23,y);
+  c.fillStyle="#030f258c";c.fill()
  }
+ for(let j=0;j<43;j++)for(let i=0;i<65;i++){
+  const x=274+i*16+(j%2)*8,y=j*15;
+  c.globalAlpha=(.28+.72*rand())*Math.min(1,(x-268)/95);
+  c.beginPath();c.arc(x,y,10.5,-1.19,1.19);
+  c.strokeStyle="#041b36a4";c.lineWidth=3.6;c.stroke();
+  c.beginPath();c.arc(x-1,y-2,10.3,-1.19,.8);c.strokeStyle="#e1fffeb5";c.lineWidth=2.3;c.stroke()
+ }
+ c.globalAlpha=1;
+ const gloss=c.createLinearGradient(0,165,18,404);
+ for(const [k,v]of [[0,"#bbe9ff00"],[.44,"#c4faff18"],[.52,"#c4faff46"],[.58,"#ffffff15"],[1,"#badfff00"]])gloss.addColorStop(k,v);
+ fill(c,gloss,0,0,w,h);
+ for(let j=0;j<20000;j++)fill(c,j%2?"#ffffef37":"#01173331",rand()*w,rand()*h,1.9,1.7)
 });
+// Build five closed cross sections from the live fish's original rows.
+function filletRig(root,body,skinMesh,base,cols,tail,head){
+ const rig=group(root),chunks=[],edges=[0,12,21,30,39,46];
+ const cross=texture(256,256,(c,w,h)=>{
+  fill(c,"#ffe7c0",0,0,w,h);
+  for(let n=-12;n<=12;n++){
+   c.strokeStyle=n%2?"#fff7e2":"#efbd8e";c.lineWidth=n%2?7:2;
+   c.beginPath();for(let x=0;x<=256;x+=3)c.lineTo(x,128+n*14+25*cos(x*.021+.55));c.stroke()
+  }
+  c.strokeStyle="#b87b4b";c.lineWidth=7;c.beginPath();c.arc(128,128,127,0,tau);c.stroke()
+ });
+ const flesh=new T.MeshStandardMaterial({map:cross,side:T.DoubleSide});
+ const X=n=>base[3*(cols+1)*n];
+ const section=skinMesh.geometry.clone();
+ section.getAttribute("position").array.set(base);section.computeVertexNormals();
+ for(let j=0;j<5;j++){
+  const start=edges[j],end=edges[j+1],cx=(X(start)+X(end))*.5;
+  const piece=group(rig),local=group(piece,-cx,0,0);
+  const geom=section.clone();
+  geom.setDrawRange(start*cols*6,(end-start)*cols*6);
+  obj(local,geom,skinMesh.material);
+  for(const n of [start,end]){
+   if(n===0||n===46)continue;
+   const radius=-base[n*(cols+1)*3+2];
+   const cap=obj(local,new T.CircleGeometry(radius,36),flesh,X(n),0,0);
+   cap.rotation.y=PI/2;cap.scale.y=.64
+  }
+  for(const part of body.children){
+   if(part===skinMesh)continue;
+   let px=part===head?-1.35:part===tail?1.27:part.position.x;
+   if(px>=X(start)&&px<X(end))local.add(part.clone(true))
+  }
+  chunks.push({piece,cx})
+ }
+ const bits=new T.InstancedMesh(cube,new T.MeshStandardMaterial({roughness:.48}),280);
+ rig.add(bits);bits.castShadow=true;bits.receiveShadow=true;bits.frustumCulled=false;
+ const pose=new T.Object3D();
+ const seeds=Array.from({length:bits.count},(_,j)=>{
+  bits.setColorAt(j,new T.Color(["#ffedcd","#fff5dd","#efceaa","#ffebc1","#ffeed6","#385268"][j%6]));
+  return [rand()-.5,rand()-.5,rand(),rand(),rand()]
+ });
+ function slice(age,scale,yaw){
+  rig.visible=age>=0;body.visible=!rig.visible;
+  if(!rig.visible)return;
+  rig.rotation.y=yaw;rig.scale.setScalar(scale);
+  const beat=age/.148;
+  for(let j=0;j<5;j++){
+   const {piece,cx}=chunks[j],p=T.MathUtils.smoothstep(beat-Math.max(j-1,0),0,1.44);
+   const dice=4+j*1.62;
+   piece.visible=beat<dice;
+   piece.position.set(cx+(j-2)*.201*p,.35*sin(PI*p)-.095*p+(j===4?-.24*p:0),.145*sin(j*4)*p);
+   piece.rotation.set(.34*sin(j*2.7)*p,.17*cos(j*2.4)*p,(j%2?1:-1)*.84*p)
+  }
+  bits.count=0;
+  for(let k=0;k<seeds.length;k++){
+   const j=Math.floor(k/56),a=(beat-4-j*1.62)*.148;
+   if(a<0)break;
+   const [u,v,r,s,w]=seeds[k],speed=1-Math.exp(-a*5.2);
+   const bounce=Math.max(0,3.8*a*(1+r)-14*a*a);
+   const size=.07+.085*s;
+   pose.position.set(chunks[j].cx+(j-2)*.2+u*(.42+.92*speed),-.474+size*.66+w*.11+bounce,v*(.66+1.65*speed));
+   pose.rotation.set(u*6+speed*8,v*6,s*9+speed*4);pose.scale.set(size,size*.89,size*1.2);
+   pose.updateMatrix();bits.setMatrixAt(k,pose.matrix);bits.count++
+  }
+  bits.instanceMatrix.needsUpdate=true
+ }
+ return slice
+}
 function fishModel(){
  const root=group(world),body=group(root),head=group(body);
  const pos=[],uv=[],idx=[],rows=46,cols=32;
@@ -141,31 +227,49 @@ function fishModel(){
  const k=i*(cols+1)+j;if(i<rows&&j<cols)idx.push(k,k+1,k+cols+1,k+1,k+cols+2,k+cols+1)
  }}
  const g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pos,3));g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
- obj(body,g,new T.MeshStandardMaterial({map:skin,side:T.DoubleSide,roughness:.36,metalness:.1}));
- const tail=group(body,1.27,0,0),fin="#356378";
+ const skinMesh=obj(body,g,new T.MeshStandardMaterial({map:skin,bumpMap:skin,bumpScale:.012,side:T.DoubleSide,roughness:.27,metalness:.19}));
+ const tail=group(body,1.27,0,0),fin="#1d3d56",fins=[];
  function flap(p,points,col,x,y,z){
  let s=new T.Shape();points.forEach(([a,b],i)=>i?s.lineTo(a,b):s.moveTo(a,b));
- const f=slab(p,col,s,.038,.019);f.position.set(x,y,z);return f
+ const f=slab(p,col,s,.038,.019);f.position.set(x,y,z);
+ if(p===body)fins.push({mesh:f,z});
+ if(p===body)for(let k=1;k<10;k++){
+  const t=k/10,[u,v]=points[1],[a,b]=points[2];
+  tube(f,"#537386",.006,[[.04,.061,0],[.5*(u+(a-u)*t),.061,-.6*(v+(b-v)*t)],[u+(a-u)*t,.061,-(v+(b-v)*t)]])
+ }
+ return f
  }
  for(const sign of [-1,1]){
- flap(tail,[[0,.07],[.28,.32*sign],[.76,.6*sign],[.69,.36*sign],[.39,0],[.01,-.062*sign]],fin,0,0,0);
- for(let j=0;j<4;j++)tube(tail,"#779a9e",.011,[[.07,.062,0],[.32,.062,-.14*sign],[.46+j*.08,.062,-(.07+j*.145)*sign]])
+  const finShape=new T.Shape().moveTo(-.06,.092*sign)
+   .bezierCurveTo(.12,.12*sign,.38,.59*sign,.77,.62*sign)
+   .bezierCurveTo(.76,.38*sign,.49,.16*sign,.435,0)
+   .lineTo(-.055,0);
+  slab(tail,fin,finShape,.048,.03);
+  for(let j=0;j<8;j++)tube(tail,"#43647c",.006,[[.038,.077,0],[.23,.077,-(.018+j*.026)*sign],[.41+j*.04,.077,-(.04+j*.068)*sign]])
  }
  flap(body,[[0,0],[.39,.49],[.78,.22],[1,.04]],fin,-.75,.032,-.628);
  flap(body,[[0,0],[.46,-.24],[.31,.08]],fin,-.66,.08,.658);
- flap(body,[[0,0],[.5,-.17],[.4,.08]],fin,.38,0,.52);
+ flap(body,[[0,0],[.5,-.17],[.4,.08]],fin,.38,0,.396);
  flap(body,[[0,0],[.6,-.24],[.45,-.04]],fin,-.72,.487,0);
  tube(head,"#274759",.022,[[-1.11,.16,-.54],[-.91,.413,-.1],[-1.02,.315,.35],[-1.13,.185,.51]]);
  tube(head,coal,.023,[[-1.735,.022,0],[-1.59,.188,.09],[-1.43,.235,.21]]);
- for(const [r,y,col]of [[.158,.287,"#0a1c30"],[.135,.32,"#e7b648"],[.105,.34,"#041525"]])ball(head,col,-1.304,y,-.132,r,.071,r);
- ball(head,"white",-1.334,.408,-.104,.032,.016,.032);
+ for(const [r,y,col]of [[.195,.299,"#09172a"],[.168,.33,"#ffcf79"],[.13,.37,"#041525"]])ball(head,col,-1.269,y,-.094,r,.071,r);
+ ball(head,"white",-1.323,.439,-.063,.042,.018,.042);
+ ball(head,"#a4f5ff",-1.208,.432,-.125,.019,.016,.019);
+ tube(head,"#c2d5ce",.012,[[-1.09,.16,-.54],[-.883,.42,-.10],[-.997,.318,.35],[-1.11,.185,.51]]);
+ const underside=head.clone(true);underside.scale.y=-1;head.add(underside);
  function bend(a){
  const arr=g.attributes.position;
  for(let i=0;i<arr.count;i++){
  let f=Math.max(0,(pos[i*3]+.75)/2.04);arr.setZ(i,pos[i*3+2]+a*f*f)}
- arr.needsUpdate=true;g.computeVertexNormals();tail.position.z=a;tail.rotation.y=-a*1.35
+ for(const {mesh,z} of fins){
+  const u=Math.max(0,(mesh.position.x+.75)/2.04);
+  mesh.position.z=z+a*u*u;
+  mesh.rotation.y=-Math.atan(a*u*.98)
  }
- return {root,body,bend,h:.51}
+ arr.needsUpdate=true;g.computeVertexNormals();tail.position.z=a;tail.rotation.y=-Math.atan(a*.98)
+ }
+ return {root,body,bend,h:.51,slice:filletRig(root,body,skinMesh,pos,cols,tail,head)}
 }
 
 
@@ -589,6 +693,68 @@ function kitchenDetails(){
 }
 kitchenDetails();
 
+// Glazed sauce dish, scallion rings, sliced tomato and chilli around the board.
+function garnish(){
+ const p=sides[3];
+ const bowl=group(p,-2.75,.04,-4.18);
+ shadow(bowl,2.77,2.64,.08,.14,.93);
+ const ceramic=new T.MeshStandardMaterial({color:"#fef5dd",roughness:.19});
+ const rim=obj(bowl,new T.LatheGeometry([[0,0],[.55,.01],[.73,.11],[.88,.42],[.91,.54],[.84,.56],[.78,.41],[.58,.22],[0,.14]].map(([x,y])=>new T.Vector2(x,y)),64),ceramic);
+ for(let [r,h] of [[.806,.48],[.875,.558],[.824,.39]]){
+  obj(bowl,new T.TorusGeometry(r,.018,8,64),"#183c78",0,h,0).rotation.x=PI/2
+ }
+ cyl(bowl,new T.MeshStandardMaterial({color:"#501809",roughness:.14}),0,.37,0,.754,.06);
+ for(let n=0;n<11;n++){
+  let a=n*2.39,r=.23+.37*rand();
+  ball(bowl,"#f8deb4",r*cos(a),.412,r*sin(a),.03,.013,.064).rotation.y=n
+ }
+ const red=new T.MeshStandardMaterial({color:"#ca190b",roughness:.22});
+ for(let j=0;j<2;j++){
+  const wedge=group(p,2.58+.93*j,.04,-4.04+.48*j);
+  shadow(wedge,2.42,2.23);
+  cyl(wedge,red,0,.118,0,.685,.24);
+  cyl(wedge,"#ff6742",0,.25,0,.648,.035);
+  for(let n=0;n<3;n++){
+   const pocket=group(wedge);pocket.rotation.y=n*tau/3;
+   ball(pocket,"#de2510",0,.272,.344,.298,.018,.213);
+   for(let k=-2;k<=2;k++)ball(pocket,"#ffb24c",k*.094,.293,.386-.021*k*k,.028,.011,.061).rotation.y=k*.29
+  }
+  ball(wedge,"#ffe1a0",0,.27,0,.135,.022,.107)
+ }
+ const chilli=group(p,2.39,.16,3.54);
+ tube(chilli,red,.141,[[-.55,0,.57],[-.29,.025,.5],[.18,.06,.24],[.51,.03,-.21],[.59,.01,-.44]]);
+ tube(chilli,"#395c1c",.06,[[.58,0,-.44],[.71,.06,-.6],[.96,.07,-.76]]);
+ ball(chilli,"#56831b",.585,.018,-.441,.143,.126,.112);
+ ball(chilli,red,-.64,0,.56,.27,.11,.11);
+ for(let j=0;j<12;j++){
+  const x=-2.85+.9*sin(j*3.4),z=3.46+.47*cos(j*4);
+  const scallion=obj(p,new T.TorusGeometry(.098+rand()*.04,.039,6,16),j%3?"#448924":"#aae076",x,.055,z);
+  scallion.rotation.set(1.47+.24*sin(j),.13*cos(j),j);
+  shadow(p,.44,.49,x,z,.52)
+ }
+}
+garnish();
+// Small particles take different ballistic arcs, then settle on the surface.
+const splash=new T.InstancedMesh(bead,new T.MeshStandardMaterial({roughness:.21}),46);
+world.add(splash);splash.frustumCulled=false;
+const dropPose=new T.Object3D();
+const droplets=Array.from({length:46},(_,j)=>{
+ splash.setColorAt(j,new T.Color(["#faffff","#ffedbf","#b8eaed","#e9fcff"][j%4]));
+ return [rand()*tau,.46+rand()*1.25,rand()*.13,.027+rand()*.043]
+});
+function spray(x,z,age){
+ splash.visible=age>=0&&age<.76;
+ if(!splash.visible)return;
+ droplets.forEach(([a,r,lag,size],j)=>{
+  const u=Math.max(0,age-lag),h=Math.max(0,u*(5.2*r-13*u)),travel=r*(1-Math.exp(-4*u));
+  const s=size*(1-T.MathUtils.smoothstep(u,.42,.63))*(age>=lag?1:0);
+  dropPose.position.set(x+travel*cos(a)*1.5,.04+h,z+travel*sin(a));
+  dropPose.scale.set(s,h>0?s*1.53:s*.5,s);dropPose.rotation.z=cos(a)*u;
+  dropPose.updateMatrix();splash.setMatrixAt(j,dropPose.matrix)
+ });
+ splash.instanceMatrix.needsUpdate=true
+}
+
 const actors=[catModel(),bugModel(true),bugModel(false),fishModel()],tools=[shoe(),racket(),shoe(true),knife()];
 const contact=shadow(world,5,2.1),cast=shadow(world,3.55,3.84);
 const chips=Array.from({length:16},(_,i)=>box(world,["#fff1c4","#ffcb2e","#b7e9ef"][i%3],0,0,0,.065,.09,.19));
@@ -599,7 +765,7 @@ world.traverse(o=>{
  }
 });
 let prev=-1;
-function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=null){
+function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=null,defense=null){
  const fish=i===3,fly=i===1,cat=i===0;
  if(prev!==i){
  for(let j=0;j<4;j++)actors[j].root.visible=tools[j].visible=sides[j].visible=j===i;
@@ -612,13 +778,13 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
  const strain=back?arc:q;
  
  if(home){
- x=cat?-1.15:fish?-1.46:-1.25;z=cat?-.61:fly?1.18:.82;
+ x=cat?-1.15:fish?-.91:-1.25;z=cat?-.61:fly?1.18:.82;
  y=fly?.38+sin(t*4)*.26:0;
- ry+=sin(t*2)*(cat?.022:.07);
+ ry+=sin(t*2)*(cat?.022:.07);if(fish)ry=-.38+.09*sin(t*1.7);
  }else if(free&&!cat){
   const v=free.motion,hop=free.hop;
   if(fish){
-   x=1.76*sin(v*1.41)+.29*sin(3.2*v);z=.23+2.42*cos(1.13*v);
+   x=1.34*sin(v*1.41)+.18*sin(3.2*v);z=.23+2.42*cos(1.13*v);
    ry+=.51*sin(1.82*v);y=.21*abs(sin(v*4.3))+.92*hop;
    rx=.24*sin(4.3*v)+hop*1.5
   }else if(fly){
@@ -651,13 +817,38 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
  if(cat){
  if(!home&&back){x-=[.27,.09,.16,.28][m]*arc;z-=[.21,.13,.06,.33][m]*arc;ry+=[-.15,.17,.1,.36][m]*sin(evade*tau);y=m===2?arc*.3:0;rz=m===1?arc*.08:0}
  }
- const squash=hit&&fx>=0?Math.max(0,1-fx*3.4):0;
- root.position.set(x,h*(1-squash*.57)+y,z);
+ if(defense){
+  const {from,to,early}=defense;
+  const jump=sin(early/.30*PI);
+  if(!cat){
+   const travel=T.MathUtils.smoothstep(evade,0,.83);
+   x=from.x+(to.x-from.x)*travel;
+   z=from.z+(to.z-from.z)*travel;
+   const yaw=from.yaw+(to.yaw-from.yaw)*travel;
+   if(fish){
+    ry=yaw+(m===3?tau*spin:sin(evade*tau)*.44);
+    rx+=.54*jump;rz+=jump*.28;
+    if(m===2)rz=-tau*spin;
+    y+=jump*.57+.08*abs(sin(t*4))+.92*sin(PI*Math.min(1,evade*1.75));
+   }else{
+    ry+=yaw;rx+=jump*.6;
+    if(fly)y+=.14*sin(t*4)+.76*jump;
+    else{x+=sin(t*12)*.17*jump;z+=.4*jump}
+    if(back&&m===3)x+=sin(evade*tau*2)*arc*.7
+   }
+  }else q+=.78*jump
+ }
+ const size=fish?(home?1.32:free?1.13:1.36):1;
+ const cutting=fish&&hit&&fx>=0;
+ if(cutting){y=0;rx=rz=0}
+ const squash=hit&&!fish&&fx>=0?Math.max(0,1-fx*3.4):0;
+ root.position.set(x,h*size*(1-squash*.57)+y,z);
  body.rotation.set(rx+(fish?.09*sin(t*4):0),ry,rz);
- body.scale.set(1+.15*squash,1-.56*squash+.018*cos(t*5),1+.12*squash);
- bend((.17+.54*strain)*sin(t*(back?24:5)),t,q,m,attack,ring,home,evade,d);
+ body.scale.set(1+.15*squash,1-.56*squash+.018*cos(t*5),1+.12*squash).multiplyScalar(size);
+ if(fish)actors[i].slice(cutting?fx:-1,size,ry);
+ bend((fish?.24+.67*strain: .17+.54*strain)*sin(t*(back?24:5)),t,q,m,attack,ring,home,evade,d);
  contact.position.set(x+.055+.19*y,cat?.071:.012,z-.03);
- contact.scale.set(cat?1.06:fish?1:.58,cat?2.37:fish?1:1.04,1);contact.rotation.z=ry;contact.material.opacity=.89/(1+y*1.95);
+ contact.scale.set(cat?1.06:fish?size:.58,cat?2.37:fish?size:1.04,1);contact.rotation.z=ry;contact.material.opacity=(cutting?.49:.89)/(1+y*1.95);
  const u=home?0:Math.min(1,Math.max(0,d)),a=u*u*(3-2*u);
  let tx=(home?(fish?1.47:fly?1.66:1.83):1.89)*(1-a)+(x0+(fish?.02:0))*a,
  tz=(home?-1.68:-1.72)*(1-a)+(z0+(cat?.54:0))*a;
@@ -682,19 +873,59 @@ function draw(i,t,q,d,alarm,fx,home,attack,ring,move=0,evade=0,hit=false,free=nu
   }
   tool.position.set(tx,ty,tz)
  }
+ if(defense){
+  const {from,to,waiting,style}=defense;
+  const wind=sin(PI*waiting)*(1-a);
+  const track=T.MathUtils.smoothstep(evade,.41,.98);
+  const targetX=cat?.55:T.MathUtils.lerp(from.x,to.x,track);
+  const targetZ=cat?2.75:T.MathUtils.lerp(from.z,to.z,track);
+  const side=cat?1:T.MathUtils.lerp(from.x>0?-1:1,to.x>0?-1:1,track);
+  const angle=fish?T.MathUtils.lerp(from.yaw,to.yaw,track):0;
+  if(fish){
+   // Keep the handle facing the player on both sides of the board.
+   const tilt=sin(angle)*.76;
+   tool.rotation.set(-.14*(1-a),tilt+(1-a)*.32*side,1.31*a+.39+.18*wind);
+  }
+  const offset=new V(fish?-.68:0,.02,cat||i===2?-.61:0).applyEuler(tool.rotation);
+  const reach=cat?1.81:style===2?1.22:1.88;
+  tx=targetX-offset.x+side*(reach+.24*wind)*(1-a);
+  tz=targetZ-offset.z-(cat?2.69:1.62)*(1-a);
+  ty=.068-offset.y+(1-a)*((cat?.8:1.25)+(style===1?.96:.44)*wind)+(fly&&hit?1.19*a:0);
+  // Stay above the moving surface through the last input frame.
+  const surface=fish?1.39:fly?1.5:cat?.32:.93;
+  ty+=surface*defense.clearance*(.4+.6*a);
+  tool.position.set(tx,ty,tz)
+ }
+ if(cutting&&fx>.055){
+  const beat=fx/.148;
+  const cut=Math.min(11,Math.floor(beat));
+  const next=beat%1;
+  const across=[-.96,-.36,.23,.83,-1.7,-1.27,-.82,-.36,.08,.56,.95,1.37,1.66];
+  const local=T.MathUtils.lerp(across[cut],across[cut+1],T.MathUtils.smoothstep(next,0,1))*size;
+  const lift=sin(PI*next)*Math.max(0,Math.min(1,12-beat));
+  const retreat=T.MathUtils.smoothstep(beat,12,14);
+  tool.rotation.set(-.12*lift,Math.atan(Math.tan(ry))+.1*lift,1.38-.23*lift-.73*retreat);
+  const offset=new V(-.68,.04,0).applyEuler(tool.rotation);
+  tx=x+local*cos(ry)-offset.x+retreat*2;
+  tz=z-local*sin(ry)-offset.z-retreat*1.6;
+  ty=.045-offset.y+1.48*lift+retreat*1.86;
+  tool.position.set(tx,ty,tz)
+ }
  cast.position.set(tx+.17+ty*.2,cat?.071:.016,tz+.28);
  cast.rotation.z=tool.rotation.y;cast.material.opacity=.82/(1+Math.max(0,ty)*1.45);
  chips.forEach((v,j)=>{
  v.visible=fx>=0&&fx<.56&&(!free||free.shot?.hit||j%4===0);
  if(!v.visible)return;
  const f=fx/.56,b=j*2.39;
- v.position.set((point?.x??x0)+cos(b)*(.13+f*2.45),(point?.y??0)+.23+sin(f*PI)*(.78+(j%4)*.43),(point?.z??z0)+sin(b)*f*2.46);
+ v.position.set((point?.x??(defense&&!cat?defense.from.x:x0))+cos(b)*(.13+f*2.45),(point?.y??0)+.23+sin(f*PI)*(.78+(j%4)*.43),(point?.z??(defense&&!cat?defense.from.z:z0))+sin(b)*f*2.46);
  v.rotation.set(j+f*9,b,f*7);const s=1-f*f;v.scale.set(.067*s,.083*s,.214*s)
  });
- const punch=!free&&fx>=0?Math.max(0,1-fx*4):0;
+ spray(x,z,fish&&!home?(evade>.63?(evade-.63)*1.26:fx):-1);
+ const punch=(!free||cutting)&&fx>=0?Math.max(0,1-fx*4):0;
  const lean=back?arc:0;
- camera.position.set((free?0:.13*sin(t*.9))+lean*1.44,.05+12.85+.22*lean,10.21+.28*lean);
- camera.lookAt(x*.2*lean+punch*.08*sin(t*96),.01,(home?0:.19)+.23*lean+punch*.14*cos(t*85));
+ const focus=fish&&defense?.29:0,zoom=defense?(defense.perfectDodge?.88:.38)*lean:0;
+ camera.position.set((free?0:.13*sin(t*.9))+lean*.74,12.9+(fish&&!free?1.56:0)-zoom,10.21-(fish&&!free?2.62:0)+.28*lean-zoom);
+ camera.lookAt(x*(focus+.07*lean)+punch*.08*sin(t*96),.01,(home?0:.19)+z*focus+.23*lean+punch*.14*cos(t*85));
  cameraReady=true;renderer.render(world,camera)
 }
 // Test against the last displayed 3D pose. Tolerance only affects scoring, never the chosen point.
